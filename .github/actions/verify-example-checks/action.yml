@@ -1,0 +1,67 @@
+name: Example widget tests (macos-26, shard ${{ matrix.shard }})
+description: Shared verification steps for PR and full verification.
+runs:
+  using: composite
+  steps:
+  - name: Validate Example runner orchestration
+    run: python3 -m unittest discover -s tools/ci -p 'test_example_execution.py'
+    shell: bash
+  - name: Set up Rust
+    uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
+    with:
+      toolchain: 1.90.0
+      components: clippy,rustfmt
+      targets: thumbv7em-none-eabihf
+  - name: Set up Flutter
+    uses: ./.github/actions/setup-flutter
+  - name: Enable macOS build targets
+    if: runner.os == 'macOS'
+    run: |
+      rustup target add \
+        aarch64-apple-darwin \
+        x86_64-apple-darwin
+      flutter config --enable-macos-desktop
+    shell: bash
+  - name: Cache Rust dependencies
+    uses: ./.github/actions/cache-rust
+    with:
+      workspaces: |
+        native/core
+        packages/ianvs_terminal_core/native/core
+  - name: Resolve workspace dependencies
+    run: flutter pub get
+    shell: bash
+  - name: Build shared ACP runtime for native fixture tests
+    working-directory: example
+    run: |
+      IANVS_ACP_FRAMEWORKS_DIR="$PWD/build/acp-native" dart run ianvs_acp_runtime:build_macos
+      echo "IANVS_ACP_RUST_LIBRARY=$PWD/build/acp-native/libianvs_acp_ffi.dylib" >> "$GITHUB_ENV"
+    shell: bash
+  - name: Prepare locked Example native dependencies
+    run: python3 tools/ci/prepare_example_dependencies.py
+    shell: bash
+  - name: Build Example native debug library
+    env:
+      CARGO_NET_OFFLINE: 'true'
+    run: ./tools/build_core.sh
+    shell: bash
+  - name: Run Example widget tests with bounded in-job concurrency
+    env:
+      CARGO_NET_OFFLINE: 'true'
+      IANVS_CI_NATIVE_METRICS: '1'
+    run: python3 tools/ci/run_example_parallel.py --workers 2 --shard "$EXAMPLE_SHARD"
+    shell: bash
+  - name: Preserve Example test diagnostics
+    if: always()
+    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+    with:
+      name: example-test-diagnostics-${{ env.EXAMPLE_SHARD }}
+      path: build/ci/example/
+      retention-days: 7
+  - name: Preserve Example native phase diagnostics
+    if: always()
+    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+    with:
+      name: example-native-phase-diagnostics-${{ env.EXAMPLE_SHARD }}
+      path: build/ci/native-phases/
+      retention-days: 7

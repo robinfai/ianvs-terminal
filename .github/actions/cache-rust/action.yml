@@ -9,6 +9,7 @@ runs:
   steps:
     - name: Identify Apple toolchain
       id: toolchain
+      if: runner.os == 'macOS'
       shell: bash
       run: |
         set -euo pipefail
@@ -18,7 +19,7 @@ runs:
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         prefix-key: ianvs-ci-v1
-        key: ${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode }}
+        key: ${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.xcode }}-${{ env.NATIVE_FAST_CHECK }}
         workspaces: ${{ inputs.workspaces }}
         # Retain the action's compiler/manifest/lockfile hashes and per-job isolation.
         add-job-id-key: true

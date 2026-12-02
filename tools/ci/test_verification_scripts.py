@@ -30,6 +30,8 @@ class ScriptTests(unittest.TestCase):
         (root / "example/lib/features/shell/shell_screen_command_menu.dart").write_text(
             "title: context.l10n.defaultsAppearance\n", encoding="utf-8"
         )
+        (root / "tools/ci").mkdir(exist_ok=True)
+        shutil.copy2(ROOT / "tools/ci/verify_dart_static.sh", root / "tools/ci/verify_dart_static.sh")
         log = root / "commands.log"
         uname = "Darwin" if script == "verify_macos_app.sh" else "Linux"
         stub = """#!/usr/bin/env bash

@@ -120,7 +120,7 @@ class HookBridgeTests(unittest.TestCase):
         self.assertEqual(action.count("github.job == 'flutter-checks'"), 3)
         self.assertEqual(action.count("vars.IANVS_NATIVE_HOOK_CACHE != 'off'"), 3)
         self.assertNotIn("continue-on-error", action)
-        flutter = workflow.split("  flutter-checks:\n", 1)[1].split("  example-checks:\n", 1)[0]
+        flutter = "\n".join("    " + line for line in (root / ".github/actions/verify-flutter-checks/action.yml").read_text().splitlines())
         gate = flutter.split("      - name: Require real Native Hook compiler cache requests\n", 1)[1].split("\n      - name:", 1)[0]
         self.assertIn("!cancelled()", gate)
         self.assertIn("vars.IANVS_NATIVE_HOOK_CACHE != 'off'", gate)

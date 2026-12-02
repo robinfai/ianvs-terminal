@@ -1,0 +1,9 @@
+name: Cache CocoaPods downloads
+description: Cache downloads only, never generated Xcode projects or signed products.
+runs:
+  using: composite
+  steps:
+  - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+    with:
+      path: ~/Library/Caches/CocoaPods
+      key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('example/**/Podfile.lock') }}
