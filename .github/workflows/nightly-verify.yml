@@ -20,6 +20,8 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
+env:
+  IANVS_NATIVE_HOOK_CACHE: ${{ vars.IANVS_NATIVE_HOOK_CACHE }}
 jobs:
   changes:
     name: Select affected checks

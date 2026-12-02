@@ -137,3 +137,24 @@ running; it remains enabled in GitHub CI. Six release tests require macOS and ar
 skipped by their existing platform guards on Linux. Flutter/Rust/Go builds,
 Apple signing, runner availability, and the sub-15-minute target require hosted
 CI; they are not established by local policy tests.
+
+## First hosted PR run follow-up
+
+The first hosted run exposed action-manifest restrictions missed by workflow-step
+lint wrappers: composite metadata cannot use matrix expressions, and composite
+conditions cannot read the vars context. Static action names and an explicitly
+forwarded IANVS_NATIVE_HOOK_CACHE environment variable correct these failures;
+regression tests now reject workflow-only contexts in every composite. The
+execution-target documentation manifest also now references the extracted
+verification scripts rather than their previous locations.
+
+The Linux Rust core unit job reached 504 passing tests, two existing ignored
+tests, and one failing assertion in
+`shell_bootstrap::bash_preexec_tests::bash_preexec_status_survives_legacy_and_modern_prompt_dispatch`
+(`native/core/src/shell_bootstrap/bash_preexec_tests.rs:146`). On `/bin/bash`,
+`legacy-deferred-string` emitted preexec for `false` but no `command_finished`
+event by the next observed prompt (expected 1, actual 0). This is an existing
+Bash/PTY test or implementation portability issue exposed by moving the suite
+to Linux; determining the missing event's cause requires a separate reproduction.
+It remains **blocking**; no test filter, continue-on-error, or runtime-code fix
+has been used to conceal it. The PR cannot yet be called fully verified.

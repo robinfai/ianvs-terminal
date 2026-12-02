@@ -297,7 +297,7 @@ class NativeHookCacheTests(unittest.TestCase):
         self.assertIn(f"mozilla-actions/sccache-action@{cache.ACTION_SHA}", action)
         self.assertIn(f'version: "{cache.SCCACHE_VERSION}"', action)
         self.assertEqual(action.count("github.job == 'flutter-checks'"), 3)
-        self.assertEqual(action.count("vars.IANVS_NATIVE_HOOK_CACHE != 'off'"), 3)
+        self.assertEqual(action.count("env.IANVS_NATIVE_HOOK_CACHE != 'off'"), 3)
         self.assertNotIn("continue-on-error", action)
         self.assertIn("cache-workspace-crates: false", action)
         self.assertNotIn("CARGO_TARGET_DIR", action)

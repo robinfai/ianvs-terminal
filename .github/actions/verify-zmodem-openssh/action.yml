@@ -1,4 +1,4 @@
-name: ZMODEM OpenSSH round trip (${{ matrix.arch }})
+name: ZMODEM OpenSSH round trip
 description: Shared verification steps for PR and full verification.
 runs:
   using: composite

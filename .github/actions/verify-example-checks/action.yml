@@ -1,4 +1,4 @@
-name: Example widget tests (macos-26, shard ${{ matrix.shard }})
+name: Example widget tests
 description: Shared verification steps for PR and full verification.
 runs:
   using: composite
