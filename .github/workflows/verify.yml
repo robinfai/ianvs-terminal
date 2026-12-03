@@ -72,11 +72,11 @@ jobs:
     - uses: ./.github/actions/verify-dart-fast
     needs: changes
   flutter-checks:
-    name: Flutter terminal (macos-26, shard ${{ matrix.shard }})
+    name: Flutter terminal (macos-26, ${{ matrix.shard }})
     strategy:
       fail-fast: false
       matrix:
-        shard: [pty, 0, 1, 2]
+        shard: [pty, terminal]
     runs-on: macos-26
     timeout-minutes: 20
     env:

@@ -14,7 +14,7 @@ if [[ "${TERMINAL_FAST_SHARD:-}" == pty ]]; then
   exit 0
 fi
 cd "$root/packages/ianvs_terminal"
-if [[ -z "${TERMINAL_FAST_SHARD:-}" ]]; then
+if [[ -z "${TERMINAL_FAST_SHARD:-}" || "$TERMINAL_FAST_SHARD" == terminal ]]; then
   python3 "$timer" 'PR terminal tests' -- flutter test
 else
   python3 "$timer" "PR terminal tests shard $TERMINAL_FAST_SHARD" -- \

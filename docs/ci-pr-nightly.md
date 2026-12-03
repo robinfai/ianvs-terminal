@@ -20,7 +20,7 @@ first-run and warm-cache p50/p95 before treating the target as achieved.
 | Select affected checks | Always; Ubuntu; complete git diff including deletions/moves | Always; force full scope |
 | Rust and Go checks (macos-26) | `Rust and Go checks (Linux, <check>)`: core, completion, terminal, zmodem, backend; conditional native/backend. `Rust native and bindings (macos-26)` on native Apple/ABI/hook/build/shell changes | All Linux shards plus original full native macOS suite |
 | Dart and Flutter checks (macos-26) | `Dart and Flutter checks (Linux)` always: original formatting/analysis and pure Dart repository contracts. Remaining native work moves under Flutter terminal | Linux static/contract checks plus complete native Flutter coverage |
-| Flutter terminal (macos-26) | Three disjoint macOS terminal-package shards, with PTY tests in one independent parallel lane; 20-minute timeout per shard. Aggregation moves to **PR Gate** | Full native Flutter suite; 90-minute timeout |
+| Flutter terminal (macos-26) | One complete terminal-package suite and one independent PTY lane, named `Flutter terminal (macos-26, terminal)` and `Flutter terminal (macos-26, pty)`; 20-minute timeout per lane. Aggregation moves to **PR Gate** | Full native Flutter suite; 90-minute timeout |
 | Rust SSH authentication, jumps, and forwarding | SSH/shared Rust runtime and network changes | Always |
 | Go API and store contracts (MySQL) | Backend changes | Always |
 | ZMODEM OpenSSH round trip (amd64) | ZMODEM/PTY/shared runtime changes | Always |
@@ -147,9 +147,15 @@ The gate now accepts a declared suite (`pr-terminal` or `full`), never derives i
 expectations from observed events, and still rejects missing builds, zero requests,
 invalid counters, and unknown suites. Full verification still requires both packages.
 Negative tests prove a missing PTY build fails the PR gate and a missing standalone
-build fails the full gate. The three PR terminal shards preserve all test files;
-PTY tests run once in an independent parallel lane; this removes the observed
-17-minute serial PTY-plus-terminal critical path without removing tests. Full Flutter retains the original commands.
+build fails the full gate. The PR runs the original unfiltered terminal `flutter test` once, alongside an
+independent PTY lane. The initial three-way terminal split repeated the same
+Native Hook build and competed to write identical immutable cache keys. The
+2026-12-03 four-lane measurement passed tests but took 24m35s including queues,
+with 28, 7 and 59 cache write errors in the terminal shards. Coalescing only the
+terminal partitions removes those duplicate builds/writers without dropping a
+test. PTY and terminal retain their different deployment-target cache boundaries.
+The optional numeric partition harness and its complete-coverage regression tests
+remain available; Nightly and full Flutter retain their original commands.
 
 Ubuntu 26.04's systemd profile installs `PROMPT_COMMAND` as an array plus OSC 3008
 signalling. The isolated bash-preexec compatibility fixture assigned a string to
@@ -172,7 +178,7 @@ remove installed-shell coverage); assertion failures retain raw terminal bytes.
 Local Bash 5.2.37 and a source-built GNU Bash 5.3.9 pass the strengthened tests.
 
 The full Flutter, macOS app and iOS lanes have 90-minute bounds: their complete
-build/signature/incremental-rebuild checks remain intact. The PR terminal shards
+build/signature/incremental-rebuild checks remain intact. Both PR native Flutter lanes
 retain their 20-minute bounds. Full hosted results and ordinary-PR wall time
 (including queue time) are recorded in the PR description; local checks do not
 establish the 15-minute target.

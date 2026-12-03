@@ -25,7 +25,7 @@ SAFE_SETTINGS = frozenset({
     cache.FLAG, cache.EPOCH, "GITHUB_ACTIONS", "GITHUB_JOB", "RUSTC_WRAPPER",
     "SCCACHE_PATH", "SCCACHE_GHA_ENABLED", "SCCACHE_GHA_VERSION",
     "SCCACHE_IGNORE_SERVER_IO_ERROR", "SCCACHE_IDLE_TIMEOUT", "CARGO_INCREMENTAL",
-    "CARGO_HOME", "RUSTUP_HOME", "SCCACHE_SERVER_UDS",
+    "CARGO_HOME", "RUSTUP_HOME", "SCCACHE_SERVER_UDS", "SCCACHE_CONF",
 })
 PRESENCE_KEYS = (cache.FLAG, cache.EPOCH, "RUSTC_WRAPPER", "SCCACHE_PATH", "GITHUB_JOB")
 REQUIRED_COMPILER_KEYS = (
@@ -80,7 +80,7 @@ def read_runtime(path: Path, root: Path = ROOT) -> dict:
             or settings.get("GITHUB_JOB") != "flutter-checks"
             or not re.fullmatch(r"[0-9a-f]{64}", settings.get(cache.EPOCH, ""))):
         raise ValueError("invalid compiler-cache runtime configuration")
-    for value in (data["cargo"], settings["RUSTC_WRAPPER"], settings["SCCACHE_PATH"]):
+    for value in (data["cargo"], settings["RUSTC_WRAPPER"], settings["SCCACHE_PATH"], settings["SCCACHE_CONF"]):
         if not isinstance(value, str) or not Path(value).is_absolute():
             raise ValueError("compiler-cache tool path is not absolute")
     return data
@@ -134,7 +134,7 @@ def rustc_command(arguments: list[str], environment: dict[str, str],
 def _server_output(arguments: list[str], environment: dict[str, str]) -> str:
     result = subprocess.run([environment["SCCACHE_PATH"], *arguments],
                             env=environment, check=True, capture_output=True,
-                            text=True, timeout=30)
+                            text=True, timeout=150 if arguments == ["--start-server"] else 30)
     if len(result.stdout) > 65536:
         raise ValueError("oversized sccache setup response")
     return result.stdout
@@ -142,7 +142,7 @@ def _server_output(arguments: list[str], environment: dict[str, str]) -> str:
 
 def start_server(environment: dict[str, str]) -> None:
     # A job-private socket avoids stopping/resetting an unrelated daemon.
-    # --show-stats alone does NOT start a server in sccache v0.16.0.
+    # --show-stats alone does NOT start a server in sccache v0.20.0.
     # Credentials stay in this parent daemon, never in the Hook's runtime file.
     socket_path = Path(environment["SCCACHE_SERVER_UDS"])
     if not socket_path.is_absolute() or os.path.lexists(socket_path):
@@ -179,6 +179,11 @@ def configure(root: Path = ROOT) -> None:
     binary.mkdir(mode=0o700)
     wrapper = directory / "rustc-wrapper"
     runtime_path = directory / "runtime.json"
+    # v0.20.0 retries temporary GHA failures, including its startup health check.
+    # Retain that check; bound startup above its backoff rather than skipping it.
+    server_config = directory / "sccache.toml"
+    server_config.write_text("server_startup_timeout_ms = 120000\n", encoding="utf-8")
+    server_config.chmod(0o600)
     settings = {
         cache.FLAG: "1", cache.EPOCH: epoch, "GITHUB_ACTIONS": "true",
         "GITHUB_JOB": "flutter-checks", "RUSTC_WRAPPER": str(wrapper),
@@ -186,6 +191,7 @@ def configure(root: Path = ROOT) -> None:
         "SCCACHE_GHA_ENABLED": "true", "SCCACHE_GHA_VERSION": "ianvs-flutter-native-v2-" + epoch,
         "SCCACHE_IGNORE_SERVER_IO_ERROR": "1", "SCCACHE_IDLE_TIMEOUT": "0",
         "SCCACHE_SERVER_UDS": str(temporary / "ianvs-hook-cache.sock"),
+        "SCCACHE_CONF": str(server_config),
         "CARGO_HOME": os.environ.get("CARGO_HOME") or str(Path.home() / ".cargo"),
         "RUSTUP_HOME": os.environ.get("RUSTUP_HOME") or str(Path.home() / ".rustup"),
     }
