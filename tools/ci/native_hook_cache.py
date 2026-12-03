@@ -18,7 +18,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTION_SHA = "fc920bf0ec8de6ee65d409111f7ec508035751ba"
-SCCACHE_VERSION = "v0.16.0"
+SCCACHE_VERSION = "v0.20.0"
 FLAG = "IANVS_CI_NATIVE_COMPILER_CACHE"
 EPOCH = "IANVS_CI_NATIVE_CACHE_EPOCH"
 CONTEXT = "CARGO_IANVS_NATIVE_CACHE_CONTEXT"
@@ -97,7 +97,7 @@ def compiler_command(arguments: list[str], environment: dict[str, str],
         if key.startswith(("CC", "CFLAGS", "CXX", "AR_", "HOST_"))
         or key in {"SDKROOT", "MACOSX_DEPLOYMENT_TARGET", "IPHONEOS_DEPLOYMENT_TARGET"}
     }
-    # sccache v0.16 hashes CARGO_* variables for Rust. The C-only custom
+    # sccache v0.20 hashes CARGO_* variables for Rust. The C-only custom
     # cache-buster is NOT sufficient here. Keep source/config/SDK boundaries.
     env[CONTEXT] = digest({"epoch": env[EPOCH], "scope": scope,
                            "build_environment": build_environment})

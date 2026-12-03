@@ -298,6 +298,30 @@ class HookBridgeTests(unittest.TestCase):
         self.assertEqual(self.runtime["cargo"], str(self.real_cargo))
         self.assertNotEqual(self.runtime["cargo"], str(self.real_cargo.resolve()))
 
+
+    def test_retry_startup_uses_private_bounded_config_without_skipping_health_check(self):
+        parent = self.configure()
+        path = Path(parent["SCCACHE_CONF"])
+        self.assertEqual(path.parent, self.runtime_file.parent)
+        self.assertEqual(path.read_text(), "server_startup_timeout_ms = 120000\n")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.runtime["environment"]["SCCACHE_CONF"], str(path))
+        self.assertNotIn("SCCACHE_SKIP_CACHE_CHECK", parent)
+        self.assertNotIn("SCCACHE_SKIP_CACHE_CHECK", self.runtime["environment"])
+
+    def test_daemon_start_wait_is_bounded_and_other_commands_stay_short(self):
+        env = {"SCCACHE_PATH": "/cache"}
+        with mock.patch.object(bridge.subprocess, "run",
+                               return_value=subprocess.CompletedProcess([], 0, stdout="ok")) as run:
+            bridge._server_output(["--start-server"], env)
+            self.assertEqual(run.call_args.kwargs["timeout"], 150)
+            bridge._server_output(["--show-stats"], env)
+            self.assertEqual(run.call_args.kwargs["timeout"], 30)
+        with mock.patch.object(bridge.subprocess, "run",
+                               side_effect=subprocess.TimeoutExpired("sccache", 150)), \
+             self.assertRaises(subprocess.TimeoutExpired):
+            bridge._server_output(["--start-server"], env)
+
     def test_parent_daemon_uses_a_fresh_socket_and_keeps_credentials(self):
         socket_path = self.root / "daemon.sock"
         server_socket = socket.socket(socket.AF_UNIX)

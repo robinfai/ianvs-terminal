@@ -14,9 +14,18 @@ concurrency:
 env:
   IANVS_NATIVE_HOOK_CACHE: ${{ vars.IANVS_NATIVE_HOOK_CACHE }}
 jobs:
+  policy:
+    name: Validate cache fix policy and workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      - run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -color
   # The existing cache implementation deliberately admits only this job ID.
   # The check name is distinct; ordinary Verify is still independently required.
   flutter-checks:
+    needs: policy
     name: Native cache real rebuild acceptance (macos-26)
     runs-on: macos-26
     timeout-minutes: 90
