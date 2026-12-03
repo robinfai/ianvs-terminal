@@ -73,3 +73,42 @@ class TerminalFastShardsTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 7)
             self.assertEqual(sum('PR PTY tests' in line for line in commands), 1)
             self.assertEqual(sum('PR terminal tests shard' in line for line in commands), 3)
+
+    def test_default_matrix_runs_pty_and_the_complete_terminal_suite(self):
+        import os
+        import shutil
+        import tempfile
+
+        workflow = (ROOT / '.github/workflows/verify.yml').read_text()
+        self.assertIn('shard: [pty, terminal]', workflow)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for directory in ('tools/ci', 'packages/ianvs_pty',
+                              'packages/ianvs_terminal', 'bin'):
+                (root / directory).mkdir(parents=True)
+            script = root / 'tools/ci/verify_flutter_fast.sh'
+            shutil.copy(ROOT / 'tools/ci/verify_flutter_fast.sh', script)
+            probe = root / 'bin/python3'
+            probe.write_text(
+                '#!/bin/sh\n'
+                'printf "%s|%s\\n" "$PWD" "$*" >> "$PROBE_LOG"\n'
+                'if [ "$PROBE_FAIL" = 1 ]; then\n'
+                '  case "$*" in *"PR terminal tests"*) exit 7 ;; esac\n'
+                'fi\n')
+            probe.chmod(0o755)
+            log = root / 'commands'
+            env = dict(os.environ, PATH=str(root / 'bin') + ':' + os.environ['PATH'],
+                       TERMINAL_FAST_SHARD='terminal', PROBE_LOG=str(log), PROBE_FAIL='0')
+            result = subprocess.run(['bash', str(script)], env=env,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            lines = log.read_text().splitlines()
+            self.assertEqual(len(lines), 2, lines)
+            self.assertIn('PR native debug build', lines[0])
+            self.assertTrue(lines[1].startswith(str(root / 'packages/ianvs_terminal') + '|'))
+            self.assertTrue(lines[1].endswith('PR terminal tests -- flutter test'), lines[1])
+            self.assertNotIn('PR PTY tests', '\n'.join(lines))
+            env['PROBE_FAIL'] = '1'
+            result = subprocess.run(['bash', str(script)], env=env,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 7)
