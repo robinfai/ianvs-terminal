@@ -40,11 +40,11 @@ class AppActionButton extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final touch = context.usesTouchControlDensity;
     final height = touch
-        ? 48.0
+        ? context.appTheme.controls.regular.clamp(48.0, double.infinity)
         : switch (size) {
-            AppActionSize.dense => 28.0,
-            AppActionSize.compact => 32.0,
-            AppActionSize.regular => 36.0,
+            AppActionSize.dense => context.appTheme.controls.dense,
+            AppActionSize.compact => context.appTheme.controls.compact,
+            AppActionSize.regular => context.appTheme.controls.regular,
           };
     final metrics = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size(height, height)),

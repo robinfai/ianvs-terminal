@@ -62,16 +62,6 @@ class AppConfigurationField extends StatelessWidget {
               RegExp(r'[\u4e00-\u9fff]').allMatches(label).length > 5;
           return Container(
             constraints: const BoxConstraints(minHeight: 56),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.outlineVariant.withValues(alpha: .45),
-                  width: .5,
-                ),
-              ),
-            ),
             padding: EdgeInsets.symmetric(vertical: stacked ? 8 : 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -82,7 +72,7 @@ class AppConfigurationField extends StatelessWidget {
                 ] else
                   Row(
                     children: [
-                      SizedBox(width: 92, child: Text(label, style: style)),
+                      SizedBox(width: 76, child: Text(label, style: style)),
                       const SizedBox(width: 8),
                       Expanded(child: _control(context)),
                     ],
@@ -105,15 +95,43 @@ class AppConfigurationField extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                   )
                 : const TextStyle(),
-            child: IanvsFieldRow(
-              label: label,
-              helper: null,
-              labelWidth: labelWidth,
-              breakpoint: breakpoint,
-              child: DefaultTextStyle(
-                style: DefaultTextStyle.of(context).style,
-                child: _control(context),
-              ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (helper != null &&
+                    !context.ianvs.isCompactTouch &&
+                    constraints.maxWidth >= breakpoint &&
+                    labelWidth >= 96 &&
+                    MediaQuery.textScalerOf(context).scale(13) <= 19.5) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: labelWidth,
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: ExcludeSemantics(child: Text(label)),
+                            ),
+                            AppSettingHelp(message: helper!, label: label),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Semantics(label: label, child: _labeledChild),
+                      ),
+                    ],
+                  );
+                }
+                return IanvsFieldRow(
+                  label: label,
+                  labelWidth: labelWidth,
+                  breakpoint: breakpoint,
+                  child: DefaultTextStyle(
+                    style: DefaultTextStyle.of(context).style,
+                    child: _control(context),
+                  ),
+                );
+              },
             ),
           );
   }

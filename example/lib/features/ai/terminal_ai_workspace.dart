@@ -1331,7 +1331,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
               Text(
                 context.usesAppleGroups && !reviewPage
                     ? '${entry.target?.targetLabel.isNotEmpty == true ? entry.target!.targetLabel : entry.target?.sessionId ?? ''} · ${entry.target?.cwd ?? ''}'
-                    : '${t('Target: ', '执行目标：')}${entry.target?.targetLabel.isNotEmpty == true ? entry.target!.targetLabel : entry.target?.sessionId ?? ''}\n${t('Directory: ', '目录：')}${entry.target?.cwd ?? ''}',
+                    : '${t('Target: ', '执行目标：')}${entry.target?.targetLabel.isNotEmpty == true ? entry.target!.targetLabel : entry.target?.sessionId ?? ''} · ${t('Directory: ', '目录：')}${entry.target?.cwd ?? ''}',
                 key: const Key('ai-action-target'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2111,14 +2111,11 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
       await owner.resumeHistory(actual.guard);
     } on Object {
       if (mounted && current()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              t(
-                'Could not verify the terminal directory. Task remains archived; reconnect and try again.',
-                '无法确认终端当前目录，任务尚未恢复。请重连后再试。',
-              ),
-            ),
+        AppNotifications.message(
+          context,
+          t(
+            'Could not verify the terminal directory. Task remains archived; reconnect and try again.',
+            '无法确认终端当前目录，任务尚未恢复。请重连后再试。',
           ),
         );
       }
@@ -3128,7 +3125,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
     icon: Icon(
       LucideIcons300.plus,
       size: 18,
-      semanticLabel: t('New task', '新任务'),
+      semanticLabel: t('Attach terminal output', '附加终端输出'),
     ),
     onSelected: (block) {
       if (!_paneInteractive || c.followUpEnded) return;
@@ -3334,8 +3331,6 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        const Icon(LucideIcons300.chevronDown, size: 12),
                       ],
                     ),
                   );
@@ -3449,25 +3444,6 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                 ),
             ],
           ),
-        ),
-        footer: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (compact && !singleRow)
-              Row(
-                children: [
-                  if (short && c.attachments.isNotEmpty) _pendingContexts(),
-                  if (View.of(context).viewInsets.bottom > 0)
-                    _hideKeyboardButton(),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: _statusBar(true),
-                    ),
-                  ),
-                ],
-              ),
-          ],
         ),
       ),
     );
@@ -3752,6 +3728,23 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                           if (c.historyError != null)
                             _readingColumn(_historyNotice()),
                           if (!compact) _readingColumn(_statusBar(false)),
+                          if (compact && !singleRow && !c.restoredHistory)
+                            _readingColumn(
+                              Row(
+                                children: [
+                                  if (short && c.attachments.isNotEmpty)
+                                    _pendingContexts(),
+                                  if (View.of(context).viewInsets.bottom > 0)
+                                    _hideKeyboardButton(),
+                                  Expanded(
+                                    child: Align(
+                                      alignment: AlignmentDirectional.centerEnd,
+                                      child: _statusBar(true),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           if (!_mobile && short)
                             // At large desktop text sizes keep reading space;
                             // the composer retains all controls in its scroll.

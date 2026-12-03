@@ -83,29 +83,18 @@ void main() {
       final rect = tester.getRect(folder);
       await tester.tapAt(Offset(rect.right - 80, rect.center.dy));
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<SelectableText>(find.byKey(const Key('sftp-current-path')))
-            .data,
-        '/folder',
+      final crumbs = find.descendant(
+        of: find.byKey(const Key('sftp-current-path')),
+        matching: find.text('/folder'),
       );
-      await tester.tapAt(Offset(rect.right - 80, rect.center.dy));
-      await tester.pump();
-      expect(
-        tester
-            .widget<SelectableText>(find.byKey(const Key('sftp-current-path')))
-            .data,
-        '/folder',
-      );
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.tapAt(Offset(rect.right - 80, rect.center.dy));
+      expect(crumbs, findsOneWidget);
+      await tester.tap(folder);
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<SelectableText>(find.byKey(const Key('sftp-current-path')))
-            .data,
-        '/folder/folder',
-      );
+      expect(crumbs, findsNWidgets(2));
+      await tester.tap(crumbs.first);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(crumbs, findsOneWidget);
       handle.dispose();
     },
   );

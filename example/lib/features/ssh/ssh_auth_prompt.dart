@@ -170,8 +170,8 @@ class _SshHostKeyPromptDialogState extends State<SshHostKeyPromptDialog> {
             ? context.l10n.sshHostKeyChanged
             : context.l10n.trustThisSshHost,
       ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
+      content: SizedBox(
+        width: 440,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,39 +184,70 @@ class _SshHostKeyPromptDialogState extends State<SshHostKeyPromptDialog> {
             SizedBox(height: palette.spacing.lg),
             AppSettingsSection(
               children: [
-                AppFieldRow(
-                  label: context.l10n.server,
-                  control: SelectableText('${event.host}:${event.port}'),
-                ),
-                SizedBox(height: palette.spacing.md),
-                AppFieldRow(
-                  label: context.l10n.algorithm,
-                  control: SelectableText(event.algorithm!),
-                ),
-                SizedBox(height: palette.spacing.md),
-                AppFieldRow(
-                  label: context.l10n.sha256Fingerprint,
-                  control: SelectableText(
-                    event.fingerprint!,
-                    key: const Key('ssh-host-key-fingerprint'),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
+                for (final field in [
+                  (context.l10n.server, '${event.host}:${event.port}', false),
+                  (context.l10n.algorithm, event.algorithm!, false),
+                  (context.l10n.sha256Fingerprint, event.fingerprint!, true),
+                ])
+                  Builder(
+                    builder: (context) {
+                      final label = Text(
+                        field.$1,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: palette.textMuted),
+                      );
+                      final value = SelectableText(
+                        field.$2,
+                        key: field.$3
+                            ? const Key('ssh-host-key-fingerprint')
+                            : null,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontFamily: 'monospace',
+                        ),
+                      );
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child:
+                            MediaQuery.sizeOf(context).width >= 520 &&
+                                !context.usesAppleGroups &&
+                                MediaQuery.textScalerOf(context).scale(13) <=
+                                    19.5
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(width: 116, child: label),
+                                  Expanded(child: value),
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  label,
+                                  const SizedBox(height: 3),
+                                  value,
+                                ],
+                              ),
+                      );
+                    },
                   ),
-                ),
               ],
             ),
           ],
         ),
       ),
       actions: [
-        FilledButton(
+        FilledButton.tonal(
+          style: FilledButton.styleFrom(
+            backgroundColor: palette.chrome,
+            foregroundColor: palette.textPrimary,
+            side: BorderSide(color: palette.borderStrong),
+          ),
           autofocus: true,
           key: const Key('ssh-host-key-reject'),
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(context.l10n.reject),
         ),
-        TextButton(
+        OutlinedButton(
           key: const Key('ssh-host-key-accept'),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(

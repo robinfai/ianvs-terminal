@@ -155,6 +155,7 @@ final class TerminalJsonRequestClient {
     String sessionId, {
     required TerminalSftpOperationAction action,
     required String remotePath,
+    String? destinationPath,
     String? localPath,
     bool? isDirectory,
     String? contextId,
@@ -165,6 +166,7 @@ final class TerminalJsonRequestClient {
       'remotePath': remotePath,
       'contextId': ?contextId,
       'localPath': ?localPath,
+      'destinationPath': ?destinationPath,
       'isDirectory': ?isDirectory,
     });
     final jobId = decoded?['jobId'];

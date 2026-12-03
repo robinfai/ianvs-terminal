@@ -5740,6 +5740,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileSwitchPatternRequired => 'Enter a matching pattern.';
 
   @override
+  String profileTagLimit(int count) {
+    return 'Use $count tags or fewer.';
+  }
+
+  @override
+  String profileArgumentLimit(int count) {
+    return 'Use $count arguments or fewer.';
+  }
+
+  @override
+  String profileFallbackLimit(int count) {
+    return 'Use $count fallback fonts or fewer.';
+  }
+
+  @override
+  String profileEnvironmentLimit(int count) {
+    return 'Use $count environment variables or fewer.';
+  }
+
+  @override
   String profileTriggerLimit(int count) {
     return 'Use $count triggers or fewer.';
   }

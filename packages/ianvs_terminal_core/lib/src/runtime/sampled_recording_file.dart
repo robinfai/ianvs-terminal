@@ -102,7 +102,10 @@ final class SampledRecordingAsset {
 
 final class SampledRecordingFrame {
   SampledRecordingFrame._(Map<String, Object?> value)
-    : offset = Duration(microseconds: _number(value, 'offset_micros')),
+    : nextRecord = value['next_record_micros'] == null
+          ? null
+          : Duration(microseconds: _number(value, 'next_record_micros')),
+      offset = Duration(microseconds: _number(value, 'offset_micros')),
       sequence = _number(value, 'sequence'),
       frame = const TerminalProtobufFrameCodec().decode(
         value['frame_bytes']! as Uint8List,
@@ -124,6 +127,7 @@ final class SampledRecordingFrame {
       throw const FormatException('Incomplete sampled recording screen');
     }
   }
+  final Duration? nextRecord;
   final Duration offset;
   final int sequence;
   final TerminalFrameDiff frame;

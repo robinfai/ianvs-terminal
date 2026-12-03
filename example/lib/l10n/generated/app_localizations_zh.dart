@@ -5365,6 +5365,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileSwitchPatternRequired => '请填写匹配内容。';
 
   @override
+  String profileTagLimit(int count) {
+    return '最多可设置 $count 个标签。';
+  }
+
+  @override
+  String profileArgumentLimit(int count) {
+    return '最多可设置 $count 个启动参数。';
+  }
+
+  @override
+  String profileFallbackLimit(int count) {
+    return '最多可设置 $count 种备用字体。';
+  }
+
+  @override
+  String profileEnvironmentLimit(int count) {
+    return '最多可设置 $count 个环境变量。';
+  }
+
+  @override
   String profileTriggerLimit(int count) {
     return '触发器最多 $count 条。';
   }

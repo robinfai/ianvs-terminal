@@ -33,6 +33,7 @@ pub struct RecordingIndex {
 
 #[derive(Debug)]
 pub struct SeekScreen {
+    pub next_record_micros: Option<u64>,
     pub offset_micros: u64,
     pub sequence: u64,
     pub frame: TerminalFrameDiff,
@@ -163,7 +164,7 @@ impl RecordingIndex {
             keyframe.ordinal,
             keyframe.visual_sequence,
         )?;
-        let mut result = None;
+        let mut result: Option<SeekScreen> = None;
         loop {
             if cancelled() {
                 return Err(StorageError::Cancelled);
@@ -184,6 +185,9 @@ impl RecordingIndex {
                 return Err(StorageError::Invalid("index points beyond verified prefix"));
             }
             if record.offset_micros > offset_micros {
+                if let Some(screen) = result.as_mut() {
+                    screen.next_record_micros = Some(record.offset_micros);
+                }
                 break;
             }
             match record.record {
@@ -195,6 +199,7 @@ impl RecordingIndex {
                         return Err(StorageError::Invalid("index does not point to keyframe"));
                     }
                     result = Some(SeekScreen {
+                        next_record_micros: None,
                         offset_micros: sample.offset_micros,
                         sequence: sample.sequence,
                         frame: reader

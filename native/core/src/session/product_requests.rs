@@ -404,6 +404,23 @@ pub fn request_session(
                         path: path.to_string(),
                     }
                 }
+                (Some("rename_entry"), Some(path)) => {
+                    let Some(destination) = request
+                        .get("destinationPath")
+                        .and_then(serde_json::Value::as_str)
+                        .filter(|value| {
+                            valid_sftp_path(value)
+                                && std::path::Path::new(value).parent()
+                                    == std::path::Path::new(path).parent()
+                        })
+                    else {
+                        return Ok(None);
+                    };
+                    crate::ssh::SftpOperation::RenameEntry {
+                        path: path.to_string(),
+                        destination: destination.to_string(),
+                    }
+                }
                 (Some("delete_entry"), Some(path)) => {
                     let Some(is_directory) = request
                         .get("isDirectory")
