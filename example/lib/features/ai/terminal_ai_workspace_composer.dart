@@ -247,7 +247,11 @@ extension _WorkspaceComposer on _TerminalAiWorkspaceState {
         return KeyEventResult.handled;
       }
     }
-    if (!_canCommandEdit) return KeyEventResult.ignored;
+    if (!_canCommandEdit) {
+      // Let the workspace close its review or enter read-only observation.
+      // An active agent or pending proposal must keep terminal input ownership.
+      return KeyEventResult.ignored;
+    }
     model.setActive(true);
     if (keyboard.isControlPressed && key == LogicalKeyboardKey.keyR) {
       model.openHistory();

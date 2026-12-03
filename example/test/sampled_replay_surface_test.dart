@@ -5,6 +5,7 @@ import 'package:app/features/recording/sampled_replay_surface.dart';
 import 'package:app/ui/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'design/visual_capture_fonts.dart';
@@ -31,6 +32,7 @@ void main() {
           addTearDown(tester.view.resetDevicePixelRatio);
           Duration? sought;
           var closed = false;
+          var toggles = 0;
           await tester.pumpWidget(
             MaterialApp(
               debugShowCheckedModeBanner: false,
@@ -56,6 +58,8 @@ void main() {
                   playing: false,
                   loading: false,
                   speed: 1,
+                  onSkipIdle: (_) {},
+                  onSearch: () {},
                   interrupted: true,
                   timelineLoading: false,
                   commands: const [
@@ -65,7 +69,7 @@ void main() {
                       offset: Duration(seconds: 5),
                     ),
                   ],
-                  onToggle: () {},
+                  onToggle: () => toggles++,
                   onSeek: (value) => sought = value,
                   onSpeed: (_) {},
                   onCopy: () {},
@@ -78,6 +82,35 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           expect(find.text('stored screen'), findsOneWidget);
+          await tester.sendKeyEvent(LogicalKeyboardKey.space);
+          expect(toggles, 1);
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+          expect(sought, const Duration(seconds: 11));
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+          expect(sought, Duration.zero);
+          final slider = find.byType(Slider);
+          final drag = await tester.startGesture(tester.getCenter(slider));
+          await drag.moveBy(const Offset(32, 0));
+          await tester.pump();
+          final preview = Duration(
+            microseconds: tester.widget<Slider>(slider).value.round(),
+          );
+          expect(preview, greaterThan(const Duration(seconds: 1)));
+          expect(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is Text &&
+                  (widget.data == formatRecordingPosition(preview) ||
+                      widget.data?.startsWith(
+                            '${formatRecordingPosition(preview)} / ',
+                          ) ==
+                          true),
+            ),
+            findsOneWidget,
+          );
+          await drag.up();
+          await tester.pumpAndSettle();
+          expect(sought, preview);
           await tester.tap(find.byTooltip('Commands'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);

@@ -132,6 +132,10 @@ pub enum SftpOperation {
     CreateDirectory {
         path: String,
     },
+    RenameEntry {
+        path: String,
+        destination: String,
+    },
     DeleteEntry {
         path: String,
         is_directory: bool,
@@ -2590,6 +2594,9 @@ async fn execute_sftp_operation(
                 .await
                 .context("could not create remote directory")
         }
+        SftpOperation::RenameEntry { path, destination } => {
+            rename_sftp_entry(&sftp, &path, &destination, &cancellation).await
+        }
         SftpOperation::DeleteEntry { path, is_directory } => {
             if is_directory {
                 sftp_operation_step(&cancellation, sftp.remove_dir(path))
@@ -2604,6 +2611,32 @@ async fn execute_sftp_operation(
     };
     let _ = sftp.close().await;
     result
+}
+
+async fn rename_sftp_entry(
+    sftp: &SftpSession,
+    source: &str,
+    destination: &str,
+    cancellation: &SftpOperationCancellation,
+) -> Result<()> {
+    // SFTP v3 RENAME rejects an existing destination. Some servers replace it,
+    // so also reject known collisions, including dangling symlinks, before sending.
+    match sftp_operation_step(cancellation, async {
+        match sftp.symlink_metadata(destination).await {
+            Ok(_) => Ok(true),
+            Err(SftpError::Status(status)) if status.status_code == SftpStatusCode::NoSuchFile => {
+                Ok(false)
+            }
+            Err(error) => Err(error),
+        }
+    })
+    .await?
+    {
+        true => bail!("the remote destination already exists"),
+        false => sftp_operation_step(cancellation, sftp.rename(source, destination))
+            .await
+            .context("could not rename remote entry"),
+    }
 }
 
 async fn download_sftp_file(
@@ -4344,6 +4377,14 @@ mod tests {
             Ok(sftp_ok_status(id))
         }
 
+        async fn lstat(
+            &mut self,
+            id: u32,
+            path: String,
+        ) -> std::result::Result<Attrs, Self::Error> {
+            self.stat(id, path).await
+        }
+
         async fn stat(&mut self, id: u32, path: String) -> std::result::Result<Attrs, Self::Error> {
             let files = self.files.lock();
             let data = files.get(&path).ok_or(SftpStatusCode::NoSuchFile)?;
@@ -4532,6 +4573,24 @@ mod tests {
             let scratch = tempfile::tempdir().expect("local SFTP scratch directory");
             let local_path = scratch.path().join("remote.txt");
             let cancellation = SftpOperationCancellation::new();
+
+            rename_sftp_entry(&sftp, "/remote.txt", "/moved.txt", &cancellation)
+                .await
+                .unwrap();
+            assert!(!files.lock().contains_key("/remote.txt"));
+            files
+                .lock()
+                .insert("/remote.txt".into(), b"existing".to_vec());
+            assert!(
+                rename_sftp_entry(&sftp, "/moved.txt", "/remote.txt", &cancellation)
+                    .await
+                    .is_err()
+            );
+            assert_eq!(files.lock()["/remote.txt"], b"existing");
+            files.lock().remove("/remote.txt");
+            rename_sftp_entry(&sftp, "/moved.txt", "/remote.txt", &cancellation)
+                .await
+                .unwrap();
 
             download_sftp_file(
                 &sftp,

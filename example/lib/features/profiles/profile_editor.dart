@@ -29,13 +29,6 @@ List<String> _normalizedTagsFromText(String text) {
   return tags;
 }
 
-String? _tagsError(String text) {
-  if (_normalizedTagsFromText(text).length > maxTerminalProfileTags) {
-    return 'Use $maxTerminalProfileTags tags or fewer.';
-  }
-  return null;
-}
-
 List<TerminalProfileTrigger> _triggersFromText(String text) {
   final triggers = <TerminalProfileTrigger>[];
   final lines = text.split('\n');
@@ -327,77 +320,81 @@ class _ProfileEditorSectionSpec {
   final List<String> searchTerms;
 }
 
-const List<_ProfileEditorSectionSpec> _profileEditorSections =
-    <_ProfileEditorSectionSpec>[
-      _ProfileEditorSectionSpec(
-        section: _ProfileEditorSection.general,
-        label: 'General',
-        icon: AppIcons.profile,
-        searchTerms: ['name', 'tags', 'identity'],
-      ),
-      _ProfileEditorSectionSpec(
-        section: _ProfileEditorSection.startup,
-        label: 'Startup',
-        icon: AppIcons.startup,
-        searchTerms: [
-          'shell',
-          'program',
-          'working directory',
-          'arguments',
-          'environment',
-          'cwd',
-        ],
-      ),
-      _ProfileEditorSectionSpec(
-        section: _ProfileEditorSection.terminal,
-        label: 'Terminal',
-        icon: AppIcons.terminal,
-        searchTerms: ['emulation', 'scrollback', 'retention'],
-      ),
-      _ProfileEditorSectionSpec(
-        section: _ProfileEditorSection.appearance,
-        label: 'Appearance',
-        icon: AppIcons.appearance,
-        searchTerms: [
-          'font',
-          'typography',
-          'fallback',
-          'theme',
-          'colors',
-          'ansi',
-          'cursor',
-        ],
-      ),
-      _ProfileEditorSectionSpec(
-        section: _ProfileEditorSection.keys,
-        label: 'Keys',
-        icon: AppIcons.shortcuts,
-        searchTerms: ['selection', 'copy on select', 'option drag'],
-      ),
-      _ProfileEditorSectionSpec(
-        section: _ProfileEditorSection.automation,
-        label: 'Automation',
-        icon: AppIcons.automation,
-        searchTerms: [
-          'triggers',
-          'notify',
-          'send text',
-          'automatic profile switching',
-          'profile switching',
-        ],
-      ),
-      _ProfileEditorSectionSpec(
-        section: _ProfileEditorSection.advanced,
-        label: 'Advanced',
-        icon: AppIcons.advanced,
-        searchTerms: [
-          'shell integration',
-          'prompt marks',
-          'badges',
-          'command navigation',
-        ],
-      ),
-    ];
+const List<_ProfileEditorSectionSpec>
+_profileEditorSections = <_ProfileEditorSectionSpec>[
+  _ProfileEditorSectionSpec(
+    section: _ProfileEditorSection.general,
+    label: 'General',
+    icon: AppIcons.profile,
+    searchTerms: ['name', 'tags', 'identity', '名称 标签 身份'],
+  ),
+  _ProfileEditorSectionSpec(
+    section: _ProfileEditorSection.startup,
+    label: 'Startup',
+    icon: AppIcons.startup,
+    searchTerms: [
+      'shell',
+      'program',
+      'working directory',
+      'arguments',
+      'environment',
+      'cwd',
+      '程序 工作目录 启动参数 环境变量',
+    ],
+  ),
+  _ProfileEditorSectionSpec(
+    section: _ProfileEditorSection.terminal,
+    label: 'Terminal',
+    icon: AppIcons.terminal,
+    searchTerms: ['emulation', 'scrollback', 'retention', '终端仿真 回滚 回滚行数 保留'],
+  ),
+  _ProfileEditorSectionSpec(
+    section: _ProfileEditorSection.appearance,
+    label: 'Appearance',
+    icon: AppIcons.appearance,
+    searchTerms: [
+      'font',
+      'typography',
+      'fallback',
+      'theme',
+      'colors',
+      'ansi',
+      'cursor',
+      '字体 字号 备用字体 主题 配色 颜色 光标',
+    ],
+  ),
+  _ProfileEditorSectionSpec(
+    section: _ProfileEditorSection.keys,
+    label: 'Keys',
+    icon: AppIcons.shortcuts,
+    searchTerms: ['selection', 'copy on select', 'option drag', '选择 选中复制 拖拽'],
+  ),
+  _ProfileEditorSectionSpec(
+    section: _ProfileEditorSection.automation,
+    label: 'Automation',
+    icon: AppIcons.automation,
+    searchTerms: [
+      'triggers',
+      'notify',
+      'send text',
+      'automatic profile switching',
+      'profile switching',
+      '触发器 通知 发送文本 自动切换',
+    ],
+  ),
+  _ProfileEditorSectionSpec(
+    section: _ProfileEditorSection.advanced,
+    label: 'Advanced',
+    icon: AppIcons.advanced,
+    searchTerms: [
+      'shell integration',
+      'prompt marks',
+      'badges',
+      'command navigation',
+      '命令导航 提示符 标记 徽章 Shell 集成',
+    ],
+  ),
+];
 
 class ProfileEditorDialog extends StatefulWidget {
   const ProfileEditorDialog({
@@ -997,13 +994,22 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
     ];
   }
 
+  String? _tagsError(String text) {
+    if (_normalizedTagsFromText(text).length > maxTerminalProfileTags) {
+      return context.l10n.profileTagLimit(maxTerminalProfileTags);
+    }
+    return null;
+  }
+
   String? _stringListLimitError({
     required List<TextEditingController> controllers,
     required int maxEntries,
     required String entryLabel,
   }) {
     return _nonEmptyEntries(controllers).length > maxEntries
-        ? 'Use $maxEntries $entryLabel or fewer.'
+        ? (entryLabel == 'arguments'
+              ? context.l10n.profileArgumentLimit(maxEntries)
+              : context.l10n.profileFallbackLimit(maxEntries))
         : null;
   }
 
@@ -1021,7 +1027,7 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
 
   String? _envLimitError() {
     return _envEntries().length > maxTerminalEnvironmentEntries
-        ? 'Use $maxTerminalEnvironmentEntries environment variables or fewer.'
+        ? context.l10n.profileEnvironmentLimit(maxTerminalEnvironmentEntries)
         : null;
   }
 
@@ -1698,20 +1704,45 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
         ),
       ),
     );
+    final matchedFields = matchingSections
+        .expand((spec) => spec.searchTerms)
+        .expand(
+          (term) => RegExp(r'[\u3400-\u9fff]').hasMatch(term)
+              ? term.split(' ')
+              : [term],
+        )
+        .where(
+          (field) => field.toLowerCase().contains(
+            _sectionSearchQuery.trim().toLowerCase(),
+          ),
+        )
+        .toSet()
+        .take(3)
+        .join(' · ');
     final resultSummary = searchHasQuery
         ? Padding(
             padding: EdgeInsets.only(top: theme.spacing.xs),
-            child: Text(
-              matchingSections.isEmpty
-                  ? context.l10n.noSettingsFound
-                  : context.l10n.sectionsFound(matchingSections.length),
-              key: const Key('profile-editor-section-search-count'),
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: matchingSections.isEmpty
-                    ? theme.warning
-                    : theme.textMuted,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Wrap(
+              spacing: 6,
+              children: [
+                Text(
+                  matchingSections.isEmpty
+                      ? context.l10n.noSettingsFound
+                      : context.l10n.sectionsFound(matchingSections.length),
+                  key: const Key('profile-editor-section-search-count'),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: matchingSections.isEmpty
+                        ? theme.warning
+                        : theme.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (matchedFields.isNotEmpty)
+                  Text(
+                    matchedFields,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+              ],
             ),
           )
         : const SizedBox.shrink();
@@ -1906,7 +1937,10 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
         ? screenSize.height - keyboardInset
         : math.max(
             0.0,
-            math.min(screenSize.height - keyboardInset - 32, 700.0),
+            math.min(
+              screenSize.height - keyboardInset - 32,
+              _activeSection == _ProfileEditorSection.general ? 560.0 : 700.0,
+            ),
           );
 
     return PopScope<TerminalProfile?>(
@@ -2040,7 +2074,10 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
                                           key: const Key('profile-editor-tags'),
                                           controller: _tagsController,
                                           focusNode: _tagsFocusNode,
-                                          decoration: _profileFieldDecoration(),
+                                          decoration: _profileFieldDecoration(
+                                            hintText:
+                                                context.l10n.tagsCommaHelp,
+                                          ),
                                           validator: (value) =>
                                               _tagsError(value ?? ''),
                                         ),
@@ -2672,6 +2709,7 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
                                   title: context.l10n.triggers,
                                   children: [
                                     _ProfileRuleEditor(
+                                      trigger: true,
                                       fieldKey: const Key(
                                         'profile-editor-triggers',
                                       ),
@@ -2786,7 +2824,9 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
                       ),
                       Expanded(
                         child: ColoredBox(
-                          color: mobile ? theme.panel : theme.canvas,
+                          color: mobile
+                              ? context.groupedBackground
+                              : theme.canvas,
                           child: scrollableSections,
                         ),
                       ),
@@ -2807,7 +2847,9 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
                     ),
                     Expanded(
                       child: ColoredBox(
-                        color: mobile ? theme.panel : theme.canvas,
+                        color: mobile
+                            ? context.groupedBackground
+                            : theme.canvas,
                         child: scrollableSections,
                       ),
                     ),
@@ -3783,6 +3825,7 @@ class _ProfileBoundedEditorListState extends State<_ProfileBoundedEditorList> {
 
 class _ProfileRuleEditor extends StatefulWidget {
   const _ProfileRuleEditor({
+    this.trigger = false,
     required this.fieldKey,
     required this.label,
     this.helperText,
@@ -3791,6 +3834,7 @@ class _ProfileRuleEditor extends StatefulWidget {
     required this.validator,
   });
 
+  final bool trigger;
   final Key fieldKey;
   final String label;
   final String? helperText;
@@ -3804,6 +3848,115 @@ class _ProfileRuleEditor extends StatefulWidget {
 
 class _ProfileRuleEditorState extends State<_ProfileRuleEditor> {
   String? _error;
+  bool _structured = false;
+
+  Future<void> _editRule(List<String> lines, int? index) async {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    String t(String en, String cn) => zh ? cn : en;
+    final source = index == null ? '' : lines[index];
+    final trigger = widget.trigger;
+    final separator = source.indexOf(trigger ? '=>' : ':');
+    final prefix = (separator < 0 ? source : source.substring(0, separator))
+        .trim();
+    final suffix = separator < 0
+        ? ''
+        : source.substring(separator + (trigger ? 2 : 1)).trim();
+    var kind = trigger
+        ? (suffix.toLowerCase().startsWith('send:') ? 'send' : 'notify')
+        : (['host', 'user', 'dir'].contains(prefix) ? prefix : 'host');
+    var pattern = trigger ? prefix : suffix;
+    var response = trigger && kind == 'send'
+        ? suffix.substring(5).trimLeft()
+        : '';
+    String? error;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, refresh) => AppDialogScaffold(
+          width: 440,
+          title: trigger
+              ? context.l10n.triggers
+              : context.l10n.automaticProfileSwitching,
+          body: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: kind,
+                  items: [
+                    for (final value
+                        in trigger
+                            ? ['notify', 'send']
+                            : ['host', 'user', 'dir'])
+                      DropdownMenuItem(
+                        value: value,
+                        child: Text(switch (value) {
+                          'notify' => t('Notify', '通知'),
+                          'send' => t('Send text', '发送文本'),
+                          'host' => context.l10n.host,
+                          'user' => context.l10n.user,
+                          _ => t('Directory', '目录'),
+                        }),
+                      ),
+                  ],
+                  onChanged: (value) => refresh(() => kind = value ?? kind),
+                ),
+                TextFormField(
+                  initialValue: pattern,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: trigger
+                        ? t('Regular expression', '正则表达式')
+                        : t('Match pattern', '匹配模式'),
+                    errorText: error,
+                  ),
+                  onChanged: (value) => pattern = value,
+                ),
+                if (kind == 'send')
+                  TextFormField(
+                    initialValue: response,
+                    decoration: InputDecoration(
+                      labelText: t('Response text', '响应文本'),
+                    ),
+                    onChanged: (value) => response = value,
+                  ),
+              ],
+            ),
+          ),
+          footer: OverflowBar(
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: Text(context.l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final line = trigger
+                      ? '$pattern => ${kind == 'send' ? 'send: $response' : 'notify'}'
+                      : '$kind:$pattern';
+                  final issue = widget.validator(line);
+                  if (issue != null) {
+                    refresh(() => error = issue);
+                    return;
+                  }
+                  Navigator.pop(dialog, line);
+                },
+                child: Text(t('Apply', '应用')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (index == null) {
+      lines.add(result);
+    } else {
+      lines[index] = result;
+    }
+    setState(() => widget.controller.text = lines.join('\n'));
+  }
 
   String? _validate(String? value) {
     final error = widget.validator(value);
@@ -3843,47 +3996,94 @@ class _ProfileRuleEditorState extends State<_ProfileRuleEditor> {
           ),
         ),
         SizedBox(height: theme.spacing.sm),
-        Semantics(
-          container: true,
-          explicitChildNodes: true,
-          label: label,
-          child: TextFormField(
-            key: fieldKey,
-            controller: controller,
-            focusNode: focusNode,
-            minLines: 5,
-            maxLines: 5,
-            autocorrect: false,
-            enableSuggestions: false,
-            keyboardType: TextInputType.multiline,
-            textInputAction: TextInputAction.newline,
-            style: textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
-            decoration: context.usesMobileNavigation
-                ? const InputDecoration(contentPadding: EdgeInsets.all(12))
-                : InputDecoration(
-                    filled: true,
-                    fillColor: theme.chrome,
-                    border: outline,
-                    enabledBorder: outline,
-                    focusedBorder: outline.copyWith(
-                      borderSide: BorderSide(
-                        color: theme.focusRing,
-                        width: 1.6,
+        TextButton.icon(
+          icon: Icon(_structured ? Icons.code : Icons.list),
+          label: Text(
+            Localizations.localeOf(context).languageCode == 'zh'
+                ? (_structured ? '高级文本模式' : '逐条编辑')
+                : (_structured ? 'Advanced text' : 'Edit individual rules'),
+          ),
+          onPressed: () => setState(() => _structured = !_structured),
+        ),
+        if (_structured)
+          Builder(
+            builder: (context) {
+              final lines = controller.text
+                  .split('\n')
+                  .where((line) => line.trim().isNotEmpty)
+                  .toList();
+              return Column(
+                children: [
+                  for (var i = 0; i < lines.length; i++)
+                    ListTile(
+                      title: Text(lines[i]),
+                      onTap: () => _editRule(lines, i),
+                      trailing: IconButton(
+                        tooltip: context.l10n.delete,
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () {
+                          lines.removeAt(i);
+                          setState(() => controller.text = lines.join('\n'));
+                        },
                       ),
                     ),
-                    errorBorder: outline.copyWith(
-                      borderSide: BorderSide(color: theme.danger),
+                  TextButton.icon(
+                    onPressed: () => _editRule(lines, null),
+                    icon: const Icon(Icons.add),
+                    label: Text(
+                      Localizations.localeOf(context).languageCode == 'zh'
+                          ? '添加规则'
+                          : 'Add rule',
                     ),
-                    focusedErrorBorder: outline.copyWith(
-                      borderSide: BorderSide(color: theme.danger, width: 1.6),
-                    ),
-                    contentPadding: EdgeInsets.all(theme.spacing.xl),
                   ),
-            validator: _validate,
-            // macOS exposes the editable field as a leaf. Keep its error
-            // decoration for validation styling, but announce a sibling below.
-            errorBuilder: (_, _) => const SizedBox.shrink(),
-            onTapOutside: (_) => focusNode.unfocus(),
+                ],
+              );
+            },
+          ),
+        Offstage(
+          offstage: _structured,
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: label,
+            child: TextFormField(
+              key: fieldKey,
+              controller: controller,
+              focusNode: focusNode,
+              minLines: 5,
+              maxLines: 5,
+              autocorrect: false,
+              enableSuggestions: false,
+              keyboardType: TextInputType.multiline,
+              textInputAction: TextInputAction.newline,
+              style: textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
+              decoration: context.usesMobileNavigation
+                  ? const InputDecoration(contentPadding: EdgeInsets.all(12))
+                  : InputDecoration(
+                      filled: true,
+                      fillColor: theme.chrome,
+                      border: outline,
+                      enabledBorder: outline,
+                      focusedBorder: outline.copyWith(
+                        borderSide: BorderSide(
+                          color: theme.focusRing,
+                          width: 1.6,
+                        ),
+                      ),
+                      errorBorder: outline.copyWith(
+                        borderSide: BorderSide(color: theme.danger),
+                      ),
+                      focusedErrorBorder: outline.copyWith(
+                        borderSide: BorderSide(color: theme.danger, width: 1.6),
+                      ),
+                      contentPadding: EdgeInsets.all(theme.spacing.xl),
+                    ),
+              validator: _validate,
+              // macOS exposes the editable field as a leaf. Keep its error
+              // decoration for validation styling, but announce a sibling below.
+              errorBuilder: (_, _) => const SizedBox.shrink(),
+              onTapOutside: (_) => focusNode.unfocus(),
+            ),
           ),
         ),
         if (_error != null) ...[

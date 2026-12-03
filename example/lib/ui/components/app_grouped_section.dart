@@ -15,6 +15,8 @@ extension AppGroupedSurfaces on BuildContext {
       ? (Theme.of(this).brightness == Brightness.dark
             ? CupertinoColors.secondarySystemGroupedBackground.darkColor
             : CupertinoColors.secondarySystemGroupedBackground.color)
+      : Theme.of(this).brightness == Brightness.dark
+      ? Theme.of(this).colorScheme.surfaceContainerHigh
       : Theme.of(this).colorScheme.surfaceContainerLowest;
 }
 
@@ -45,16 +47,28 @@ class AppGroupedSection extends StatelessWidget {
           child: Text(
             title!,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ),
       Material(
         color: flat ? Colors.transparent : context.groupedSurface,
-        borderRadius: flat
-            ? BorderRadius.zero
-            : BorderRadius.circular(context.usesAppleGroups ? 16 : 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: flat
+              ? BorderRadius.zero
+              : BorderRadius.circular(context.usesAppleGroups ? 16 : 10),
+          side:
+              !flat &&
+                  !context.usesAppleGroups &&
+                  Theme.of(context).brightness == Brightness.dark
+              ? BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                  width: .5,
+                )
+              : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: flat ? const EdgeInsets.symmetric(vertical: 8) : padding,
@@ -63,7 +77,12 @@ class AppGroupedSection extends StatelessWidget {
             children: [
               for (var i = 0; i < children.length; i++) ...[
                 if (separated && i > 0)
-                  Divider(height: 1, indent: flat ? 0 : 16),
+                  Divider(
+                    height: .5,
+                    thickness: .5,
+                    indent: flat || padding != EdgeInsets.zero ? 0 : 16,
+                    endIndent: flat || padding != EdgeInsets.zero ? 0 : 16,
+                  ),
                 children[i],
               ],
             ],
@@ -90,8 +109,9 @@ class AppFormGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!context.usesAppleGroups) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return AppGroupedSection(
+        title: title,
+        padding: const EdgeInsets.all(16),
         children: children,
       );
     }
@@ -111,7 +131,7 @@ class AppFormGroup extends StatelessWidget {
           ),
         ),
         child: AppGroupedSection(
-          flat: true,
+          separated: true,
           title: title,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           // Desktop callers supply inter-field gaps. In an Apple inset group,
@@ -138,7 +158,6 @@ class AppSettingsSection extends StatelessWidget {
       return AppFormGroup(title: title, children: children);
     }
     return AppGroupedSection(
-      flat: true,
       title: title,
       padding: const EdgeInsets.all(16),
       children: children,

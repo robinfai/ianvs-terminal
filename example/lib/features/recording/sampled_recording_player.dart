@@ -83,6 +83,16 @@ class _SampledRecordingPlayerState extends State<SampledRecordingPlayer> {
           playing: _replay.playing,
           loading: _replay.loading,
           speed: _replay.speed,
+          skipIdle: _replay.skipIdle,
+          onSkipIdle: _replay.setSkipIdle,
+          onSearch: () async {
+            _replay.pause();
+            final hit = await showDialog<Duration>(
+              context: context,
+              builder: (_) => _OutputSearch(recording: widget.recording),
+            );
+            if (mounted && hit != null) await _replay.seek(hit);
+          },
           interrupted:
               widget.recording.info.completion !=
               terminal.SampledRecordingCompletion.finished,
@@ -145,6 +155,15 @@ class _SampledRecordingPlayerState extends State<SampledRecordingPlayer> {
                 selectionController: _selection,
                 inputController: _input,
                 focusNode: _focus,
+                readOnly: true,
+                onHostKeyEvent: (event) {
+                  if (event is KeyDownEvent &&
+                      event.logicalKey == LogicalKeyboardKey.escape) {
+                    widget.onClose();
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
                 contentPadding: const EdgeInsets.all(12),
                 colors: widget.colors,
                 font: widget.font,
@@ -171,7 +190,128 @@ class _SampledRecordingPlayerState extends State<SampledRecordingPlayer> {
   );
 }
 
-final class _ReadOnlySink implements terminal.TerminalInputSink {
+final class _OutputSearch extends StatefulWidget {
+  const _OutputSearch({required this.recording});
+  final terminal.SampledRecordingFile recording;
+  @override
+  State<_OutputSearch> createState() => _OutputSearchState();
+}
+
+class _OutputSearchState extends State<_OutputSearch> {
+  String _query = '';
+  List<terminal.SampledRecordingSearchHit> _hits = [];
+  terminal.RecordingFileCancellation? _cancel;
+  int? _next;
+  bool _loading = false;
+  String? _error;
+  bool _searched = false;
+
+  Future<void> _search(int cursor) async {
+    _cancel?.cancel();
+    final cancel = _cancel = terminal.RecordingFileCancellation();
+    if (_query.trim().isEmpty) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+      if (cursor == 0) _hits = [];
+      _next = null;
+    });
+    try {
+      final page = await widget.recording.search(
+        query: _query.trim(),
+        kind: terminal.SampledRecordingSearchKind.screen,
+        cursor: cursor,
+        cancellation: cancel,
+      );
+      if (mounted && identical(_cancel, cancel)) {
+        setState(() {
+          _hits = page.hits;
+          _next = page.nextCursor;
+          _searched = true;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted && identical(_cancel, cancel)) {
+        setState(() => _error = error.toString());
+      }
+    } finally {
+      if (mounted && identical(_cancel, cancel)) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancel?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AppDialogScaffold(
+    title: context.l10n.searchTerminalOutput,
+    width: 560,
+    height: 440,
+    expandBody: true,
+    onClose: () => Navigator.pop(context),
+    body: Column(
+      children: [
+        TextField(
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            labelText: MaterialLocalizations.of(context).searchFieldLabel,
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: MaterialLocalizations.of(context).searchFieldLabel,
+              onPressed: () => _search(0),
+            ),
+          ),
+          onChanged: (value) {
+            _cancel?.cancel();
+            _cancel = null;
+            setState(() {
+              _query = value;
+              _hits = [];
+              _loading = false;
+              _next = null;
+              _searched = false;
+              _error = null;
+            });
+          },
+          onSubmitted: (_) => _search(0),
+        ),
+        if (_loading) const LinearProgressIndicator(),
+        if (_error != null) Text(_error!),
+        if (_searched && !_loading && _hits.isEmpty && _next == null)
+          Text(
+            Localizations.localeOf(context).languageCode == 'zh'
+                ? '无匹配结果'
+                : 'No matches',
+          ),
+        Expanded(
+          child: ListView(
+            children: [
+              for (final hit in _hits)
+                ListTile(
+                  title: Text(hit.preview),
+                  subtitle: Text(formatRecordingPosition(hit.offset)),
+                  onTap: () => Navigator.pop(context, hit.offset),
+                ),
+            ],
+          ),
+        ),
+        if (_next != null)
+          TextButton(
+            onPressed: () => _search(_next!),
+            child: Text(context.l10n.sampledTimelineNext),
+          ),
+      ],
+    ),
+  );
+}
+
+class _ReadOnlySink implements terminal.TerminalInputSink {
   const _ReadOnlySink();
   @override
   void sendInput(String sessionId, Uint8List bytes) {}

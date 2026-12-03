@@ -761,7 +761,23 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
             final needsOverflowAction =
                 initialVisibleTabCount < widget.tabs.length;
             final overflowActionWidth = needsOverflowAction
-                ? math.min(actionButtonWidth, initialTabsAreaWidth)
+                ? math.min(
+                    actionButtonWidth +
+                        (widget.tabs.any(
+                              (tab) => _shellTabBadgeInfos(tab).isNotEmpty,
+                            )
+                            ? 28
+                            : 0) +
+                        (widget.tabs.any(
+                              (tab) => _shellTabPaneSignalInfos(
+                                context.l10n,
+                                tab,
+                              ).isNotEmpty,
+                            )
+                            ? 28
+                            : 0),
+                    initialTabsAreaWidth,
+                  )
                 : 0.0;
             final tabsAreaWidth = math.max(
               0.0,
@@ -1592,130 +1608,138 @@ class _ShellTabOverflowMenuState extends State<_ShellTabOverflowMenu> {
         child: SizedBox(
           width: widget.width,
           height: double.infinity,
-          child: Semantics(
-            label: overflowSemanticsLabel,
-            button: true,
-            selected: isActive,
-            expanded: isOpen,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              onEnter: (_) => setState(() => _hovered = true),
-              onExit: (_) => setState(() => _hovered = false),
-              child: GestureDetector(
-                key: const Key('shell-tab-overflow-button'),
-                behavior: HitTestBehavior.opaque,
-                onTap: _toggleMenu,
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: background,
-                      borderRadius: BorderRadius.circular(
-                        widget.palette.radius.md,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (!isOpen && hasHiddenBadges)
+                Flexible(
+                  child: SizedBox.square(
+                    dimension: 28,
+                    child: _ShellTabOverflowBadgeMarker(
+                      key: const Key('shell-tab-overflow-badge'),
+                      palette: widget.palette,
+                      tooltip: _hiddenTabsBadgeTooltip(
+                        context.l10n,
+                        hiddenBadgeTargets,
+                        activeSessionId: widget.activeSessionId,
                       ),
-                      border: Border.all(
-                        color: isActive || _hovered || isOpen
-                            ? (activeTone?.border ?? chromeTone.border)
-                                  .withValues(alpha: isActive ? 0.34 : 0.18)
-                            : Colors.transparent,
-                      ),
+                      onPressed: () {
+                        _closeMenu();
+                        widget.onActivateBadgePane(
+                          hiddenBadgeTargets.first.badge.sessionId,
+                        );
+                      },
                     ),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.center,
-                      children: [
-                        Badge(
-                          key: pending.isEmpty
-                              ? null
-                              : const Key('shell-tab-overflow-approval'),
-                          isLabelVisible: pending.isNotEmpty,
-                          label: Text('${pending.length}'),
-                          backgroundColor: widget.palette.warningContainer,
-                          textColor: widget.palette.textPrimary,
-                          child: Icon(
-                            key: const Key('shell-tab-overflow-ellipsis'),
-                            Icons.more_horiz_rounded,
-                            size: 18,
-                            color: isActive
-                                ? activeTone!.primaryText
-                                : chromeTone.subtleText,
+                  ),
+                ),
+              if (!isOpen && hasHiddenPaneSignals)
+                Flexible(
+                  child: SizedBox.square(
+                    dimension: 28,
+                    child: _ShellTabOverflowSignalMarker(
+                      key: const Key('shell-tab-overflow-pane-signal'),
+                      palette: widget.palette,
+                      tooltip: _hiddenTabsPaneSignalTooltip(
+                        context.l10n,
+                        hiddenPaneSignalTargets,
+                        activeSessionId: widget.activeSessionId,
+                      ),
+                      onPressed: () {
+                        _closeMenu();
+                        widget.onActivateBadgePane(
+                          hiddenPaneSignalTargets.first.signal.sessionId,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: Semantics(
+                  label: overflowSemanticsLabel,
+                  button: true,
+                  selected: isActive,
+                  expanded: isOpen,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    onEnter: (_) => setState(() => _hovered = true),
+                    onExit: (_) => setState(() => _hovered = false),
+                    child: GestureDetector(
+                      key: const Key('shell-tab-overflow-button'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _toggleMenu,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 120),
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: background,
+                            borderRadius: BorderRadius.circular(
+                              widget.palette.radius.md,
+                            ),
+                            border: Border.all(
+                              color: isActive || _hovered || isOpen
+                                  ? (activeTone?.border ?? chromeTone.border)
+                                        .withValues(
+                                          alpha: isActive ? 0.34 : 0.18,
+                                        )
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.center,
+                            children: [
+                              Badge(
+                                key: pending.isEmpty
+                                    ? null
+                                    : const Key('shell-tab-overflow-approval'),
+                                isLabelVisible: pending.isNotEmpty,
+                                label: Text('${pending.length}'),
+                                backgroundColor:
+                                    widget.palette.warningContainer,
+                                textColor: widget.palette.textPrimary,
+                                child: Icon(
+                                  key: const Key('shell-tab-overflow-ellipsis'),
+                                  Icons.more_horiz_rounded,
+                                  size: 18,
+                                  color: isActive
+                                      ? activeTone!.primaryText
+                                      : chromeTone.subtleText,
+                                ),
+                              ),
+                              if (!isOpen && hasHiddenNewOutput)
+                                Positioned(
+                                  top: 0,
+                                  right: -2,
+                                  child: _ShellTabNewOutputDot(
+                                    key: const Key(
+                                      'shell-tab-overflow-new-output',
+                                    ),
+                                    palette: widget.palette,
+                                    tooltip: widget.hiddenTabsNewOutputTooltip(
+                                      hiddenOutputTabs,
+                                    ),
+                                    onPressed:
+                                        hiddenNewOutputPaneSessionId == null
+                                        ? null
+                                        : () {
+                                            _closeMenu();
+                                            widget.onActivateNewOutputPane(
+                                              hiddenNewOutputPaneSessionId,
+                                            );
+                                          },
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        if (!isOpen && hasHiddenBadges)
-                          Positioned(
-                            top: 2,
-                            left: 2,
-                            width: 10,
-                            height: 10,
-                            child: _ShellTabOverflowBadgeMarker(
-                              key: const Key('shell-tab-overflow-badge'),
-                              palette: widget.palette,
-                              tooltip: _hiddenTabsBadgeTooltip(
-                                context.l10n,
-                                hiddenBadgeTargets,
-                                activeSessionId: widget.activeSessionId,
-                              ),
-                              onPressed: () {
-                                _closeMenu();
-                                widget.onActivateBadgePane(
-                                  hiddenBadgeTargets.first.badge.sessionId,
-                                );
-                              },
-                            ),
-                          ),
-                        if (!isOpen && hasHiddenPaneSignals)
-                          Positioned(
-                            bottom: 2,
-                            left: 2,
-                            width: 10,
-                            height: 10,
-                            child: _ShellTabOverflowSignalMarker(
-                              key: const Key('shell-tab-overflow-pane-signal'),
-                              palette: widget.palette,
-                              tooltip: _hiddenTabsPaneSignalTooltip(
-                                context.l10n,
-                                hiddenPaneSignalTargets,
-                                activeSessionId: widget.activeSessionId,
-                              ),
-                              onPressed: () {
-                                _closeMenu();
-                                widget.onActivateBadgePane(
-                                  hiddenPaneSignalTargets
-                                      .first
-                                      .signal
-                                      .sessionId,
-                                );
-                              },
-                            ),
-                          ),
-                        if (!isOpen && hasHiddenNewOutput)
-                          Positioned(
-                            top: 0,
-                            right: -2,
-                            child: _ShellTabNewOutputDot(
-                              key: const Key('shell-tab-overflow-new-output'),
-                              palette: widget.palette,
-                              tooltip: widget.hiddenTabsNewOutputTooltip(
-                                hiddenOutputTabs,
-                              ),
-                              onPressed: hiddenNewOutputPaneSessionId == null
-                                  ? null
-                                  : () {
-                                      _closeMenu();
-                                      widget.onActivateNewOutputPane(
-                                        hiddenNewOutputPaneSessionId,
-                                      );
-                                    },
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -2971,6 +2995,15 @@ class _ShellTabButtonState extends State<_ShellTabButton>
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                if (!usesPersistentTouchClose &&
+                                    widget.isActive &&
+                                    widget.tab.activePane.terminalMode.notice !=
+                                        null)
+                                  TerminalModeIndicator(
+                                    state: widget.tab.activePane.terminalMode,
+                                    color: tone.primaryText,
+                                    onOpenMenu: widget.onShowContextMenu,
+                                  ),
                                 if (indicatorColor != null) ...[
                                   Tooltip(
                                     message:
@@ -3020,9 +3053,20 @@ class _ShellTabButtonState extends State<_ShellTabButton>
                                     paneSignalInfo != null ||
                                     statusText != null)
                                   Flexible(
-                                    child: SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      child: details,
+                                    child: ClipRect(
+                                      child: Align(
+                                        alignment:
+                                            AlignmentDirectional.centerStart,
+                                        widthFactor: 1,
+                                        child: OverflowBox(
+                                          alignment:
+                                              AlignmentDirectional.centerStart,
+                                          minWidth: 0,
+                                          maxWidth: double.infinity,
+                                          fit: OverflowBoxFit.deferToChild,
+                                          child: details,
+                                        ),
+                                      ),
                                     ),
                                   )
                                 else

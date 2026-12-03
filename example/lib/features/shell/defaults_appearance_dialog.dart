@@ -683,7 +683,7 @@ class _DefaultsAndAppearanceDialogState
                 labelWidth: 112,
                 breakpoint: desktopPresentation ? 420 : 520,
                 label: context.l10n.defaultProfile,
-                showLabel: !context.usesMobileNavigation,
+                showLabel: false,
                 helper: effectiveProfile == null
                     ? (!context.usesMobileNavigation
                           ? context.l10n.noProfileForNewTabs
@@ -3701,7 +3701,7 @@ class _ProfilesNotice extends StatelessWidget {
         }
         return Row(
           children: [
-            Flexible(child: summary),
+            Expanded(child: summary),
             SizedBox(width: theme.spacing.md),
             action,
           ],

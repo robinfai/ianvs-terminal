@@ -185,6 +185,10 @@ void main() {
           'home-empty',
           'home-error',
           'menu',
+          if (platform == TargetPlatform.macOS) ...[
+            'menu-chinese',
+            'tab-overflow',
+          ],
           'recordings',
           'profiles',
           'recordings-empty',
@@ -193,6 +197,7 @@ void main() {
           'report-confirm',
           'clipboard-confirm',
           'search',
+          if (platform == TargetPlatform.macOS) 'search-narrow',
           'paste-confirm',
         ]) {
           testWidgets(
@@ -203,7 +208,9 @@ void main() {
                 platform: platform,
                 scene: scene,
                 brightness: brightness,
-                size: platform == TargetPlatform.macOS
+                size: scene == 'search-narrow'
+                    ? const Size(360, 420)
+                    : platform == TargetPlatform.macOS
                     ? const Size(1280, 900)
                     : landscape
                     ? const Size(874, 402)
@@ -226,9 +233,41 @@ void main() {
                 'report-confirm',
                 'clipboard-confirm',
                 'search',
+                'search-narrow',
                 'paste-confirm',
               ].contains(scene);
-              if (scene != 'home') {
+              if (scene == 'tab-overflow') {
+                final container = ProviderScope.containerOf(
+                  tester.element(find.byType(ShellScreen)),
+                );
+                final sessions = container.read(
+                  sessionControllerProvider.notifier,
+                );
+                for (var i = 0; i < 7; i++) {
+                  sessions.createSession(defaultTerminalProfile());
+                }
+                await tester.pumpAndSettle();
+                final id = container
+                    .read(sessionControllerProvider)
+                    .activeSessionId!;
+                backend.enqueueEvent(
+                  id,
+                  PtyEvent(
+                    kind: 'session_badge',
+                    sessionId: id,
+                    payload: const {'text': 'Deploy'},
+                  ),
+                );
+                container
+                    .read(terminalRuntimeControllerProvider)
+                    .refreshSession(id);
+                tester.view.physicalSize = const Size(560, 700);
+                await tester.pumpAndSettle();
+                expect(
+                  find.byKey(const Key('shell-tab-overflow-button')),
+                  findsOneWidget,
+                );
+              } else if (scene != 'home') {
                 final mobile = platform == TargetPlatform.iOS;
                 if (mobile && (scene == 'menu' || live)) {
                   // Seed a connected fake runtime; no credential prompt or real
@@ -270,6 +309,29 @@ void main() {
                   expect(menu, findsOneWidget);
                   await tester.tap(menu);
                   await tester.pumpAndSettle();
+                }
+                if (scene == 'menu-chinese') {
+                  final field = find.byKey(
+                    const Key('shell-command-search-field'),
+                  );
+                  await tester.enterText(field, '录制');
+                  await tester.pumpAndSettle();
+                  expect(
+                    find.byKey(const Key('shell-command-profiles')),
+                    findsNothing,
+                  );
+                  expect(
+                    find.byKey(const Key('shell-toggle-session-recording')),
+                    findsOneWidget,
+                  );
+                  await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+                  await tester.pumpAndSettle();
+                  expect(
+                    find.byWidgetPredicate(
+                      (w) => w is ListTile && w.selected && w.enabled,
+                    ),
+                    findsOneWidget,
+                  );
                 }
                 if (scene.startsWith('recordings') || scene == 'profiles') {
                   final key = scene.startsWith('recordings')
@@ -324,7 +386,7 @@ void main() {
                   container
                       .read(terminalRuntimeControllerProvider)
                       .refreshSession(id);
-                } else if (scene == 'search') {
+                } else if (scene.startsWith('search')) {
                   await tester.sendKeyDownEvent(
                     LogicalKeyboardKey.metaLeft,
                     platform: platform == TargetPlatform.iOS ? 'ios' : 'macos',
@@ -370,7 +432,7 @@ void main() {
                   final key = switch (scene) {
                     'url-confirm' => 'osc1337-open-url-dialog',
                     'report-confirm' => 'osc1337-report-variable-dialog',
-                    'search' => 'terminal-search-field',
+                    'search' || 'search-narrow' => 'terminal-search-field',
                     _ => 'paste-confirmation-dialog',
                   };
                   expect(find.byKey(Key(key)), findsOneWidget);

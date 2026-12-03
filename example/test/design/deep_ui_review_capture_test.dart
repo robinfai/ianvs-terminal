@@ -22,7 +22,17 @@ import 'configuration_capture_binding.dart';
 import 'ui_review_capture.dart';
 import 'visual_capture_fonts.dart';
 
-class _Files implements SftpDirectoryDataSource, SftpFileDataSource {
+class _Files
+    implements
+        SftpDirectoryDataSource,
+        SftpFileDataSource,
+        SftpRenameDataSource {
+  @override
+  Future<void> renameEntry(
+    SftpSessionTarget target,
+    String source,
+    String destination,
+  ) async => throw StateError('No mutation in visual fixture');
   _Files(this.scene);
   final String scene;
   final pending = Completer<SftpDirectorySnapshot>();
@@ -79,6 +89,7 @@ void main() {
           'sftp-error',
           'sftp-busy',
           'sftp-delete',
+          if (platform == TargetPlatform.macOS) 'sftp-rename',
           'sftp-create',
           'sftp-create-error',
           'blocks-running',
@@ -255,6 +266,20 @@ void main() {
                   ),
                   isTrue,
                 );
+              }
+              if (scene == 'sftp-rename') {
+                await tester.tap(
+                  find.text('deploy.log'),
+                  buttons: kSecondaryMouseButton,
+                );
+                await tester.pumpAndSettle();
+                await tester.tap(find.text('重命名').last);
+                await tester.pumpAndSettle();
+                await tester.enterText(
+                  find.byType(TextFormField),
+                  'deploy-archive.log',
+                );
+                await tester.pumpAndSettle();
               }
               if (scene == 'sftp-delete') {
                 if (platform == TargetPlatform.iOS) {
