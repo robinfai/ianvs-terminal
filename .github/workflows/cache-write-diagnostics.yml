@@ -22,7 +22,6 @@ jobs:
     timeout-minutes: 90
     env:
       SCCACHE_LOG: 'sccache::server=debug'
-      SCCACHE_ERROR_LOG: ${{ runner.temp }}/ianvs-sccache-debug.log
       IANVS_ACCEPTANCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Check out repository
@@ -39,6 +38,8 @@ jobs:
           flutter-version: '3.44.2'
           channel: stable
           cache: false
+      - name: Set private daemon log path
+        run: echo "SCCACHE_ERROR_LOG=$RUNNER_TEMP/ianvs-sccache-debug.log" >> "$GITHUB_ENV"
       - name: Configure the unchanged scoped compiler cache
         uses: ./.github/actions/cache-rust
         with:
