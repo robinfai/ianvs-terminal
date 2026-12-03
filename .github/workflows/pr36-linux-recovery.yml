@@ -1,0 +1,37 @@
+name: PR36 Linux dependency recovery
+on:
+  push:
+    branches: [ci/pr36-linux-recovery]
+permissions:
+  contents: read
+jobs:
+  ssh:
+    name: Rust SSH authentication, jumps, and forwarding
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: ed7caa86facae771f681e19c877d728e79081445
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-ssh-openssh
+  zmodem:
+    name: ZMODEM OpenSSH round trip (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - arch: amd64
+          runner: ubuntu-24.04
+        - arch: arm64
+          runner: ubuntu-24.04-arm
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: ed7caa86facae771f681e19c877d728e79081445
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-zmodem-openssh
