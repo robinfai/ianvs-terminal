@@ -64,8 +64,8 @@ jobs:
               for key, value in os.environ.items():
                   if len(value) >= 8 and any(word in key for word in ("TOKEN", "SECRET", "PASSWORD", "KEY")):
                       line = line.replace(value, "<redacted>")
-              line = re.sub(r"https?://[^\\s\\\"'<>]+", "<redacted-url>", line)
-              line = re.sub(r"(?i)(authorization|bearer|signature|sig)([=: ]+)\\S+", r"\\1\\2<redacted>", line)
+              line = re.sub(r"https?://[^\s\"'<>]+", "<redacted-url>", line)
+              line = re.sub(r"(?i)(authorization|bearer|signature|sig)([=: ]+)\S+", r"\1\2<redacted>", line)
               print(line[:12000])
       - name: Preserve real rebuild acceptance evidence
         if: always()
