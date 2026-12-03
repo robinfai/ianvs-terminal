@@ -21,7 +21,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 90
     env:
-      SCCACHE_LOG: 'sccache::server=debug'
+      SCCACHE_LOG: 'sccache::server=debug,sccache::cache=warn'
       IANVS_ACCEPTANCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Check out repository
@@ -60,7 +60,7 @@ jobs:
           path = pathlib.Path(os.environ["SCCACHE_ERROR_LOG"])
           # Publish only write errors, never compiler commands/environments.
           for line in path.read_text(errors="replace").splitlines() if path.exists() else []:
-              if "Error executing cache write:" not in line:
+              if not any(marker in line for marker in ("Error executing cache write:", "Got unexpected error:")):
                   continue
               for key, value in os.environ.items():
                   if len(value) >= 8 and any(word in key for word in ("TOKEN", "SECRET", "PASSWORD", "KEY")):
