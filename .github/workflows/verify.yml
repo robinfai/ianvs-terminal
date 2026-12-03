@@ -77,7 +77,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [pty, 0, 1, 2]
+        shard: [pty, terminal]
     runs-on: macos-26
     timeout-minutes: 20
     env:
