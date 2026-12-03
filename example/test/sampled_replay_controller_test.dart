@@ -2,9 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app/features/recording/sampled_recording_player.dart';
 import 'package:app/features/recording/sampled_replay_controller.dart';
+import 'package:app/ui/app_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ianvs_terminal/ianvs_terminal.dart';
+
+import 'design/ui_review_capture.dart';
+import 'design/visual_capture_fonts.dart';
 
 class _Read {
   _Read(this.position, this.cancellation);
@@ -51,6 +57,90 @@ class _Files implements RecordingFileApi {
 }
 
 void main() {
+  setUpAll(loadVisualCaptureFonts);
+  testWidgets(
+    'search retained output in the open recording and seek to a hit',
+    (tester) async {
+      final api = _Files();
+      api.data['search'] = {
+        'hits': [
+          {
+            'offset_micros': 3000000,
+            'kind': 'screen',
+            'row': 0,
+            'preview': 'release ready',
+          },
+        ],
+        'next_cursor': null,
+        'total_bytes': 128,
+        'scanned_bytes': 128,
+      };
+      final file = await SampledRecordingFile.open(
+        '/tmp/file.trailrec',
+        api: api,
+      );
+      final boundary = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: withVisualCaptureFonts(
+            buildIanvsTerminalTheme(
+              Brightness.light,
+              platform: TargetPlatform.macOS,
+            ),
+          ),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          builder: (_, child) => RepaintBoundary(key: boundary, child: child),
+          home: Scaffold(
+            body: SampledRecordingPlayer(
+              recording: file,
+              onClose: () {},
+              colors: TerminalViewportColors.fromBrightness(Brightness.light),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'ready');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('release ready'), findsOneWidget);
+      await captureUiReview(tester, boundary, 'macOS-light-replay-search');
+      await tester.tap(find.text('release ready'));
+      await tester.pumpAndSettle();
+      expect(api.reads.last.position, 3000000);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await file.close();
+    },
+  );
+  test(
+    'skip idle advances to the next recorded event at quarter speed',
+    () async {
+      final api = _Files();
+      final seek = api.data['seek'] as Map<String, dynamic>;
+      final screen = seek['screen'] as Map<String, dynamic>;
+      screen['next_record_micros'] = 8000000;
+      final file = await SampledRecordingFile.open(
+        '/tmp/file.trailrec',
+        api: api,
+      );
+      final replay = SampledReplayController(file);
+      try {
+        await replay.initialize();
+        replay.setSpeed(.25);
+        replay.setSkipIdle(true);
+        replay.play();
+        await Future<void>.delayed(const Duration(milliseconds: 240));
+        expect(api.reads.map((read) => read.position), contains(8000000));
+      } finally {
+        replay.dispose();
+        await file.close();
+      }
+    },
+  );
   test(
     'seek storms keep one in-flight read and only publish the newest destination',
     () async {

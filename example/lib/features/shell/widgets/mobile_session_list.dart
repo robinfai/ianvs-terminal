@@ -82,7 +82,7 @@ class _MobileSessionListState extends State<MobileSessionList> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.only(bottom: spacing.sm),
+          padding: EdgeInsets.only(top: 12, bottom: spacing.sm),
           child: Text(
             '${context.l10n.mobileSessions} (${active.length})',
             key: const Key('mobile-sessions-active-heading'),
@@ -282,6 +282,12 @@ class _SessionRow extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          Divider(
+            height: .5,
+            thickness: .5,
+            indent: spacing.md,
+            endIndent: spacing.md,
           ),
           Padding(
             padding: EdgeInsets.only(

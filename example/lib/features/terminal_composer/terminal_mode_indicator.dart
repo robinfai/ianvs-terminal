@@ -146,23 +146,24 @@ class TerminalModeIndicator extends StatelessWidget {
           Theme.of(context).materialTapTargetSize ==
           MaterialTapTargetSize.padded,
     );
-    return Tooltip(
-      message: message,
-      child: Semantics(
-        label: message,
-        liveRegion: true,
-        button: onOpenMenu != null,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: onOpenMenu == null
-              ? null
-              : (details) => onOpenMenu!(details.globalPosition),
-          child: SizedBox(
-            width: 22,
-            height: 24,
-            child: Icon(Icons.swap_horiz_rounded, size: 15, color: color),
-          ),
-        ),
+    final touch =
+        Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
+    final size = touch ? 48.0 : 28.0;
+    return Semantics(
+      liveRegion: true,
+      child: IconButton(
+        tooltip: message,
+        constraints: BoxConstraints(minWidth: size, minHeight: size),
+        padding: EdgeInsets.zero,
+        icon: Icon(Icons.swap_horiz_rounded, size: 15, color: color),
+        onPressed: onOpenMenu == null
+            ? null
+            : () {
+                final box = context.findRenderObject()! as RenderBox;
+                onOpenMenu!(
+                  box.localToGlobal(box.size.bottomCenter(Offset.zero)),
+                );
+              },
       ),
     );
   }

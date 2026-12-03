@@ -353,6 +353,11 @@ class _NotificationCardState extends State<_NotificationCard> {
     final theme = Theme.of(context);
     final notice = widget.entry.content;
     final action = notice.action;
+    final color = switch (widget.entry.kind) {
+      AppNoticeKind.failure => tokens.danger,
+      AppNoticeKind.success => tokens.success,
+      AppNoticeKind.information => tokens.accent,
+    };
     return MouseRegion(
       onEnter: (_) {
         _hovered = true;
@@ -394,16 +399,12 @@ class _NotificationCardState extends State<_NotificationCard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Container(width: 3, height: 24, color: color),
+                    SizedBox(width: tokens.spacing.sm),
                     Padding(
                       padding: EdgeInsets.only(top: tokens.spacing.xs),
                       child: ExcludeSemantics(
-                        child: Icon(
-                          widget.entry.icon,
-                          size: 18,
-                          color: widget.entry.icon == Icons.error_outline
-                              ? theme.colorScheme.error
-                              : tokens.textMuted,
-                        ),
+                        child: Icon(widget.entry.icon, size: 18, color: color),
                       ),
                     ),
                     SizedBox(width: tokens.spacing.md),

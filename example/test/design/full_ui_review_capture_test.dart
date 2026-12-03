@@ -130,6 +130,10 @@ void main() {
           'aisettings',
           'masterkey',
           'notifications',
+          if (platform == TargetPlatform.macOS &&
+              brightness == Brightness.light &&
+              !landscape)
+            'notifications-states',
           'diagnostics',
           'settings',
           for (final tab in [
@@ -373,6 +377,30 @@ void main() {
               }
             } else {
               await tester.pumpAndSettle();
+            }
+            if (page == 'notifications-states') {
+              final context = tester.element(
+                find.text('Trail  /  Local terminal'),
+              );
+              AppNotifications.message(
+                context,
+                '正在同步连接配置',
+                kind: AppNoticeKind.information,
+              );
+              AppNotifications.message(
+                context,
+                '会话录制已保存',
+                kind: AppNoticeKind.success,
+              );
+              AppNotifications.message(
+                context,
+                '远程连接失败',
+                kind: AppNoticeKind.failure,
+              );
+              await tester.pumpAndSettle();
+              for (final message in ['正在同步连接配置', '会话录制已保存', '远程连接失败']) {
+                expect(find.text(message).hitTestable(), findsOneWidget);
+              }
             }
             if (family == 'diagnostics') {
               await tester.tap(find.byKey(const Key('review-show-diagnostic')));

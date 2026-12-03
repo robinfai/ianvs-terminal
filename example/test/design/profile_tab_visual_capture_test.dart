@@ -8,7 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'configuration_capture_binding.dart';
+import 'ui_review_capture.dart';
+
 import 'visual_capture_fonts.dart';
+
+final GlobalKey<State<StatefulWidget>> _auditBoundary = GlobalKey();
 
 const _surfaceSize = Size(1440, 1024);
 
@@ -32,7 +36,7 @@ Future<void> _pumpProfileEditor(
     MaterialApp(
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-        child: child!,
+        child: RepaintBoundary(key: _auditBoundary, child: child),
       ),
       locale: const Locale('zh'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -87,6 +91,41 @@ void main() {
   }
 
   setUpAll(() => loadVisualCaptureFonts(productionIcons: true));
+
+  testWidgets('audit Chinese profile field search and structured rule editor', (
+    tester,
+  ) async {
+    await _pumpProfileEditor(tester);
+    final search = find.byKey(const Key('profile-editor-section-search'));
+    await tester.enterText(search, '光标');
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('profile-editor-nav-appearance')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('profile-editor-nav-automation')),
+      findsNothing,
+    );
+    await captureUiReview(tester, _auditBoundary, 'macOS-light-profile-search');
+    await tester.enterText(search, '触发器');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('逐条编辑').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加规则'));
+    await tester.pumpAndSettle();
+    final dropdown = find.byType(DropdownButtonFormField<String>).hitTestable();
+    final pattern = find.byType(TextFormField).last;
+    expect(
+      tester.getTopLeft(pattern).dy - tester.getBottomLeft(dropdown).dy,
+      12,
+    );
+    await captureUiReview(tester, _auditBoundary, 'macOS-light-profile-rule');
+    await tester.enterText(find.byType(TextFormField).last, 'ready');
+    await tester.tap(find.text('应用'));
+    await tester.pumpAndSettle();
+    expect(find.text('ready => notify'), findsOneWidget);
+  });
 
   testWidgets('captures General profile tab', (tester) async {
     await _captureTab(tester, tabKey: 'general', goldenName: '01-general');

@@ -3,6 +3,7 @@ import 'package:app/features/profiles/profiles_sheet.dart';
 import 'package:app/features/terminal/terminal.dart' as terminal;
 import 'package:app/ui/app_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -64,6 +65,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(result, isA<OpenProfileResult>());
       expect((result! as OpenProfileResult).profile.id, vt220Profile.id);
+    },
+  );
+
+  testWidgets(
+    'desktop profile arrows select and Enter opens the selected profile',
+    (tester) async {
+      final first = defaultTerminalProfile();
+      final second = vt220TerminalProfile();
+      ProfilesSheetResult? opened;
+      await _pumpProfilesSheetHarness(
+        tester,
+        profiles: [first, second],
+        effectiveDefaultProfileId: first.id,
+        onClosed: (value) => opened = value,
+      );
+      await tester.tap(find.byKey(const Key('profiles-search-field')));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ListTile>(find.byKey(Key('profile-entry-${second.id}')))
+            .selected,
+        isTrue,
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect((opened! as OpenProfileResult).profile.id, second.id);
     },
   );
 

@@ -53,6 +53,25 @@ void main() {
     expect(dismissed, isTrue);
   });
 
+  testWidgets('holding an arrow repeats until release', (tester) async {
+    final sent = <List<int>>[];
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await _pump(tester, onSend: sent.add, focus: focus);
+    final arrow = _key('Move cursor left');
+    await tester.ensureVisible(arrow);
+    await tester.pumpAndSettle();
+    final press = await tester.startGesture(tester.getCenter(arrow));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 300));
+    await press.up();
+    final count = sent.length;
+    expect(count, greaterThan(1));
+    expect(sent, everyElement(equals([27, 91, 68])));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(sent, hasLength(count));
+  });
+
   testWidgets('groups send complete chords without leaving modifiers active', (
     tester,
   ) async {

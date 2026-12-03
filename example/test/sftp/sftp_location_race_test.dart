@@ -6,12 +6,24 @@ import 'package:app/features/sftp/sftp_file_actions.dart';
 import 'package:app/features/sftp/sftp_image_preview.dart';
 import 'package:app/features/sftp/sftp_side_panel.dart';
 import 'package:app/ui/app_ui.dart';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Source implements SftpDirectoryDataSource, SftpFileDataSource {
+class _Source
+    implements
+        SftpDirectoryDataSource,
+        SftpFileDataSource,
+        SftpRenameDataSource {
+  final renames = <(String, String)>[];
+  @override
+  Future<void> renameEntry(
+    SftpSessionTarget target,
+    String source,
+    String destination,
+  ) async => renames.add((source, destination));
   String fileName = 'notes.txt';
   bool failDownload = false;
   bool failCreate = false;
@@ -137,6 +149,29 @@ Future<void> _menu(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('rename sends sibling paths only after confirmation', (
+    tester,
+  ) async {
+    final source = _Source();
+    await _pump(tester, ValueNotifier(1), source, _Platform());
+    await _menu(tester);
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '../other');
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Rename'))
+          .onPressed,
+      isNull,
+    );
+    await tester.enterText(find.byType(TextFormField), 'new.txt');
+    await tester.pumpAndSettle();
+    expect(source.renames, isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+    await tester.pumpAndSettle();
+    expect(source.renames, [('/directory1/notes.txt', '/directory1/new.txt')]);
+  });
   for (final fail in [false, true]) {
     testWidgets('image click previews without Save dialog (failure: $fail)', (
       tester,
@@ -180,6 +215,36 @@ void main() {
       expect(find.byType(SftpImagePreview), findsNothing);
     });
   }
+
+  testWidgets(
+    'desktop drop requires confirmation for the current remote path',
+    (tester) async {
+      final source = _Source();
+      await _pump(tester, ValueNotifier(0), source, _Platform());
+      void drop() {
+        tester.widget<DropTarget>(find.byType(DropTarget)).onDragDone!(
+          DropDoneDetails(
+            files: [DropItemFile('/tmp/release.txt')],
+            localPosition: Offset.zero,
+            globalPosition: Offset.zero,
+          ),
+        );
+      }
+
+      drop();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('/directory0/release.txt'), findsOneWidget);
+      expect(source.uploads, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(source.uploads, isEmpty);
+      drop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(source.uploads.single.remotePath, '/directory0/release.txt');
+    },
+  );
 
   testWidgets(
     'upload requires destination confirmation and does not retarget after profile changes',

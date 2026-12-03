@@ -9,6 +9,8 @@ import 'package:app/ui/foundation/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../design/ui_review_capture.dart';
+import '../design/visual_capture_fonts.dart';
 import 'terminal_ai_test.dart' show MemoryAiStore;
 
 const found = AcpInstallation(
@@ -18,6 +20,8 @@ const found = AcpInstallation(
 );
 
 void main() {
+  setUpAll(loadVisualCaptureFonts);
+  final boundary = GlobalKey();
   Future<MemoryAiStore> mount(
     WidgetTester tester,
     Future<AcpInstallation> Function() discover, {
@@ -30,10 +34,10 @@ void main() {
     addTearDown(settings.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildIanvsTerminalTheme(
-          brightness,
-          platform: TargetPlatform.macOS,
+        theme: withVisualCaptureFonts(
+          buildIanvsTerminalTheme(brightness, platform: TargetPlatform.macOS),
         ),
+        builder: (_, child) => RepaintBoundary(key: boundary, child: child),
         home: Scaffold(
           body: AiSettingsDialog(settings: settings, discoverAcp: discover),
         ),
@@ -59,6 +63,21 @@ void main() {
 
   String text(WidgetTester tester, String key) =>
       tester.widget<TextField>(find.byKey(Key(key))).controller!.text;
+
+  testWidgets('invalid ACP arguments show a field error before saving', (
+    tester,
+  ) async {
+    final store = await mount(tester, () async => found);
+    await select(tester, 'Codex ACP');
+    await tester.pumpAndSettle();
+    final args = find.byKey(const Key('ai-agent-arguments'));
+    await tester.ensureVisible(args);
+    await tester.enterText(args, '[42]');
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a JSON array of strings.'), findsOneWidget);
+    expect(store.value, isNull);
+    await captureUiReview(tester, boundary, 'macOS-light-acp-invalid');
+  });
 
   testWidgets(
     'approval preference is explicit, saved, and survives backend changes',

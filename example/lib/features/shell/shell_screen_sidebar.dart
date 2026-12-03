@@ -265,6 +265,9 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
     _syncViewports(tabs);
     final palette = context.appTheme;
     final colors = Theme.of(context).colorScheme;
+    final activeLabel = colors.brightness == Brightness.dark
+        ? colors.onSurface
+        : palette.accent;
     final l10n = context.l10n;
     final now = ref.read(sessionCommandClockProvider)();
     final rowText = Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -342,7 +345,7 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
                         Icons.folder_outlined,
                         key: ValueKey('session-folder-$id'),
                         size: 16,
-                        color: active ? palette.accent : colors.onSurface,
+                        color: active ? activeLabel : colors.onSurface,
                       ),
                     ],
                   )
@@ -356,7 +359,7 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
                         ? _SessionPathLabel(
                             path: label,
                             style: rowText?.copyWith(
-                              color: active ? palette.accent : colors.onSurface,
+                              color: active ? activeLabel : colors.onSurface,
                             ),
                           )
                         : Text(
@@ -399,7 +402,7 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
     }) {
       final selected = tab.containsSession(widget.activeSessionId ?? '');
       final sessionText = rowText?.copyWith(
-        color: selected ? palette.accent : colors.onSurfaceVariant,
+        color: selected ? activeLabel : colors.onSurfaceVariant,
       );
       final started = tab.activePane.shellIntegration.commandStartedAt;
       rows.add(
