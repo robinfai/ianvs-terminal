@@ -171,6 +171,21 @@ esac
             self.assertNotIn("continue-on-error:", block)
             self.assertIn("tools/verify_flutter_terminal.sh", block)
 
+    def test_pr_terminal_lane_keeps_full_checks_separate_and_blocking(self):
+        fast = job_source("flutter-checks")
+        full = job_source("flutter-full")
+        self.assertIn("fast: 'true'", fast)
+        self.assertIn("timeout-minutes: 20", fast)
+        self.assertIn("needs.changes.outputs.full == 'true'", full)
+        self.assertNotIn("continue-on-error", full)
+        script = (ROOT / "tools/ci/verify_flutter_fast.sh").read_text()
+        self.assertIn('set -euo pipefail', script)
+        for command in ('./tools/build_core.sh', 'dart test', 'flutter test'):
+            self.assertIn(command, script)
+        nightly = (ROOT / '.github/workflows/nightly-verify.yml').read_text()
+        self.assertIn('uses: ./.github/actions/verify-flutter-checks', nightly)
+        self.assertNotIn("fast: 'true'", nightly)
+
     def test_pr_gate_rejects_every_failed_cancelled_and_unknown_result(self):
         block = job_source("pr-gate")
         self.assertIn("name: PR Gate", block)
@@ -224,7 +239,7 @@ esac
         self.assertIn("id: dependencies\n        run: python3 tools/ci/time_command.py 'Workspace pub get' -- flutter pub get", block)
         for name in ("Verify standalone pub archive", "Run repository verification"):
             segment = block.split("      - name: " + name + "\n", 1)[1].split("      - name:", 1)[0]
-            self.assertIn("if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}", segment)
+            self.assertIn("if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.fast != 'true' }}", segment)
         self.assertIn("(steps.visual_baselines.outcome == 'success' || steps.visual_baselines.outcome == 'failure')", " ".join(block.split()))
         visual = block.split("      - name: Verify visual baselines\n", 1)[1].split("      - name:", 1)[0]
         self.assertIn("time_command.py 'Visual golden tests' -- flutter test test/design", visual)

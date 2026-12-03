@@ -1,5 +1,9 @@
 name: Flutter terminal (macos-26)
 description: Shared verification steps for PR and full verification.
+inputs:
+  fast:
+    description: Run the PR terminal package lane; full coverage lives in Nightly and ci:full.
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -51,6 +55,7 @@ runs:
     shell: bash
   - name: Verify visual baselines
     id: visual_baselines
+    if: inputs.fast != 'true'
     working-directory: example
     run: python3 ../tools/ci/time_command.py 'Visual golden tests' -- flutter test test/design
     shell: bash
@@ -62,15 +67,19 @@ runs:
       path: example/test/design/failures/
       retention-days: 7
   - name: Verify standalone pub archive
-    if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+    if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.fast != 'true' }}
     run: python3 tools/ci/time_command.py 'Standalone pub archive verification' -- dart run tools/verify_terminal_core_publish.dart
     shell: bash
   - name: Run repository verification
-    if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+    if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.fast != 'true' }}
     env:
       VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS: ${{ (steps.visual_baselines.outcome == 'success' || steps.visual_baselines.outcome
         == 'failure') && '1' || '0' }}
     run: python3 tools/ci/time_command.py 'Repository verification' -- ./tools/verify_flutter_terminal.sh
+    shell: bash
+  - name: Run PR terminal package tests
+    if: inputs.fast == 'true'
+    run: bash tools/ci/verify_flutter_fast.sh
     shell: bash
   - name: Require real Native Hook compiler cache requests
     if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && env.IANVS_NATIVE_HOOK_CACHE != 'off' }}

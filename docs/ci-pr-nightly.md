@@ -158,3 +158,27 @@ Bash/PTY test or implementation portability issue exposed by moving the suite
 to Linux; determining the missing event's cause requires a separate reproduction.
 It remains **blocking**; no test filter, continue-on-error, or runtime-code fix
 has been used to conceal it. The PR cannot yet be called fully verified.
+
+## Timeout follow-up
+
+Hosted run 46898127478 confirmed all three Example shards, Linux Dart checks,
+SSH, MySQL, both ZMODEM architectures, Windows and iOS pass. The Flutter lane
+hit its 20-minute limit: goldens alone took 691 seconds, then the full script
+started additional native debug and generated-contract builds. PR terminal
+checks now execute the existing PTY and terminal package suites in a focused
+lane. The unchanged full Flutter action (goldens, archive, generated ABI/source
+sync, standalone package tests and benchmarks) runs in Nightly/Release and a
+separate blocking `Flutter full verification (macos-26)` job for `ci:full`.
+PR Gate includes that conditional job. No failure is converted into success.
+The 15-minute goal remains unmeasured until the revised lane completes in CI.
+
+macOS integration completed its integration tests and first universal Release
+build but reached 60 minutes during the required incremental rebuild. Its
+explicit bound is now 90 minutes; Release resealing and RunnerTests remain
+mandatory. Full Flutter verification also gets 90 minutes, independently of
+the PR terminal lane's 20-minute bound.
+
+The Linux core failure was on ubuntu-latest resolving to **Ubuntu 26.04.1**
+(image 20261129.15.1). The runner is not silently downgraded and the test remains
+blocking. Native cache acceptance separately rejected three remote cache write
+errors; its product rebuild assertions had passed up to that transport failure.

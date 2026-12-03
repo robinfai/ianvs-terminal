@@ -87,8 +87,29 @@ jobs:
         fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-flutter-checks
+      with:
+        fast: 'true'
     needs: changes
     if: needs.changes.outputs.flutter == 'true'
+  flutter-full:
+    name: Flutter full verification (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      VERIFY_FLUTTER_TERMINAL_SKIP_MACOS_INTEGRATION: '1'
+      VERIFY_FLUTTER_TERMINAL_SUITE: flutter
+      VERIFY_FLUTTER_TERMINAL_EXAMPLE_MODE: skip
+      IANVS_CI_NATIVE_METRICS: '1'
+      VERIFY_FLUTTER_TERMINAL_SKIP_STATIC: '1'
+      IANVS_NATIVE_HOOK_CACHE: 'off'
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-flutter-checks
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
   native-checks:
     name: Rust native and bindings (macos-26)
     runs-on: macos-26
@@ -193,7 +214,7 @@ jobs:
   macos-app:
     name: macOS app integration and release (macos-26)
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
@@ -226,6 +247,7 @@ jobs:
     - native-fast
     - dart-fast
     - flutter-checks
+    - flutter-full
     - native-checks
     - ssh-openssh
     - backend-mysql-contract

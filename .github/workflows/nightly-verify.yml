@@ -88,7 +88,7 @@ jobs:
   flutter-checks:
     name: Flutter terminal (macos-26)
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       VERIFY_FLUTTER_TERMINAL_SKIP_MACOS_INTEGRATION: '1'
       VERIFY_FLUTTER_TERMINAL_SUITE: flutter
@@ -234,7 +234,7 @@ jobs:
   macos-app:
     name: macOS app integration and release (macos-26)
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
