@@ -47,7 +47,7 @@ fn real_bash(shell: &str, style: &str, has_composer: bool) {
     std::fs::write(
         home.path().join(".bash_profile"),
         format!(
-            "PS1='__BPE_READY__> '\nHISTCONTROL=\nHISTFILE=~/.bash_history\n__probe_style={style}\n{FIXTURE}"
+            "PS1='__BPE_READY__> '\nHISTCONTROL=\nHISTFILE=~/.bash_history\n__probe_style={style}\n# Model a system profile that installs a PROMPT_COMMAND array before the fixture.\nPROMPT_COMMAND=([0]=: [7]='printf PROFILE_TAIL_RAN')\n{FIXTURE}"
         ),
     )
     .unwrap();
@@ -195,6 +195,10 @@ fn real_bash(shell: &str, style: &str, has_composer: bool) {
                 );
             }
         }
+        assert!(
+            !String::from_utf8_lossy(&output).contains("PROFILE_TAIL_RAN"),
+            "inherited profile callback escaped the isolated fixture"
+        );
     }));
     let _ = child.kill();
     let _ = child.wait();

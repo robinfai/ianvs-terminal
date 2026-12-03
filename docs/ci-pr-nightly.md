@@ -138,47 +138,40 @@ skipped by their existing platform guards on Linux. Flutter/Rust/Go builds,
 Apple signing, runner availability, and the sub-15-minute target require hosted
 CI; they are not established by local policy tests.
 
-## First hosted PR run follow-up
+## Failure diagnosis and regression checks
 
-The first hosted run exposed action-manifest restrictions missed by workflow-step
-lint wrappers: composite metadata cannot use matrix expressions, and composite
-conditions cannot read the vars context. Static action names and an explicitly
-forwarded IANVS_NATIVE_HOOK_CACHE environment variable correct these failures;
-regression tests now reject workflow-only contexts in every composite. The
-execution-target documentation manifest also now references the extracted
-verification scripts rather than their previous locations.
+The PR terminal lane builds only `ianvs_pty`; standalone `ianvs_terminal_core`
+builds belong to full verification. The old cache gate incorrectly required both
+packages in every lane, despite real cache requests/hits from the PR tests.
+The gate now accepts a declared suite (`pr-terminal` or `full`), never derives its
+expectations from observed events, and still rejects missing builds, zero requests,
+invalid counters, and unknown suites. Full verification still requires both packages.
+Negative tests prove a missing PTY build fails the PR gate and a missing standalone
+build fails the full gate. The three PR terminal shards preserve all test files;
+PTY tests run once on shard 0. Full Flutter retains the original commands.
 
-The Linux Rust core unit job reached 504 passing tests, two existing ignored
-tests, and one failing assertion in
-`shell_bootstrap::bash_preexec_tests::bash_preexec_status_survives_legacy_and_modern_prompt_dispatch`
-(`native/core/src/shell_bootstrap/bash_preexec_tests.rs:146`). On `/bin/bash`,
-`legacy-deferred-string` emitted preexec for `false` but no `command_finished`
-event by the next observed prompt (expected 1, actual 0). This is an existing
-Bash/PTY test or implementation portability issue exposed by moving the suite
-to Linux; determining the missing event's cause requires a separate reproduction.
-It remains **blocking**; no test filter, continue-on-error, or runtime-code fix
-has been used to conceal it. The PR cannot yet be called fully verified.
+Ubuntu 26.04's systemd profile installs `PROMPT_COMMAND` as an array plus OSC 3008
+signalling. The isolated bash-preexec compatibility fixture assigned a string to
+that inherited array, changing index 0 but leaving the system profile's tail.
+That unexpected callback consumed/rearmed the fixture's preexec state at the wrong
+point: `precmd`, `precmd.pwd`, then `preexec(false)` appeared at the next prompt,
+without `command_finished`. This was fixture contamination, not a missing native
+application event established by the test. See the upstream profile:
+https://github.com/systemd/systemd/blob/main/profile.d/80-systemd-osc-context.sh
 
-## Timeout follow-up
+The fixture now unsets its own dispatcher before constructing each declared
+string/sparse-array style. The real-PTY test deliberately seeds an inherited array
+tail on every platform, reproducing the original failure before this fix, and
+asserts the tail never runs afterward. All original exact event-count, exit-code,
+raw/Composer, legacy/modern, deferred/installed, and prompt-preservation assertions
+remain. No runner profile is disabled, no older runner is substituted, and no
+application runtime source is changed. Canonical and packaged test sources match.
+Optional IANVS_TEST_BASH adds a release to the installed-shell matrix (it cannot
+remove installed-shell coverage); assertion failures retain raw terminal bytes.
+Local Bash 5.2.37 and a source-built GNU Bash 5.3.9 pass the strengthened tests.
 
-Hosted run 46898127478 confirmed all three Example shards, Linux Dart checks,
-SSH, MySQL, both ZMODEM architectures, Windows and iOS pass. The Flutter lane
-hit its 20-minute limit: goldens alone took 691 seconds, then the full script
-started additional native debug and generated-contract builds. PR terminal
-checks now execute the existing PTY and terminal package suites in a focused
-lane. The unchanged full Flutter action (goldens, archive, generated ABI/source
-sync, standalone package tests and benchmarks) runs in Nightly/Release and a
-separate blocking `Flutter full verification (macos-26)` job for `ci:full`.
-PR Gate includes that conditional job. No failure is converted into success.
-The 15-minute goal remains unmeasured until the revised lane completes in CI.
-
-macOS integration completed its integration tests and first universal Release
-build but reached 60 minutes during the required incremental rebuild. Its
-explicit bound is now 90 minutes; Release resealing and RunnerTests remain
-mandatory. Full Flutter verification also gets 90 minutes, independently of
-the PR terminal lane's 20-minute bound.
-
-The Linux core failure was on ubuntu-latest resolving to **Ubuntu 26.04.1**
-(image 20261129.15.1). The runner is not silently downgraded and the test remains
-blocking. Native cache acceptance separately rejected three remote cache write
-errors; its product rebuild assertions had passed up to that transport failure.
+The full Flutter, macOS app and iOS lanes have 90-minute bounds: their complete
+build/signature/incremental-rebuild checks remain intact. The PR terminal shards
+retain their 20-minute bounds. Full hosted results and ordinary-PR wall time
+(including queue time) are recorded in the PR description; local checks do not
+establish the 15-minute target.
