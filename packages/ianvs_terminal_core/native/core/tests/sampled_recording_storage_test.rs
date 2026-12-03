@@ -489,6 +489,9 @@ fn disk_index_cold_seek_matches_sequential_replay_during_dense_hook_bursts() {
             .unwrap();
         let actual = index.seek(time, || false).unwrap().unwrap();
         assert_eq!(actual.offset_micros, expected.0);
+        if let Some(next) = actual.next_record_micros {
+            assert!(next > time);
+        }
         assert_eq!(&actual.frame, &expected.1, "seek mismatch at {time}");
     }
     assert!(matches!(

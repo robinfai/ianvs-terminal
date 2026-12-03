@@ -25,6 +25,13 @@ final class SampledReplayController extends ChangeNotifier {
   Duration _anchor = Duration.zero;
   Timer? _timer;
   double _speed = 1;
+  bool skipIdle = false;
+  Duration? _nextRecord;
+  void setSkipIdle(bool value) {
+    skipIdle = value;
+    notifyListeners();
+  }
+
   Duration _position = Duration.zero;
   Duration? _sampleOffset;
   _Seek? _pendingSeek;
@@ -105,6 +112,7 @@ final class SampledReplayController extends ChangeNotifier {
           graphics.evictExcept(_assets.keys.toSet());
           viewport.applySnapshot(screen.frame);
         }
+        _nextRecord = screen?.nextRecord;
         _sampleOffset = screen?.offset;
         _position = request.target;
         _error = null;
@@ -141,9 +149,17 @@ final class SampledReplayController extends ChangeNotifier {
       ..start();
     _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (_seeking) return;
-      final next =
+      var next =
           _anchor +
           Duration(microseconds: (_clock.elapsedMicroseconds * _speed).round());
+      final nextRecord = _nextRecord;
+      if (skipIdle &&
+          nextRecord != null &&
+          nextRecord - next > const Duration(seconds: 2)) {
+        next = nextRecord;
+        _anchor = next;
+        _clock.reset();
+      }
       if (next >= duration) pause();
       unawaited(_request(next));
     });
@@ -160,7 +176,7 @@ final class SampledReplayController extends ChangeNotifier {
   }
 
   void setSpeed(double speed) {
-    if (!const <double>[0.5, 1, 2, 4].contains(speed)) {
+    if (!const <double>[0.25, 0.5, 1, 2, 4].contains(speed)) {
       throw ArgumentError.value(speed, 'speed');
     }
     final resume = playing;

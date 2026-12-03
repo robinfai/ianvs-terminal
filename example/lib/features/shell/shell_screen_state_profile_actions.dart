@@ -790,6 +790,7 @@ extension _ShellScreenStateProfileActions on _ShellScreenState {
           )
         : await showModalBottomSheet<ProfilesSheetResult>(
             context: context,
+            showDragHandle: false,
             backgroundColor: Colors.transparent,
             isScrollControlled: true,
             sheetAnimationStyle: animationsEnabled

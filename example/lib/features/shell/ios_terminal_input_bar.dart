@@ -29,6 +29,15 @@ class IosTerminalInputBar extends StatefulWidget {
 }
 
 class _IosTerminalInputBarState extends State<IosTerminalInputBar> {
+  final _scroll = ScrollController();
+  Timer? _repeat;
+  @override
+  void dispose() {
+    _repeat?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
   bool _expanded = false;
   _KeyGroup _group = _KeyGroup.editing;
 
@@ -68,7 +77,7 @@ class _IosTerminalInputBarState extends State<IosTerminalInputBar> {
       label: context.l10n.terminalKeyboardShortcuts,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: widget.palette.panel,
+          color: widget.palette.chrome,
           border: Border(top: BorderSide(color: widget.palette.border)),
         ),
         child: Padding(
@@ -125,10 +134,35 @@ class _IosTerminalInputBarState extends State<IosTerminalInputBar> {
             children: [for (final key in keys) _keyButton(key, height)],
           );
           if (fits) return row;
-          return SingleChildScrollView(
-            key: ValueKey('ios-terminal-$id-list'),
-            scrollDirection: Axis.horizontal,
-            child: row,
+          return ListenableBuilder(
+            listenable: _scroll,
+            child: SingleChildScrollView(
+              key: ValueKey('ios-terminal-$id-list'),
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              child: row,
+            ),
+            builder: (context, child) {
+              final offset = _scroll.hasClients ? _scroll.offset : 0.0;
+              final solid = widget.palette.chrome;
+              final fade = solid.withValues(alpha: .2);
+              return ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => LinearGradient(
+                  colors: [
+                    if (offset > 0) fade else solid,
+                    solid,
+                    solid,
+                    if (offset + .5 < totalWidth - constraints.maxWidth)
+                      fade
+                    else
+                      solid,
+                  ],
+                  stops: const [0, .04, .96, 1],
+                ).createShader(bounds),
+                child: child,
+              );
+            },
           );
         },
       ),
@@ -198,6 +232,9 @@ class _IosTerminalInputBarState extends State<IosTerminalInputBar> {
     return _button(
       key: Key('ios-terminal-key-${spec.accessibleLabel}'),
       label: label,
+      repeat: _arrowKeys.contains(spec)
+          ? () => widget.onSendBytes(spec.bytes)
+          : null,
       width: _keyWidth(spec),
       height: height,
       child: Text(spec.label, maxLines: 1, style: _keyStyle),
@@ -233,6 +270,7 @@ class _IosTerminalInputBarState extends State<IosTerminalInputBar> {
     required double height,
     required Widget child,
     required VoidCallback onPressed,
+    VoidCallback? repeat,
     bool selected = false,
     bool? expanded,
   }) => Semantics(
@@ -242,22 +280,42 @@ class _IosTerminalInputBarState extends State<IosTerminalInputBar> {
     expanded: expanded,
     onTap: onPressed,
     excludeSemantics: true,
-    child: Tooltip(
-      message: label,
-      excludeFromSemantics: true,
-      child: Material(
-        color: selected
-            ? widget.palette.selected
-            : widget.palette.chromeElevated,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          canRequestFocus: false,
-          borderRadius: BorderRadius.circular(8),
-          onTap: onPressed,
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: Center(child: child),
+    child: Listener(
+      onPointerUp: (_) => _repeat?.cancel(),
+      onPointerCancel: (_) => _repeat?.cancel(),
+      child: Tooltip(
+        triggerMode: repeat == null ? null : TooltipTriggerMode.manual,
+        message: label,
+        excludeFromSemantics: true,
+        child: Material(
+          color: selected
+              ? widget.palette.selected
+              : Theme.of(context).brightness == Brightness.light
+              ? widget.palette.panel
+              : widget.palette.chromeElevated,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(6),
+            side: BorderSide(color: widget.palette.border, width: .5),
+          ),
+          child: InkWell(
+            canRequestFocus: false,
+            borderRadius: BorderRadius.circular(6),
+            onLongPress: repeat == null
+                ? null
+                : () {
+                    repeat();
+                    _repeat?.cancel();
+                    _repeat = Timer.periodic(
+                      const Duration(milliseconds: 90),
+                      (_) => repeat(),
+                    );
+                  },
+            onTap: onPressed,
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: Center(child: child),
+            ),
           ),
         ),
       ),

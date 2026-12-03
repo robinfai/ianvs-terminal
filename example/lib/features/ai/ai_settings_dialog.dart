@@ -8,6 +8,7 @@ import '../../ui/components/app_configuration_field.dart';
 import '../../ui/components/app_dialog_scaffold.dart';
 import '../../ui/components/app_dropdown_form_field.dart';
 import '../../ui/components/app_grouped_section.dart';
+import '../../ui/components/app_mobile_header.dart';
 import '../../ui/components/app_notifications.dart';
 import '../../ui/foundation/app_motion.dart';
 import 'acp/acp_installation.dart';
@@ -280,8 +281,39 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
     }
   }
 
+  Map<String, String> _acpErrors() {
+    final command = _agentCommand.text.trim();
+    var validArguments = false;
+    try {
+      final arguments = jsonDecode(_agentArguments.text);
+      validArguments =
+          arguments is List && arguments.every((arg) => arg is String);
+    } on FormatException {
+      validArguments = false;
+    }
+    return {
+      if (command.isEmpty || command.contains(RegExp(r'[\r\n]')))
+        'command': t('Enter the executable path.', '请输入可执行文件路径。'),
+      if (!validArguments)
+        'arguments': t('Enter a JSON array of strings.', '请输入由字符串组成的 JSON 数组。'),
+    };
+  }
+
+  void _acpEdited(String value) {
+    _edited(value);
+    setState(() => _fieldErrors.addAll(_acpErrors()));
+  }
+
   bool _validateFields() {
-    if (_backend != AiBackendKind.llm) return true;
+    if (_backend == AiBackendKind.acp) {
+      final errors = _acpErrors();
+      setState(
+        () => _fieldErrors
+          ..clear()
+          ..addAll(errors),
+      );
+      return errors.isEmpty;
+    }
     final endpoint = Uri.tryParse(_endpoint.text.trim());
     final errors = <String, String>{
       if (endpoint == null ||
@@ -459,10 +491,12 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
       ],
       const SizedBox(height: 8),
       ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
         tilePadding: EdgeInsets.zero,
         title: Text(
           t('Review rules', '审核规则'),
-          style: Theme.of(context).textTheme.bodySmall,
+          style: Theme.of(context).textTheme.bodyMedium,
         ),
         children: [
           Text(
@@ -637,8 +671,10 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                     controller: _agentCommand,
                     enabled: _loaded && !_busy,
                     autocorrect: false,
-                    onChanged: _edited,
-                    decoration: const InputDecoration(),
+                    onChanged: _acpEdited,
+                    decoration: InputDecoration(
+                      errorText: _fieldErrors['command'],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -649,15 +685,17 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                     controller: _agentArguments,
                     enabled: _loaded && !_busy,
                     autocorrect: false,
-                    onChanged: _edited,
-                    decoration: const InputDecoration(),
+                    onChanged: _acpEdited,
+                    decoration: InputDecoration(
+                      errorText: _fieldErrors['arguments'],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
               ] else ...[
                 AppConfigurationField(
                   key: _endpointField,
-                  label: 'Endpoint',
+                  label: t('Endpoint', '服务地址'),
                   stackedOnPhone: true,
                   child: TextField(
                     key: const Key('ai-endpoint'),
@@ -677,7 +715,7 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                 const SizedBox(height: 16),
                 AppConfigurationField(
                   key: _keyField,
-                  label: 'API Key',
+                  label: t('API Key', 'API 密钥'),
                   child: TextField(
                     key: const Key('ai-api-key'),
                     controller: _key,
@@ -832,7 +870,8 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!_customize &&
+                    if (widget.onDone != null &&
+                        !_customize &&
                         widget.settings.customConfiguration == null) ...[
                       Text(
                         title,
@@ -847,10 +886,16 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
             ),
           ),
         ),
+        const Divider(height: 1),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
           child: OverflowBar(
-            alignment: MainAxisAlignment.end,
+            alignment:
+                actions.any(
+                  (action) => action.key == const Key('ai-custom-connection'),
+                )
+                ? MainAxisAlignment.spaceBetween
+                : MainAxisAlignment.end,
             overflowAlignment: OverflowBarAlignment.end,
             spacing: 8,
             children: actions,
@@ -863,7 +908,7 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
       return AppDialogScaffold(
         title: title,
         width: 680,
-        height: 640,
+        height: _customize ? 640 : 480,
         expandBody: true,
         bodyPadding: EdgeInsets.zero,
         onClose: () => _finish(null),
@@ -872,8 +917,17 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
     }
     return Scaffold(
       backgroundColor: context.groupedBackground,
-      appBar: AppBar(title: const Text('AI')),
-      body: SafeArea(child: body),
+      body: SafeArea(
+        child: Column(
+          children: [
+            AppMobileHeader(
+              title: title,
+              leading: BackButton(onPressed: () => _finish(null)),
+            ),
+            Expanded(child: body),
+          ],
+        ),
+      ),
     );
   }
 }

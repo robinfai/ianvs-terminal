@@ -237,7 +237,7 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
                                 hoverBackgroundColor:
                                     widget.tone.hoverBackground,
                                 icon: Icon(
-                                  LucideIcons300.settings,
+                                  LucideIcons300.command,
                                   color: widget.tone.mutedText,
                                 ),
                               ),

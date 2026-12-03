@@ -39,6 +39,8 @@ class _ShellCommandMenu extends StatefulWidget {
 
 class _ShellCommandMenuState extends State<_ShellCommandMenu> {
   String _query = '';
+  int? _highlight;
+  final _rowKeys = <TerminalActionId, GlobalKey>{};
 
   @override
   Widget build(BuildContext context) {
@@ -47,8 +49,7 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
         (MediaQuery.sizeOf(context).height -
                 MediaQuery.viewInsetsOf(context).bottom -
                 40)
-            .clamp(0.0, 520.0);
-    final launcherShortcutLabel = widget.launcherShortcutLabel;
+            .clamp(0.0, MediaQuery.sizeOf(context).height * .65);
     final newTabShortcutLabel = widget.newTabShortcutLabel;
     final searchShortcutLabel = widget.searchShortcutLabel;
     final clearBufferShortcutLabel = widget.clearBufferShortcutLabel;
@@ -81,6 +82,9 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
     final activeSessionRequired = context.l10n.openTerminalTabFirst;
     final defaultProfileRequired = context.l10n.noDefaultProfileConfigured;
     final closedTabRequired = context.l10n.noRecentlyClosedTab;
+    final available = <TerminalActionId>[];
+    final enabledEntries =
+        <({TerminalActionId id, String title, String subtitle})>[];
     var commandTileTraversalOrder = 1.0;
 
     Widget commandTile({
@@ -98,6 +102,9 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
       if (!ShellActionRegistry.commandPaletteVisible(actionId)) {
         return const SizedBox.shrink();
       }
+      if (enabled) {
+        enabledEntries.add((id: actionId, title: title, subtitle: subtitle));
+      }
       if (!_commandMenuActionMatchesQuery(
         actionId,
         _query,
@@ -107,12 +114,16 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
         return const SizedBox.shrink();
       }
 
+      final selected = enabled && _highlight == available.length;
+      if (enabled) available.add(actionId);
       final traversalOrder = commandTileTraversalOrder;
       commandTileTraversalOrder += 1;
       return FocusTraversalOrder(
+        key: _rowKeys.putIfAbsent(actionId, GlobalKey.new),
         order: NumericFocusOrder(traversalOrder),
         child: _ShellCommandTile(
           key: key,
+          selected: selected,
           icon: icon,
           title: title,
           subtitle: subtitle,
@@ -138,7 +149,7 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
       child: FocusTraversalGroup(
         policy: OrderedTraversalPolicy(),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 400, maxHeight: maxMenuHeight),
+          constraints: BoxConstraints(maxWidth: 576, maxHeight: maxMenuHeight),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: palette.overlay,
@@ -148,47 +159,50 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
             ),
             child: Material(
               type: MaterialType.transparency,
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 1, 1, 1),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                context.l10n.commandPalette,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(
-                                      color: palette.textPrimary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                            ),
-                            FocusTraversalOrder(
-                              order: const NumericFocusOrder(1000),
-                              child: _buildSheetCloseButton(
-                                tooltip: context.l10n.closeCommandPalette,
-                                onPressed: () => Navigator.of(context).pop(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ?widget.modeSelection,
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
-                        child: Semantics(
-                          identifier: 'shell-command-search-field',
-                          label: context.l10n.searchActions,
-                          container: true,
-                          explicitChildNodes: true,
-                          textField: true,
-                          child: FocusTraversalOrder(
-                            order: const NumericFocusOrder(0),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ?widget.modeSelection,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
+                      child: Semantics(
+                        identifier: 'shell-command-search-field',
+                        label: context.l10n.searchActions,
+                        container: true,
+                        explicitChildNodes: true,
+                        textField: true,
+                        child: FocusTraversalOrder(
+                          order: const NumericFocusOrder(0),
+                          child: Focus(
+                            canRequestFocus: false,
+                            onKeyEvent: (_, event) {
+                              if (event is KeyUpEvent || available.isEmpty) {
+                                return KeyEventResult.ignored;
+                              }
+                              final key = event.logicalKey;
+                              if (key != LogicalKeyboardKey.arrowDown &&
+                                  key != LogicalKeyboardKey.arrowUp) {
+                                return KeyEventResult.ignored;
+                              }
+                              final delta = key == LogicalKeyboardKey.arrowDown
+                                  ? 1
+                                  : -1;
+                              final index =
+                                  ((_highlight ?? (delta > 0 ? -1 : 0)) +
+                                      delta) %
+                                  available.length;
+                              setState(() => _highlight = index);
+                              final row =
+                                  _rowKeys[available[index]]?.currentContext;
+                              if (row != null) {
+                                unawaited(
+                                  Scrollable.ensureVisible(row, alignment: .5),
+                                );
+                              }
+                              return KeyEventResult.handled;
+                            },
                             child: TextField(
                               key: const Key('shell-command-search-field'),
                               autofocus: true,
@@ -198,8 +212,11 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
                               decoration: InputDecoration(
                                 isDense: true,
                                 prefixIcon: const Icon(Icons.search_rounded),
-                                labelText: context.l10n.searchActions,
-                                hintText: context.l10n.typeActionAndPressEnter,
+                                hintText: context.l10n.searchActions,
+                                suffixIcon: _buildSheetCloseButton(
+                                  tooltip: context.l10n.closeCommandPalette,
+                                  onPressed: () => Navigator.of(context).pop(),
+                                ),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(
                                     palette.radius.lg,
@@ -209,265 +226,311 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
                               onChanged: (value) {
                                 setState(() {
                                   _query = value;
+                                  _highlight = null;
                                 });
                               },
                               onSubmitted: (query) {
-                                final action = _commandMenuActionForQuery(
-                                  query,
-                                );
-                                if (action == null) {
-                                  AppNotifications.show(
-                                    context,
-                                    SnackBar(
-                                      content: Text(
-                                        context.l10n.noActionMatches(query),
-                                      ),
-                                    ),
-                                  );
+                                if (_highlight == null &&
+                                    _normalizeCommandMenuQuery(query).isEmpty) {
                                   return;
                                 }
+                                final matches = enabledEntries
+                                    .where(
+                                      (entry) => _commandMenuActionMatchesQuery(
+                                        entry.id,
+                                        query,
+                                        title: entry.title,
+                                        subtitle: entry.subtitle,
+                                      ),
+                                    )
+                                    .map((entry) => entry.id);
+                                final action = matches.elementAtOrNull(
+                                  _highlight ?? 0,
+                                );
+                                if (action == null) return;
                                 Navigator.of(context).pop(action);
                               },
                             ),
                           ),
                         ),
                       ),
-                      ...visibleGroup(context.l10n.quickActions, [
-                        commandTile(
-                          key: const Key('shell-search-scrollback-top'),
-                          actionId: TerminalActionId.search,
-                          icon: Icons.search_rounded,
-                          title: context.l10n.searchTerminalOutput,
-                          subtitle:
-                              context.l10n.searchTerminalOutputDescription,
-                          shortcutLabel: searchShortcutLabel,
-                          enabled: hasActiveSession,
-                          disabledReason: activeSessionRequired,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.search),
-                        ),
-                        commandTile(
-                          key: const Key('shell-top-new-tab'),
-                          actionId: TerminalActionId.newTab,
-                          icon: Icons.add_box_outlined,
-                          title: context.l10n.newTab,
-                          subtitle: context.l10n.newTabDescription,
-                          shortcutLabel: newTabShortcutLabel,
-                          enabled: hasDefaultProfile,
-                          disabledReason: defaultProfileRequired,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.newTab),
-                        ),
-                      ]),
-                      ...visibleGroup(context.l10n.appActions, [
-                        commandTile(
-                          key: const Key('shell-command-defaults'),
-                          actionId: TerminalActionId.defaults,
-                          icon: Icons.tune_rounded,
-                          title: context.l10n.defaultsAppearance,
-                          subtitle: context.l10n.defaultsAppearanceDescription,
-                          enabled: true,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.defaults),
-                        ),
-                        commandTile(
-                          key: const Key('shell-reopen-closed-tab'),
-                          actionId: TerminalActionId.reopenClosedTab,
-                          icon: Icons.restore_rounded,
-                          title: context.l10n.reopenClosedTab,
-                          subtitle: context.l10n.reopenClosedTabDescription,
-                          enabled: canReopenClosedTab,
-                          disabledReason: closedTabRequired,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.reopenClosedTab),
-                        ),
-
-                        commandTile(
-                          key: const Key('shell-command-profiles'),
-                          actionId: TerminalActionId.profiles,
-                          icon: Icons.folder_open_rounded,
-                          title: context.l10n.profilesEllipsis,
-                          subtitle: context.l10n.profilesDescription,
-                          enabled: true,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.profiles),
-                        ),
-                      ]),
-                      ...visibleGroup(context.l10n.sessionActions, [
-                        if (!hasActiveSession)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                context.l10n.requiresActiveShellSession,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: palette.textSubtle),
-                              ),
-                            ),
-                          ),
-                        commandTile(
-                          key: const Key('shell-toggle-read-only'),
-                          actionId: TerminalActionId.toggleReadOnly,
-                          icon: Icons.lock_outline_rounded,
-                          title: widget.isActiveSessionExited
-                              ? context.l10n.mobileSessionDisconnectedTitle
-                              : context.l10n.readOnlyMode(
-                                  isActiveSessionReadOnly.toString(),
-                                ),
-                          subtitle: widget.isActiveSessionExited
-                              ? context.l10n.mobileSessionDisconnectedDetail
-                              : context.l10n.readOnlyModeDescription,
-                          enabled:
-                              hasActiveSession && !widget.isActiveSessionExited,
-                          disabledReason: widget.isActiveSessionExited
-                              ? context.l10n.mobileSessionDisconnectedDetail
-                              : activeSessionRequired,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.toggleReadOnly),
-                        ),
-                        commandTile(
-                          key: const Key('shell-clear-buffer'),
-                          actionId: TerminalActionId.clearBuffer,
-                          icon: Icons.clear_all_rounded,
-                          title: context.l10n.clearBuffer,
-                          subtitle: context.l10n.clearBufferDescription,
-                          shortcutLabel: clearBufferShortcutLabel,
-                          enabled: hasActiveSession,
-                          disabledReason: activeSessionRequired,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.clearBuffer),
-                        ),
-                        commandTile(
-                          key: const Key('shell-open-sftp-panel'),
-                          actionId: TerminalActionId.openSftpPanel,
-                          icon: Icons.folder_open_rounded,
-                          title: context.l10n.openSftpPanel,
-                          subtitle: context.l10n.openSftpPanelDescription,
-                          enabled: isActiveSessionSsh,
-                          disabledReason: context.l10n.requiresActiveSshSession,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.openSftpPanel),
-                        ),
-                        commandTile(
-                          key: const Key('shell-export-scrollback'),
-                          actionId: TerminalActionId.exportScrollback,
-                          icon: Icons.ios_share_rounded,
-                          title: context.l10n.exportTerminalHistory,
-                          subtitle:
-                              context.l10n.exportTerminalHistoryDescription,
-                          enabled: hasActiveSession,
-                          disabledReason: activeSessionRequired,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.exportScrollback),
-                        ),
-                        commandTile(
-                          key: const Key('shell-capabilities'),
-                          actionId: TerminalActionId.showShellCapabilities,
-                          icon: Icons.fact_check_outlined,
-                          title: context.l10n.shellCapabilities,
-                          subtitle:
-                              context.l10n.shellCapabilitiesMenuDescription,
-                          enabled: hasActiveSession,
-                          disabledReason: activeSessionRequired,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.showShellCapabilities),
-                        ),
-                        commandTile(
-                          key: const Key('shell-export-diagnostics'),
-                          actionId: TerminalActionId.exportDiagnostics,
-                          icon: Icons.bug_report_rounded,
-                          title: context.l10n.exportDiagnostics,
-                          subtitle: context.l10n.exportDiagnosticsDescription,
-                          enabled: hasActiveSession,
-                          disabledReason: activeSessionRequired,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.exportDiagnostics),
-                        ),
-                      ]),
-                      ...visibleGroup(context.l10n.replay, [
-                        commandTile(
-                          key: const Key('shell-toggle-session-recording'),
-                          actionId: TerminalActionId.toggleSessionRecording,
-                          icon: isActiveSessionRecording
-                              ? Icons.stop_circle_outlined
-                              : isActiveRecordingPendingSave
-                              ? Icons.save_outlined
-                              : Icons.fiber_manual_record_outlined,
-                          title: isActiveSessionRecording
-                              ? context.l10n.stopAndSaveRecording
-                              : isActiveRecordingPendingSave
-                              ? context.l10n.retrySavingRecording
-                              : context.l10n.startRecordingForReplay,
-                          subtitle: context.l10n.recordingDescription,
-                          subtitleMaxLines: 2,
-                          enabled: hasActiveSession && !isActiveRecordingBusy,
-                          disabledReason: hasActiveSession
-                              ? context.l10n.recordingOperationInProgress
-                              : activeSessionRequired,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.toggleSessionRecording),
-                        ),
-                        commandTile(
-                          key: const Key('shell-open-recording'),
-                          actionId: TerminalActionId.openRecording,
-                          icon: Icons.video_file_outlined,
-                          title: context.l10n.replayHubTitle,
-                          subtitle: context.l10n.replayHubDescription,
-                          enabled: true,
-                          onTap: () => Navigator.of(
-                            context,
-                          ).pop(TerminalActionId.openRecording),
-                        ),
-                      ]),
-                      if (commandTileTraversalOrder == 1.0)
-                        Padding(
-                          key: const Key('shell-command-no-results'),
-                          padding: EdgeInsets.all(palette.spacing.lg),
-                          child: Text(
-                            context.l10n.noActionMatches(_query),
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: palette.textMuted),
-                          ),
-                        ),
-
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
-                        child: Row(
+                    ),
+                    const Divider(height: 1),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
                           children: [
-                            Icon(
-                              Icons.keyboard_command_key_rounded,
-                              size: 16,
-                              color: palette.textSubtle,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                context.l10n.openCommandPaletteWith(
-                                  launcherShortcutLabel,
-                                ),
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(color: palette.textSubtle),
+                            ...visibleGroup(context.l10n.quickActions, [
+                              commandTile(
+                                key: const Key('shell-search-scrollback-top'),
+                                actionId: TerminalActionId.search,
+                                icon: Icons.search_rounded,
+                                title: context.l10n.searchTerminalOutput,
+                                subtitle: context
+                                    .l10n
+                                    .searchTerminalOutputDescription,
+                                shortcutLabel: searchShortcutLabel,
+                                enabled: hasActiveSession,
+                                disabledReason: activeSessionRequired,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.search),
                               ),
-                            ),
+                              commandTile(
+                                key: const Key('shell-top-new-tab'),
+                                actionId: TerminalActionId.newTab,
+                                icon: Icons.add_box_outlined,
+                                title: context.l10n.newTab,
+                                subtitle: context.l10n.newTabDescription,
+                                shortcutLabel: newTabShortcutLabel,
+                                enabled: hasDefaultProfile,
+                                disabledReason: defaultProfileRequired,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.newTab),
+                              ),
+                            ]),
+                            ...visibleGroup(context.l10n.appActions, [
+                              commandTile(
+                                key: const Key('shell-command-defaults'),
+                                actionId: TerminalActionId.defaults,
+                                icon: Icons.tune_rounded,
+                                title: context.l10n.defaultsAppearance,
+                                subtitle:
+                                    context.l10n.defaultsAppearanceDescription,
+                                enabled: true,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.defaults),
+                              ),
+                              commandTile(
+                                key: const Key('shell-reopen-closed-tab'),
+                                actionId: TerminalActionId.reopenClosedTab,
+                                icon: Icons.restore_rounded,
+                                title: context.l10n.reopenClosedTab,
+                                subtitle:
+                                    context.l10n.reopenClosedTabDescription,
+                                enabled: canReopenClosedTab,
+                                disabledReason: closedTabRequired,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.reopenClosedTab),
+                              ),
+
+                              commandTile(
+                                key: const Key('shell-command-profiles'),
+                                actionId: TerminalActionId.profiles,
+                                icon: Icons.folder_open_rounded,
+                                title: context.l10n.profilesEllipsis,
+                                subtitle: context.l10n.profilesDescription,
+                                enabled: true,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.profiles),
+                              ),
+                            ]),
+                            ...visibleGroup(context.l10n.sessionActions, [
+                              if (!hasActiveSession)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    0,
+                                    12,
+                                    4,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      context.l10n.requiresActiveShellSession,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: palette.textSubtle),
+                                    ),
+                                  ),
+                                ),
+                              commandTile(
+                                key: const Key('shell-toggle-read-only'),
+                                actionId: TerminalActionId.toggleReadOnly,
+                                icon: Icons.lock_outline_rounded,
+                                title: widget.isActiveSessionExited
+                                    ? context
+                                          .l10n
+                                          .mobileSessionDisconnectedTitle
+                                    : context.l10n.readOnlyMode(
+                                        isActiveSessionReadOnly.toString(),
+                                      ),
+                                subtitle: widget.isActiveSessionExited
+                                    ? context
+                                          .l10n
+                                          .mobileSessionDisconnectedDetail
+                                    : context.l10n.readOnlyModeDescription,
+                                enabled:
+                                    hasActiveSession &&
+                                    !widget.isActiveSessionExited,
+                                disabledReason: widget.isActiveSessionExited
+                                    ? context
+                                          .l10n
+                                          .mobileSessionDisconnectedDetail
+                                    : activeSessionRequired,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.toggleReadOnly),
+                              ),
+                              commandTile(
+                                key: const Key('shell-clear-buffer'),
+                                actionId: TerminalActionId.clearBuffer,
+                                icon: Icons.clear_all_rounded,
+                                title: context.l10n.clearBuffer,
+                                subtitle: context.l10n.clearBufferDescription,
+                                shortcutLabel: clearBufferShortcutLabel,
+                                enabled: hasActiveSession,
+                                disabledReason: activeSessionRequired,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.clearBuffer),
+                              ),
+                              commandTile(
+                                key: const Key('shell-open-sftp-panel'),
+                                actionId: TerminalActionId.openSftpPanel,
+                                icon: Icons.folder_open_rounded,
+                                title: context.l10n.openSftpPanel,
+                                subtitle: context.l10n.openSftpPanelDescription,
+                                enabled: isActiveSessionSsh,
+                                disabledReason:
+                                    context.l10n.requiresActiveSshSession,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.openSftpPanel),
+                              ),
+                              commandTile(
+                                key: const Key('shell-export-scrollback'),
+                                actionId: TerminalActionId.exportScrollback,
+                                icon: Icons.ios_share_rounded,
+                                title: context.l10n.exportTerminalHistory,
+                                subtitle: context
+                                    .l10n
+                                    .exportTerminalHistoryDescription,
+                                enabled: hasActiveSession,
+                                disabledReason: activeSessionRequired,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.exportScrollback),
+                              ),
+                              commandTile(
+                                key: const Key('shell-capabilities'),
+                                actionId:
+                                    TerminalActionId.showShellCapabilities,
+                                icon: Icons.fact_check_outlined,
+                                title: context.l10n.shellCapabilities,
+                                subtitle: context
+                                    .l10n
+                                    .shellCapabilitiesMenuDescription,
+                                enabled: hasActiveSession,
+                                disabledReason: activeSessionRequired,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.showShellCapabilities),
+                              ),
+                              commandTile(
+                                key: const Key('shell-export-diagnostics'),
+                                actionId: TerminalActionId.exportDiagnostics,
+                                icon: Icons.bug_report_rounded,
+                                title: context.l10n.exportDiagnostics,
+                                subtitle:
+                                    context.l10n.exportDiagnosticsDescription,
+                                enabled: hasActiveSession,
+                                disabledReason: activeSessionRequired,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.exportDiagnostics),
+                              ),
+                            ]),
+                            ...visibleGroup(context.l10n.replay, [
+                              commandTile(
+                                key: const Key(
+                                  'shell-toggle-session-recording',
+                                ),
+                                actionId:
+                                    TerminalActionId.toggleSessionRecording,
+                                icon: isActiveSessionRecording
+                                    ? Icons.stop_circle_outlined
+                                    : isActiveRecordingPendingSave
+                                    ? Icons.save_outlined
+                                    : Icons.fiber_manual_record_outlined,
+                                title: isActiveSessionRecording
+                                    ? context.l10n.stopAndSaveRecording
+                                    : isActiveRecordingPendingSave
+                                    ? context.l10n.retrySavingRecording
+                                    : context.l10n.startRecordingForReplay,
+                                subtitle: context.l10n.recordingDescription,
+                                subtitleMaxLines: 2,
+                                enabled:
+                                    hasActiveSession && !isActiveRecordingBusy,
+                                disabledReason: hasActiveSession
+                                    ? context.l10n.recordingOperationInProgress
+                                    : activeSessionRequired,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.toggleSessionRecording),
+                              ),
+                              commandTile(
+                                key: const Key('shell-open-recording'),
+                                actionId: TerminalActionId.openRecording,
+                                icon: Icons.video_file_outlined,
+                                title: context.l10n.replayHubTitle,
+                                subtitle: context.l10n.replayHubDescription,
+                                enabled: true,
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).pop(TerminalActionId.openRecording),
+                              ),
+                            ]),
+                            if (commandTileTraversalOrder == 1.0)
+                              Padding(
+                                key: const Key('shell-command-no-results'),
+                                padding: EdgeInsets.all(palette.spacing.lg),
+                                child: Text(
+                                  context.l10n.noActionMatches(_query),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(color: palette.textMuted),
+                                ),
+                              ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+                      child: Row(
+                        children: [
+                          Tooltip(
+                            message: context.l10n.openCommandPaletteWith(
+                              widget.launcherShortcutLabel,
+                            ),
+                            child: Text(
+                              context.l10n.commandPalette,
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              Localizations.localeOf(context).languageCode ==
+                                      'zh'
+                                  ? '↑↓ 选择　·　↵ 执行　·　Esc 关闭'
+                                  : '↑↓ Select　·　↵ Run　·　Esc Close',
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(color: palette.textSubtle),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -538,19 +601,6 @@ const _commandMenuActionSearchEntries = <MapEntry<String, TerminalActionId>>[
   MapEntry('search scrollback find local output', TerminalActionId.search),
 ];
 
-TerminalActionId? _commandMenuActionForQuery(String query) {
-  final normalized = _normalizeCommandMenuQuery(query);
-  if (normalized.isEmpty) {
-    return null;
-  }
-  for (final entry in _commandMenuActionSearchEntries) {
-    if (_commandMenuQueryMatches(entry.key, normalized)) {
-      return entry.value;
-    }
-  }
-  return null;
-}
-
 bool _commandMenuActionMatchesQuery(
   TerminalActionId actionId,
   String query, {
@@ -584,8 +634,7 @@ bool _commandMenuQueryMatches(String candidate, String query) {
   if (normalizedCandidate.isEmpty) {
     return false;
   }
-  if (normalizedCandidate.contains(normalizedQuery) ||
-      normalizedQuery.contains(normalizedCandidate)) {
+  if (normalizedCandidate.contains(normalizedQuery)) {
     return true;
   }
 
@@ -594,9 +643,7 @@ bool _commandMenuQueryMatches(String candidate, String query) {
       .split(' ')
       .every(
         (queryToken) => candidateTokens.any(
-          (candidateToken) =>
-              candidateToken.contains(queryToken) ||
-              queryToken.contains(candidateToken),
+          (candidateToken) => candidateToken.contains(queryToken),
         ),
       );
 }
@@ -605,7 +652,7 @@ String _normalizeCommandMenuQuery(String value) {
   return value
       .trim()
       .toLowerCase()
-      .replaceAll(RegExp('[^a-z0-9]+'), ' ')
+      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
       .trim()
       .replaceAll(RegExp(r'\s+'), ' ');
 }
@@ -859,12 +906,14 @@ class _ShellCommandTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.enabled,
+    this.selected = false,
     this.disabledReason,
     this.subtitleMaxLines = 1,
     this.shortcutLabel,
     this.onTap,
   });
 
+  final bool selected;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -883,6 +932,8 @@ class _ShellCommandTile extends StatelessWidget {
             disabledReason ?? context.l10n.unavailableInCurrentContext,
           );
     return ListTile(
+      selected: selected,
+      selectedTileColor: palette.selected,
       dense: true,
       visualDensity: const VisualDensity(horizontal: -2, vertical: -1),
       contentPadding: const EdgeInsets.symmetric(horizontal: 10),
@@ -917,11 +968,20 @@ class _ShellCommandTile extends StatelessWidget {
       ),
       trailing: shortcutLabel == null
           ? null
-          : Text(
-              shortcutLabel!,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: enabled ? palette.textMuted : palette.textSubtle,
-                fontWeight: FontWeight.w600,
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: palette.chrome,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: palette.borderStrong, width: .5),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: Text(
+                  shortcutLabel!,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: enabled ? palette.textMuted : palette.textSubtle,
+                  ),
+                ),
               ),
             ),
       enabled: enabled,

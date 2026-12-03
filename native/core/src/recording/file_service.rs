@@ -352,7 +352,7 @@ fn seek(request: SeekRequest, job: &Job) -> StorageResult<Value> {
     };
     let assets = screen.assets.iter().map(|a| json!({"asset_id":a.asset_id,"asset_version":a.asset_version,"width":a.width,"height":a.height,"digest":a.digest})).collect::<Vec<_>>();
     Ok(
-        json!({"screen":{"offset_micros":screen.offset_micros,"sequence":screen.sequence,"frame_base64":STANDARD.encode(screen.frame.encode_to_vec()),"assets":assets}}),
+        json!({"screen":{"offset_micros":screen.offset_micros,"sequence":screen.sequence,"next_record_micros":screen.next_record_micros,"frame_base64":STANDARD.encode(screen.frame.encode_to_vec()),"assets":assets}}),
     )
 }
 

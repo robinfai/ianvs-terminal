@@ -2898,6 +2898,19 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
     );
   }
 
+  Future<void> renameSftpEntry(
+    String sessionId,
+    String remotePath,
+    String destinationPath, {
+    String? contextId,
+  }) => _runSftpOperation(
+    sessionId,
+    action: TerminalSftpOperationAction.renameEntry,
+    remotePath: remotePath,
+    destinationPath: destinationPath,
+    contextId: contextId,
+  );
+
   Future<void> deleteSftpEntry(
     String sessionId,
     String remotePath, {
@@ -2919,6 +2932,7 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
     String sessionId, {
     required TerminalSftpOperationAction action,
     required String remotePath,
+    String? destinationPath,
     String? localPath,
     bool? isDirectory,
     TerminalSftpCancellation? cancellation,
@@ -2956,6 +2970,7 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
       sessionId,
       action: action,
       remotePath: remotePath,
+      destinationPath: destinationPath,
       localPath: localPath,
       isDirectory: isDirectory,
       contextId: contextId,

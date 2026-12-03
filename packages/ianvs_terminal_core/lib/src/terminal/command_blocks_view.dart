@@ -866,6 +866,8 @@ class _CommandBlocksViewState extends State<TerminalCommandBlocksView> {
           child: Container(
             key: ValueKey('command-block-${block.id}'),
             margin: EdgeInsets.only(
+              left: 6,
+              right: 6,
               bottom: summaryOnly
                   ? 0
                   : c.compact
@@ -884,10 +886,10 @@ class _CommandBlocksViewState extends State<TerminalCommandBlocksView> {
                       color: tokens.border,
                       width: tokens.highContrast ? 1.5 : 1,
                     )
-                  : c.dividers && !flat
-                  ? Border(bottom: BorderSide(color: tokens.divider))
+                  : c.dividers
+                  ? Border.all(color: tokens.divider)
                   : null,
-              borderRadius: selected ? BorderRadius.circular(8) : null,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Padding(
               padding: EdgeInsets.symmetric(
@@ -938,6 +940,69 @@ class _CommandBlocksViewState extends State<TerminalCommandBlocksView> {
                                         overflow: TextOverflow.ellipsis,
                                         style: tokens.contextStyle,
                                       ),
+                              ),
+                            ),
+                            Flexible(
+                              fit: FlexFit.loose,
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                widthFactor: 1,
+                                child: Wrap(
+                                  spacing: 12,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          block.running
+                                              ? Icons.schedule
+                                              : block.exitCode == null
+                                              ? Icons.help_outline
+                                              : block.exitCode == 0
+                                              ? Icons.check
+                                              : Icons.error_outline,
+                                          size: 14,
+                                          color:
+                                              block.exitCode != null &&
+                                                  block.exitCode != 0
+                                              ? tokens.error
+                                              : tokens.muted,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Flexible(
+                                          child: Text(
+                                            block.running
+                                                ? t('Running', '运行中')
+                                                : block.exitCode == null
+                                                ? t('Status unknown', '状态未知')
+                                                : t(
+                                                    'Exit ${block.exitCode}',
+                                                    '退出码 ${block.exitCode}',
+                                                  ),
+                                            style: tokens.metadataStyle
+                                                .copyWith(
+                                                  color:
+                                                      block.exitCode != null &&
+                                                          block.exitCode != 0
+                                                      ? tokens.error
+                                                      : tokens.muted,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (block.durationMs != null ||
+                                        block.running &&
+                                            block.startedAt != null)
+                                      _CommandBlockElapsed(
+                                        block: block,
+                                        style: tokens.metadataStyle,
+                                        chinese: widget.chinese,
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
                             if (c.bookmarks.contains(block.id))
@@ -1118,76 +1183,28 @@ class _CommandBlocksViewState extends State<TerminalCommandBlocksView> {
                               ],
                             ),
                           ),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  block.running
-                                      ? Icons.schedule
-                                      : block.exitCode == null
-                                      ? Icons.help_outline
-                                      : block.exitCode == 0
-                                      ? Icons.check
-                                      : Icons.error_outline,
-                                  size: 14,
-                                  color:
-                                      block.exitCode != null &&
-                                          block.exitCode != 0
-                                      ? tokens.error
-                                      : tokens.muted,
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    block.running
-                                        ? t('Running', '运行中')
-                                        : block.exitCode == null
-                                        ? t('Status unknown', '状态未知')
-                                        : t(
-                                            'Exit ${block.exitCode}',
-                                            '退出码 ${block.exitCode}',
-                                          ),
-                                    style: tokens.metadataStyle.copyWith(
-                                      color:
-                                          block.exitCode != null &&
-                                              block.exitCode != 0
-                                          ? tokens.error
-                                          : tokens.muted,
-                                    ),
+                        if (folded || c.filtering.contains(block.id))
+                          Wrap(
+                            spacing: 12,
+                            children: [
+                              if (folded)
+                                Text(
+                                  t(
+                                    '${block.totalLines} lines hidden',
+                                    '已收起 ${block.totalLines} 行',
                                   ),
+                                  style: tokens.metadataStyle,
                                 ),
-                              ],
-                            ),
-                            if (block.durationMs != null ||
-                                block.running && block.startedAt != null)
-                              _CommandBlockElapsed(
-                                block: block,
-                                style: tokens.metadataStyle,
-                                chinese: widget.chinese,
-                              ),
-                            if (folded)
-                              Text(
-                                t(
-                                  '${block.totalLines} lines hidden',
-                                  '已收起 ${block.totalLines} 行',
+                              if (c.filtering.contains(block.id))
+                                Text(
+                                  t(
+                                    '${block.matchingLines} / ${block.totalLines} lines',
+                                    '${block.matchingLines} / ${block.totalLines} 行',
+                                  ),
+                                  style: tokens.metadataStyle,
                                 ),
-                                style: tokens.metadataStyle,
-                              ),
-                            if (c.filtering.contains(block.id))
-                              Text(
-                                t(
-                                  '${block.matchingLines} / ${block.totalLines} lines',
-                                  '${block.matchingLines} / ${block.totalLines} 行',
-                                ),
-                                style: tokens.metadataStyle,
-                              ),
-                          ],
-                        ),
+                            ],
+                          ),
                       ],
                     ),
             ),
