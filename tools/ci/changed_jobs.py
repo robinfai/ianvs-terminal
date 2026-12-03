@@ -5,42 +5,70 @@ import os
 import subprocess
 from pathlib import Path
 
-JOBS = frozenset(('flutter', 'native', 'backend', 'macos', 'ios'))
-CLIENT = frozenset(('flutter', 'macos', 'ios'))
+JOBS = frozenset(('flutter', 'native', 'backend', 'macos', 'ios',
+                  'ssh', 'zmodem', 'windows', 'macos_native', 'full'))
+CLIENT = frozenset(('flutter',))
 
 
 def jobs_for_paths(paths):
     selected = set()
     for path in paths:
-        if path.startswith(('docs/', 'test/')) or path in (
-            'README.md', 'CHANGELOG.md', 'LICENSE', 'AGENTS.md',
+        if path.startswith(('docs/', 'test/', '.agents/', '.codex/')) or path in (
+            'README.md', 'README.zh-CN.md', 'CHANGELOG.md', 'LICENSE', 'AGENTS.md',
         ):
-            # The always-on Flutter/native suites validate docs and contracts.
-            continue
-        if path.startswith(('.agents/', '.codex/')):
-            continue
+            continue  # Linux Dart contracts remain always-on.
         if path.startswith('backend/'):
-            # The macOS bundle embeds the Go server; iOS does not.
-            selected.update(('backend', 'macos'))
+            selected.add('backend')
+        elif path.startswith(('example/macos/', 'tools/release/')):
+            selected.add('macos')
+        elif path.startswith(('example/ios/', 'ios/')):
+            selected.add('ios')
+        elif path.startswith(('example/windows/', 'windows/')):
+            selected.add('windows')
         elif path.startswith(('native/', 'packages/')):
-            selected.update(CLIENT)
-            selected.add('native')
-        elif path.startswith('example/macos/'):
-            selected.update(('flutter', 'macos'))
-        elif path.startswith('example/ios/'):
-            selected.update(('flutter', 'ios'))
-        elif path.startswith('example/test/support/'):
-            # Integration tests import these helpers on both Apple platforms.
-            selected.update(CLIENT)
-        elif path.startswith('example/test/'):
             selected.add('flutter')
+            if path.startswith('native/') or '/native/' in path or '/hook/' in path:
+                selected.add('native')
+            # Shared ABI, shell and build changes affect both native clients.
+            if any(part in path for part in ('/platform/', '/ffi', '/hook/', 'Cargo.',
+                                             'build.rs', 'ianvs_core.h', '_abi_', '/composer',
+                                             '/completion', '/shell_bootstrap')):
+                selected.add('macos_native')
+            if any(part in path for part in ('/ssh', '/session', '/pty', '/runtime_',
+                                             '/host_request', '/model', '/ffi', '/platform/', 'Cargo.', 'build.rs', '/lib.rs')):
+                selected.add('ssh')
+            if any(part in path for part in ('zmodem', '/pty', '/session', '/runtime_',
+                                             '/host_request', '/model', '/ffi', '/platform/', 'Cargo.', 'build.rs', '/lib.rs')):
+                selected.update(('zmodem', 'windows'))
+            if '/platform/macos' in path:
+                selected.add('macos')
+            if 'ios' in path:
+                selected.add('ios')
+        elif path.startswith('tools/ssh_e2e/'):
+            selected.add('ssh')
+        elif path.startswith('tools/zmodem_e2e/'):
+            selected.update(('zmodem', 'windows'))
         elif path.startswith('example/') or path in (
             'pubspec.yaml', 'pubspec.lock', 'analysis_options.yaml',
         ):
-            selected.update(CLIENT)
+            selected.add('flutter')
+            if any(part in path for part in ('/startup/', 'oauth', '/auth/', '_auth_', '_startup_',
+                                             '/session_bootstrap', '/test/support/')):
+                selected.add('ios')
         else:
-            # Tooling, workflows and new modules must never silently skip gates.
-            selected.update(JOBS)
+            selected.update(JOBS)  # Unknown tooling/modules fail open to full coverage.
+    return selected
+
+
+def jobs_for_event(paths, event):
+    selected = set(JOBS if paths is None else jobs_for_paths(paths))
+    labels = {label['name'] for label in event.get('pull_request', {}).get('labels', [])}
+    if 'ci:full' in labels:
+        selected.update(JOBS)
+    if 'ci:ios' in labels:
+        selected.add('ios')
+    if 'ci:release' in labels:
+        selected.add('macos')
     return selected
 
 
@@ -68,13 +96,13 @@ def main():
     except (KeyError, subprocess.CalledProcessError):
         # Missing bases (e.g. force pushes) expand coverage rather than narrow it.
         paths = None
-    selected = JOBS if paths is None else jobs_for_paths(paths)
+    selected = set(JOBS) if os.environ.get("VERIFY_FULL_MATRIX") == "1" else jobs_for_event(paths, event)
     output = ''.join(f'{job}={str(job in selected).lower()}\n' for job in sorted(JOBS))
     with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
         stream.write(output)
     print(output, end='')
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
-        stream.write('Flutter/native suites, formatting and analysis always run.\n\n')
+        stream.write('Linux Dart formatting, analysis and repository contracts always run.\n\n')
         stream.write('Selected jobs: ' + (', '.join(sorted(selected)) or 'always-on suites only') + '\n')
         if paths is None:
             stream.write('Manual run or unavailable diff: all platform gates enabled.\n')

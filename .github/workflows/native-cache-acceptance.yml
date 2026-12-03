@@ -18,6 +18,8 @@ concurrency:
   group: native-cache-acceptance-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  IANVS_NATIVE_HOOK_CACHE: ${{ vars.IANVS_NATIVE_HOOK_CACHE }}
 jobs:
   # The existing cache implementation deliberately admits only this job ID.
   # The check name is distinct; ordinary Verify is still independently required.

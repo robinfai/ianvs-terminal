@@ -414,7 +414,9 @@ exit 73
 
   test('iOS release gate builds the App Store device architecture', () {
     final source = File('tools/verify_ios_simulator.sh').readAsStringSync();
-    final workflow = File('.github/workflows/verify.yml').readAsStringSync();
+    final workflow = File(
+      '.github/actions/verify-ios-terminal/action.yml',
+    ).readAsStringSync();
 
     expect(source, contains('build/ios/iphoneos'));
     expect(

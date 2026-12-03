@@ -1,0 +1,115 @@
+name: Flutter terminal (macos-26)
+description: Shared verification steps for PR and full verification.
+inputs:
+  fast:
+    description: Run the PR terminal package lane; full coverage lives in Nightly and ci:full.
+    default: 'false'
+  fast-shard:
+    description: Terminal package shard index, pty for the PTY suite, or empty for both unsharded suites.
+    default: ''
+runs:
+  using: composite
+  steps:
+  - name: Set up Go
+    uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+    with:
+      go-version: 1.23.x
+      cache-dependency-path: backend/go.sum
+  - name: Set up Rust
+    uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
+    with:
+      toolchain: 1.88.0
+      components: clippy,rustfmt
+      targets: thumbv7em-none-eabihf
+  - name: Set up Flutter
+    uses: ./.github/actions/setup-flutter
+  - name: Enable macOS build targets
+    if: runner.os == 'macOS'
+    run: |
+      rustup target add \
+        aarch64-apple-darwin \
+        x86_64-apple-darwin
+      flutter config --enable-macos-desktop
+    shell: bash
+  - name: Cache Rust dependencies
+    uses: ./.github/actions/cache-rust
+    with:
+      workspaces: |
+        native/core
+        packages/ianvs_terminal_core/native/core
+  - name: Print tool versions
+    run: |
+      rustc --version
+      cargo --version
+      flutter --version
+      dart --version
+      flutter --version --machine
+      sw_vers
+      uname -m
+      shasum -a 256 \
+        "$FLUTTER_ROOT"/bin/cache/artifacts/material_fonts/Roboto-*.ttf \
+        example/test/design/fonts/NotoSansSC-Regular.otf \
+        native/vendor/par-term-emu-core-rust/src/screenshot/JetBrainsMono-Regular.ttf \
+        "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf"
+    shell: bash
+  - name: Resolve workspace dependencies
+    id: dependencies
+    run: python3 tools/ci/time_command.py 'Workspace pub get' -- flutter pub get
+    shell: bash
+  - name: Verify visual baselines
+    id: visual_baselines
+    if: inputs.fast != 'true'
+    working-directory: example
+    run: python3 ../tools/ci/time_command.py 'Visual golden tests' -- flutter test test/design
+    shell: bash
+  - name: Upload visual comparison failures
+    if: failure() && steps.visual_baselines.outcome == 'failure'
+    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+    with:
+      name: visual-comparison-failures
+      path: example/test/design/failures/
+      retention-days: 7
+  - name: Verify standalone pub archive
+    if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.fast != 'true' }}
+    run: python3 tools/ci/time_command.py 'Standalone pub archive verification' -- dart run tools/verify_terminal_core_publish.dart
+    shell: bash
+  - name: Run repository verification
+    if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.fast != 'true' }}
+    env:
+      VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS: ${{ (steps.visual_baselines.outcome == 'success' || steps.visual_baselines.outcome
+        == 'failure') && '1' || '0' }}
+    run: python3 tools/ci/time_command.py 'Repository verification' -- ./tools/verify_flutter_terminal.sh
+    shell: bash
+  - name: Run PR terminal package tests
+    if: inputs.fast == 'true'
+    env:
+      TERMINAL_FAST_SHARD: ${{ inputs.fast-shard }}
+    run: bash tools/ci/verify_flutter_fast.sh
+    shell: bash
+  - name: Require real Native Hook compiler cache requests
+    if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && env.IANVS_NATIVE_HOOK_CACHE != 'off' }}
+    env:
+      CACHE_VERIFICATION_SUITE: ${{ inputs.fast == 'true' && 'pr-terminal' || 'full' }}
+    run: python3 tools/ci/native_hook_cache_bridge.py verify --suite "$CACHE_VERIFICATION_SUITE"
+    shell: bash
+  - name: Render baseline candidates for review
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && env.RENDER_BASELINE_CANDIDATES == 'true'
+      && steps.visual_baselines.outcome == 'failure' }}
+    working-directory: example
+    run: flutter test test/design --update-goldens
+    shell: bash
+  - name: Upload baseline candidates
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && env.RENDER_BASELINE_CANDIDATES == 'true'
+      && steps.visual_baselines.outcome == 'failure' }}
+    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+    with:
+      name: visual-baseline-candidates-macos-26
+      path: example/test/design/goldens/macos-26/
+      retention-days: 7
+  - name: Preserve Flutter native phase diagnostics
+    if: always()
+    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+    with:
+      name: flutter-native-phase-diagnostics${{ inputs.fast-shard != '' && format('-pr-{0}', inputs.fast-shard) || '' }}
+      path: build/ci/native-phases/
+      retention-days: 7

@@ -20,11 +20,14 @@ owner can merge their own PRs. Ruleset ID: `23715048`.
 
 - Manual **Run workflow** publishes the requested version (default `0.1.1`) as a
   GitHub Pre-release, never Latest. Add `docs/release/<version>.md` first.
-- Pushes to main publish the existing stable `1.1.<commit count>` series only
-  when `MACOS_RELEASE_ENABLED=true`. Leave this variable unset during testing.
+- Successful full verification of a `v1.1.<commit count>` tag publishes that
+  stable version only when `MACOS_RELEASE_ENABLED=true` and the commit is on main.
+  Add non-empty `docs/release/<version>.md` before tagging. Leave the variable
+  unset during testing; ordinary pushes and nightly runs do not publish.
 
 Both modes require valid signing, notarization, and Sparkle credentials. The
-separate Verify workflow still runs its applicable build and test gates.
+separate Verify workflow runs the PR gate; Nightly Verify runs the full tag matrix.
+See [CI migration and check mapping](../ci-pr-nightly.md).
 
 Each merged revision is versioned `1.1.<git rev-list --count HEAD>`;
 its build number is that same commit count. Full git history and no history

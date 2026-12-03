@@ -118,12 +118,12 @@ class HookBridgeTests(unittest.TestCase):
         self.assertIn("native_hook_cache_bridge.py bootstrap", action)
         self.assertIn("test_native_hook_cache*.py", action)
         self.assertEqual(action.count("github.job == 'flutter-checks'"), 3)
-        self.assertEqual(action.count("vars.IANVS_NATIVE_HOOK_CACHE != 'off'"), 3)
+        self.assertEqual(action.count("env.IANVS_NATIVE_HOOK_CACHE != 'off'"), 3)
         self.assertNotIn("continue-on-error", action)
-        flutter = workflow.split("  flutter-checks:\n", 1)[1].split("  example-checks:\n", 1)[0]
+        flutter = "\n".join("    " + line for line in (root / ".github/actions/verify-flutter-checks/action.yml").read_text().splitlines())
         gate = flutter.split("      - name: Require real Native Hook compiler cache requests\n", 1)[1].split("\n      - name:", 1)[0]
         self.assertIn("!cancelled()", gate)
-        self.assertIn("vars.IANVS_NATIVE_HOOK_CACHE != 'off'", gate)
+        self.assertIn("env.IANVS_NATIVE_HOOK_CACHE != 'off'", gate)
         self.assertIn("native_hook_cache_bridge.py verify", gate)
         self.assertNotIn("continue-on-error", gate)
         self.assertLess(flutter.index("Run repository verification"), flutter.index("Require real Native Hook"))
@@ -346,6 +346,22 @@ class HookBridgeTests(unittest.TestCase):
         self.assertTrue(result["passed"], result)
         self.assertEqual(result["eligible_requests"], {package: 1 for package in bridge.PACKAGES})
         self.assertIn("not established", result["note"])
+
+    def test_pr_lane_requires_pty_but_full_lane_still_requires_both_packages(self):
+        snapshot = self.populate_usage()
+        path = bridge.diagnostics(self.root) / "bridge-events.jsonl"
+        events = [json.loads(line) for line in path.read_text().splitlines()]
+        for package, expected in (("ianvs_pty", True), ("ianvs_terminal_core", False)):
+            path.write_text("".join(json.dumps(e) + "\n" for e in events
+                                    if e["scope"]["package"] == package))
+            with mock.patch.object(cache, "cache_snapshot", return_value=snapshot):
+                self.assertEqual(bridge.usage_summary(self.root, "pr-terminal")["passed"], expected)
+                self.assertFalse(bridge.usage_summary(self.root, "full")["passed"])
+        path.write_text("")
+        with mock.patch.object(cache, "cache_snapshot", return_value=snapshot):
+            self.assertFalse(bridge.usage_summary(self.root, "pr-terminal")["passed"])
+        with self.assertRaises(ValueError):
+            bridge.usage_summary(self.root, "typo")
 
     def test_zero_unavailable_or_noncacheable_only_stats_fail_the_gate(self):
         good = self.populate_usage()

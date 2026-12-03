@@ -332,7 +332,6 @@ extension _WorkspaceComposer on _TerminalAiWorkspaceState {
         _input.selection = TextSelection.collapsed(
           offset: _input.selection.extentOffset,
         );
-
       } else {
         widget.onTakeOver?.call();
       }

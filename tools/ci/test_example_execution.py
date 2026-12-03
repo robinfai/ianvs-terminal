@@ -218,20 +218,32 @@ time.sleep(60)
                         pass
 
 
+class ShardTests(unittest.TestCase):
+    def test_disjoint_complete_partition_including_new_test_files(self):
+        tests = [f"test/{i}_test.dart" for i in range(37)]
+        shards = [runner.shard_tests(tests, i) for i in range(3)]
+        self.assertEqual(sorted(sum(shards, [])), sorted(tests))
+        self.assertEqual(len(set(sum(shards, []))), len(tests))
+        self.assertLessEqual(max(map(len, shards)) - min(map(len, shards)), 1)
+        self.assertEqual(runner.shard_tests(tests, None), tests)
+        with self.assertRaises(ValueError):
+            runner.shard_tests(tests, 3)
+
+
 class WorkflowTests(unittest.TestCase):
     def test_dependency_preparation_precedes_offline_build_and_test(self):
         workflow = (ROOT / ".github/workflows/verify.yml").read_text()
-        job = workflow.split("  example-checks:\n", 1)[1].split("  native-checks:\n", 1)[0]
+        job = (ROOT / ".github/actions/verify-example-checks/action.yml").read_text()
         self.assertNotIn("matrix:", job)
         names = ("Cache Rust dependencies", "Prepare locked Example native dependencies",
                  "Build Example native debug library", "Run Example widget tests with bounded in-job concurrency")
         positions = [job.index("- name: " + name) for name in names]
         self.assertEqual(positions, sorted(positions))
-        self.assertEqual(job.count('CARGO_NET_OFFLINE: "true"'), 2)
+        self.assertEqual(job.count("CARGO_NET_OFFLINE: 'true'"), 2)
         self.assertNotIn("continue-on-error", job)
         self.assertIn("if: always()", job)
         self.assertIn("path: build/ci/example/", job)
-        self.assertIn("test \"$EXAMPLE_RESULT\" = success", workflow)
+        self.assertIn("    - example-checks\n", workflow)
 
 
 if __name__ == "__main__":
