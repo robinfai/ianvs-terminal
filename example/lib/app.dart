@@ -1,3 +1,4 @@
+// Ordinary Dart change for PR #36 CI latency measurement; no runtime change.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
