@@ -3,6 +3,7 @@ name: Verify
   pull_request:
     branches:
     - main
+    - ci/pr36-latency-base
     types:
     - opened
     - synchronize
