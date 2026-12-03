@@ -5,7 +5,7 @@ inputs:
     description: Run the PR terminal package lane; full coverage lives in Nightly and ci:full.
     default: 'false'
   fast-shard:
-    description: Terminal package shard index, or empty for the original unsharded suite.
+    description: Terminal package shard index, pty for the PTY suite, or empty for both unsharded suites.
     default: ''
 runs:
   using: composite

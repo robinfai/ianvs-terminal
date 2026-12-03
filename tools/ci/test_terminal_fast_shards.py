@@ -31,3 +31,45 @@ class TerminalFastShardsTests(unittest.TestCase):
             self.assertEqual(run_terminal_shard.main(), 7)
         run.assert_called_once_with(
             ["flutter", "test", *run_terminal_shard.shard_files(PACKAGE, 1)], check=False)
+
+    def test_fast_lanes_partition_pty_and_terminal_commands_and_keep_failures(self):
+        import os
+        import shutil
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for directory in ('tools/ci', 'packages/ianvs_pty',
+                              'packages/ianvs_terminal', 'bin'):
+                (root / directory).mkdir(parents=True)
+            script = root / 'tools/ci/verify_flutter_fast.sh'
+            shutil.copy(ROOT / 'tools/ci/verify_flutter_fast.sh', script)
+            probe = root / 'bin/python3'
+            probe.write_text(
+                '#!/bin/sh\n'
+                'printf "%s\\n" "$*" >> "$PROBE_LOG"\n'
+                'if [ -n "$PROBE_FAIL" ]; then\n'
+                '  case "$*" in *"$PROBE_FAIL"*) exit 7 ;; esac\n'
+                'fi\n')
+            probe.chmod(0o755)
+            log = root / 'commands'
+            commands = []
+            for lane in ('pty', '0', '1', '2'):
+                log.write_text('')
+                env = dict(os.environ, PATH=str(root / 'bin') + ':' + os.environ['PATH'],
+                           TERMINAL_FAST_SHARD=lane, PROBE_LOG=str(log), PROBE_FAIL='')
+                result = subprocess.run(['bash', str(script)], env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                lines = log.read_text().splitlines()
+                self.assertEqual(len(lines), 2, lines)
+                self.assertIn('PR native debug build', lines[0])
+                self.assertIn('PR PTY tests' if lane == 'pty' else
+                              'PR terminal tests shard ' + lane, lines[1])
+                commands.extend(lines)
+                env['PROBE_FAIL'] = 'PR PTY tests' if lane == 'pty' else 'PR terminal tests'
+                result = subprocess.run(['bash', str(script)], env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 7)
+            self.assertEqual(sum('PR PTY tests' in line for line in commands), 1)
+            self.assertEqual(sum('PR terminal tests shard' in line for line in commands), 3)
