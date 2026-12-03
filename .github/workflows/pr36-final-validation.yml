@@ -1,0 +1,20 @@
+name: PR 36 final static validation
+on:
+  push:
+    branches: ['ci/pr36-final-validation']
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          ref: ed7caa86facae771f681e19c877d728e79081445
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -color
+      - run: bash -n tools/ci/verify_flutter_fast.sh
+      - run: git diff --check ea5b5ab93e4faab39aab67aa3ff54506cf355781 HEAD
