@@ -347,6 +347,22 @@ class HookBridgeTests(unittest.TestCase):
         self.assertEqual(result["eligible_requests"], {package: 1 for package in bridge.PACKAGES})
         self.assertIn("not established", result["note"])
 
+    def test_pr_lane_requires_pty_but_full_lane_still_requires_both_packages(self):
+        snapshot = self.populate_usage()
+        path = bridge.diagnostics(self.root) / "bridge-events.jsonl"
+        events = [json.loads(line) for line in path.read_text().splitlines()]
+        for package, expected in (("ianvs_pty", True), ("ianvs_terminal_core", False)):
+            path.write_text("".join(json.dumps(e) + "\n" for e in events
+                                    if e["scope"]["package"] == package))
+            with mock.patch.object(cache, "cache_snapshot", return_value=snapshot):
+                self.assertEqual(bridge.usage_summary(self.root, "pr-terminal")["passed"], expected)
+                self.assertFalse(bridge.usage_summary(self.root, "full")["passed"])
+        path.write_text("")
+        with mock.patch.object(cache, "cache_snapshot", return_value=snapshot):
+            self.assertFalse(bridge.usage_summary(self.root, "pr-terminal")["passed"])
+        with self.assertRaises(ValueError):
+            bridge.usage_summary(self.root, "typo")
+
     def test_zero_unavailable_or_noncacheable_only_stats_fail_the_gate(self):
         good = self.populate_usage()
         variants = [None, {"available": False}, {"available": True, "counters": {}},

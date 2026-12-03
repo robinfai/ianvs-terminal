@@ -143,7 +143,12 @@ fn real_bash(shell: &str, style: &str, has_composer: bool) {
                 .filter(|event| event["hook"] == "command_finished")
                 .collect();
             assert_eq!(started.len(), 1, "{shell} {style}: {events:?}");
-            assert_eq!(finished.len(), 1, "{shell} {style}: {events:?}");
+            assert_eq!(
+                finished.len(),
+                1,
+                "{shell} {style}: {events:?}; terminal bytes: {:?}",
+                String::from_utf8_lossy(&output[start..])
+            );
             assert_eq!(started[0]["command"], text, "{shell} {style}: {events:?}");
             assert_eq!(finished[0]["command"], text, "{shell} {style}: {events:?}");
             assert_eq!(
@@ -204,7 +209,18 @@ fn real_bash(shell: &str, style: &str, has_composer: bool) {
 
 #[test]
 fn bash_preexec_status_survives_legacy_and_modern_prompt_dispatch() {
-    for shell in ["/bin/bash", "/opt/homebrew/bin/bash", "/usr/local/bin/bash"] {
+    let mut shells = vec![
+        "/bin/bash".to_owned(),
+        "/opt/homebrew/bin/bash".to_owned(),
+        "/usr/local/bin/bash".to_owned(),
+    ];
+    // Add a specific release for reproducible runner comparisons without
+    // replacing or skipping any installed-shell coverage.
+    if let Ok(shell) = std::env::var("IANVS_TEST_BASH") {
+        assert!(Path::new(&shell).is_file(), "IANVS_TEST_BASH must exist");
+        shells.push(shell);
+    }
+    for shell in shells.iter().map(String::as_str) {
         if !Path::new(shell).exists() {
             continue;
         }

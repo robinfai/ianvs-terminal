@@ -88,7 +88,9 @@ runs:
     shell: bash
   - name: Require real Native Hook compiler cache requests
     if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && env.IANVS_NATIVE_HOOK_CACHE != 'off' }}
-    run: python3 tools/ci/native_hook_cache_bridge.py verify
+    env:
+      CACHE_VERIFICATION_SUITE: ${{ inputs.fast == 'true' && 'pr-terminal' || 'full' }}
+    run: python3 tools/ci/native_hook_cache_bridge.py verify --suite "$CACHE_VERIFICATION_SUITE"
     shell: bash
   - name: Render baseline candidates for review
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && env.RENDER_BASELINE_CANDIDATES == 'true'
