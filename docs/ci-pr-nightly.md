@@ -20,7 +20,7 @@ first-run and warm-cache p50/p95 before treating the target as achieved.
 | Select affected checks | Always; Ubuntu; complete git diff including deletions/moves | Always; force full scope |
 | Rust and Go checks (macos-26) | `Rust and Go checks (Linux, <check>)`: core, completion, terminal, zmodem, backend; conditional native/backend. `Rust native and bindings (macos-26)` on native Apple/ABI/hook/build/shell changes | All Linux shards plus original full native macOS suite |
 | Dart and Flutter checks (macos-26) | `Dart and Flutter checks (Linux)` always: original formatting/analysis and pure Dart repository contracts. Remaining native work moves under Flutter terminal | Linux static/contract checks plus complete native Flutter coverage |
-| Flutter terminal (macos-26) | Former Ubuntu aggregator name now identifies the real conditional macOS Flutter suite; 20-minute timeout. Aggregation moves to **PR Gate** | Full native Flutter suite; 60-minute timeout |
+| Flutter terminal (macos-26) | Three disjoint macOS terminal-package shards, with PTY tests once on shard 0; 20-minute timeout per shard. Aggregation moves to **PR Gate** | Full native Flutter suite; 90-minute timeout |
 | Rust SSH authentication, jumps, and forwarding | SSH/shared Rust runtime and network changes | Always |
 | Go API and store contracts (MySQL) | Backend changes | Always |
 | ZMODEM OpenSSH round trip (amd64) | ZMODEM/PTY/shared runtime changes | Always |

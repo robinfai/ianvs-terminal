@@ -4,6 +4,9 @@ inputs:
   fast:
     description: Run the PR terminal package lane; full coverage lives in Nightly and ci:full.
     default: 'false'
+  fast-shard:
+    description: Terminal package shard index, or empty for the original unsharded suite.
+    default: ''
 runs:
   using: composite
   steps:
@@ -79,6 +82,8 @@ runs:
     shell: bash
   - name: Run PR terminal package tests
     if: inputs.fast == 'true'
+    env:
+      TERMINAL_FAST_SHARD: ${{ inputs.fast-shard }}
     run: bash tools/ci/verify_flutter_fast.sh
     shell: bash
   - name: Require real Native Hook compiler cache requests
@@ -103,6 +108,6 @@ runs:
     if: always()
     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
     with:
-      name: flutter-native-phase-diagnostics
+      name: flutter-native-phase-diagnostics${{ inputs.fast-shard != '' && format('-pr-{0}', inputs.fast-shard) || '' }}
       path: build/ci/native-phases/
       retention-days: 7

@@ -5,6 +5,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root="$PWD"
-./tools/build_core.sh
-(cd "$root/packages/ianvs_pty" && dart test)
-(cd "$root/packages/ianvs_terminal" && flutter test)
+timer="$root/tools/ci/time_command.py"
+python3 "$timer" 'PR native debug build' -- ./tools/build_core.sh
+if [[ -z "${TERMINAL_FAST_SHARD:-}" || "$TERMINAL_FAST_SHARD" == 0 ]]; then
+  (cd "$root/packages/ianvs_pty" && python3 "$timer" 'PR PTY tests' -- dart test)
+fi
+cd "$root/packages/ianvs_terminal"
+if [[ -z "${TERMINAL_FAST_SHARD:-}" ]]; then
+  python3 "$timer" 'PR terminal tests' -- flutter test
+else
+  python3 "$timer" "PR terminal tests shard $TERMINAL_FAST_SHARD" -- \
+    python3 "$root/tools/ci/run_terminal_shard.py" "$TERMINAL_FAST_SHARD"
+fi

@@ -251,7 +251,7 @@ jobs:
   ios-terminal:
     name: iOS simulator and device (macos-26)
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:

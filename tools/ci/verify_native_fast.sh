@@ -14,7 +14,22 @@ if [ -n "$crate" ]; then
     cd "$root/$crate"
     cargo fmt --check
     cargo clippy --locked --all-targets -- -D warnings
-    cargo test --locked --lib -- --test-threads=1
+    if [[ "$NATIVE_FAST_CHECK" == core ]]; then
+      /bin/bash --version
+      if cargo test --locked --lib -- --test-threads=1; then
+        :
+      else
+        status=$?
+        echo 'Core suite failed; checking whether the Bash/PTY contract also fails in isolation.'
+        # Diagnostic only. The original suite result remains blocking.
+        cargo test --locked --lib \
+          shell_bootstrap::bash_preexec_tests::bash_preexec_status_survives_legacy_and_modern_prompt_dispatch \
+          -- --exact --nocapture || true
+        exit "$status"
+      fi
+    else
+      cargo test --locked --lib -- --test-threads=1
+    fi
   )
 fi
 if [ "$NATIVE_FAST_CHECK" = terminal ]; then (
