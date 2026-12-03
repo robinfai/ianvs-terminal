@@ -1,0 +1,36 @@
+name: PR 36 Apple allocation recovery
+on:
+  push:
+    branches: ['ci/pr36-apple-recovery']
+permissions:
+  contents: read
+concurrency:
+  group: pr36-apple-recovery-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  macos-app:
+    name: macOS app integration and release (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      VERIFY_APPLE_FULL: '1'
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          ref: f88c2e33c4833ac6c68ad668f1ff3f6871bc6c55
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/verify-macos-app
+  ios-terminal:
+    name: iOS simulator and device (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      VERIFY_APPLE_FULL: '1'
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          ref: f88c2e33c4833ac6c68ad668f1ff3f6871bc6c55
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/verify-ios-terminal
