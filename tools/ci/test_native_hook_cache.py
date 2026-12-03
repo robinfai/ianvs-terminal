@@ -165,7 +165,7 @@ class NativeHookCacheTests(unittest.TestCase):
             path.write_text("fixture\n")
         env = dict(self.env, RUNNER_TEMP=str(self.root), GITHUB_ENV=str(self.root / "env"))
         def output(args):
-            return "sccache 0.16.0" if args[0] == env["SCCACHE_PATH"] else "fixture-tool-version"
+            return "sccache 0.20.0" if args[0] == env["SCCACHE_PATH"] else "fixture-tool-version"
         return env, output
 
     def test_configure_is_pinned_and_exports_only_scoped_cache_settings(self):

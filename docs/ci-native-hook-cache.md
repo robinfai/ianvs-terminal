@@ -13,7 +13,7 @@ Apple verification scope, branch-protection check or concurrency setting changes
 Example remains one Flutter invocation with concurrency 2. Other callers of the
 composite keep their previous cache/build behavior.
 
-The pilot installs `sccache` **v0.16.0** using the commit-pinned Mozilla action
+The pilot installs `sccache` **v0.20.0** using the commit-pinned Mozilla action
 **v0.0.11**. Its setup verifies the downloaded release checksum and exports the
 GitHub cache v2 runtime connection. It uses the GitHub Actions cache backend;
 no external cache account or new credential is required.
@@ -36,7 +36,7 @@ The cache namespace identifies Rust/Cargo, Flutter, Xcode, SDK, Clang, host
 architecture, the pub lock and Hook implementation. Each eligible compiler call
 adds a hashed `CARGO_IANVS_NATIVE_CACHE_CONTEXT` identifying the canonical or
 packaged Hook, Hook configuration and effective Apple compiler environment,
-including the deployment target. sccache v0.16 hashes `CARGO_*` variables for Rust,
+including the deployment target. sccache v0.20 hashes `CARGO_*` variables for Rust,
 in addition to source/dependency contents and compiler arguments (including target
 and optimization flags). Its C-only custom cache-buster is not used for Rust.
 Compiler arguments and optimization profiles are not rewritten.
@@ -82,3 +82,25 @@ three experimental setup steps. The next fresh runner uses the original Hook
 and Cargo paths and emits no compiler-cache snapshots. The standard tests and
 strict summary gate still run. Alternatively revert the pilot commit. Do not
 change `CARGO_TARGET_DIR`, copy a dylib, or loosen a test to make a cache run pass.
+
+## Temporary GHA storage errors
+
+The 2026-12-03 real rebuild diagnostic captured Azure `ServerBusy: Egress is
+over the account limit`. Version 0.16 treated that failed read as a miss, then
+received HTTP 409 when trying to overwrite the existing immutable cache entry.
+The strict acceptance correctly rejected the resulting write error.
+
+Pin v0.20.0, which adds bounded retries with jitter for temporary GHA storage
+errors and preserves lookup errors. Its startup health check also uses that
+backoff, so the job-private config allows 120 seconds for server startup and the
+outer launcher allows 150 seconds. Other setup commands retain their 30-second
+limit. Health checks are not skipped; exhausted/permanent errors still fail
+real acceptance. Compiler/test failures are never retried by this wrapper.
+
+Do not blindly update to v0.20.1: upstream reverted the retry layer in that
+release because the default ten-second startup wait was too short.
+References: [retry fix](https://github.com/mozilla/sccache/pull/2911),
+[read-error preservation](https://github.com/mozilla/sccache/pull/2967),
+[retry revert](https://github.com/mozilla/sccache/pull/3067).
+The eight real rebuild/source/configuration/load checks and all I/O-error
+assertions are unchanged. No final native output is cached.

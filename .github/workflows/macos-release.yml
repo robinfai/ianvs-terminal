@@ -85,13 +85,17 @@ jobs:
                     raise SystemExit('Refusing to replace published release ' + sys.argv[2])
             text = text.lstrip()[end:]
         PYCODE
-        echo "RELEASE_BUILD=$build" >> "$GITHUB_ENV"
-        echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
-        echo "RELEASE_OUTPUT=$RUNNER_TEMP/trail-release" >> "$GITHUB_ENV"
-        echo "SPARKLE_TOOLS=$RUNNER_TEMP/sparkle/bin" >> "$GITHUB_ENV"
+        {
+          echo "RELEASE_BUILD=$build"
+          echo "RELEASE_VERSION=$version"
+          echo "RELEASE_OUTPUT=$RUNNER_TEMP/trail-release"
+          echo "SPARKLE_TOOLS=$RUNNER_TEMP/sparkle/bin"
+        } >> "$GITHUB_ENV"
 
-        echo "version=$version" >> "$GITHUB_OUTPUT"
-        echo "build=$build" >> "$GITHUB_OUTPUT"
+        {
+          echo "version=$version"
+          echo "build=$build"
+        } >> "$GITHUB_OUTPUT"
     - name: Validate release metadata and credentials
       if: steps.version.outputs.publish == 'true'
       env:
