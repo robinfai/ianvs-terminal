@@ -4,9 +4,6 @@ inputs:
   fast:
     description: Run the PR terminal package lane; full coverage lives in Nightly and ci:full.
     default: 'false'
-  visual-smoke:
-    description: Run the fixed macOS PR screenshot subset on the PTY shard.
-    default: 'false'
   full-design:
     description: Compare the entire design suite and retain review images.
     default: 'true'
@@ -101,30 +98,6 @@ runs:
       TERMINAL_FAST_SHARD: ${{ inputs.fast-shard }}
     run: bash tools/ci/verify_flutter_fast.sh
     shell: bash
-  - name: Verify PR widget interactions
-    if: inputs.fast == 'true' && inputs.fast-shard == 'pty'
-    working-directory: example
-    run: |
-      flutter test --no-pub test/design/mobile_workspace_alignment_test.dart
-      flutter test --no-pub test/shell/mobile_terminal_modes_test.dart --plain-name 'SSH failure keeps AI draft and output'
-      flutter test --no-pub test/widget_test.dart --plain-name 'command menu supports keyboard-only focus traversal to actions'
-      flutter test --no-pub test/design/profile_tab_visual_capture_test.dart --plain-name 'audit Chinese profile field search and structured rule editor'
-    shell: bash
-  - name: Verify PR visual smoke
-    id: visual_smoke
-    if: inputs.fast == 'true' && inputs.fast-shard == 'pty' && inputs.visual-smoke == 'true'
-    working-directory: example
-    run: |
-      flutter test --no-pub test/design/app_surface_visual_capture_test.dart --plain-name 'captures the command palette'
-      flutter test --no-pub test/design/terminal_layout_visual_capture_test.dart --plain-name 'narrow panes with long titles and enlarged text'
-    shell: bash
-  - name: Upload PR visual differences
-    if: failure() && steps.visual_smoke.outcome == 'failure'
-    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-    with:
-      name: pr-visual-smoke-differences
-      path: example/test/design/failures/
-      retention-days: 7
   - name: Require real Native Hook compiler cache requests
     if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && env.IANVS_NATIVE_HOOK_CACHE != 'off' }}
     env:

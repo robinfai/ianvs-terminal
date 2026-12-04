@@ -49,13 +49,13 @@ and tears down its process group. Artifact names include the shard number.
 
 | Change or event | Blocking visual coverage |
 | --- | --- |
-| Ordinary Flutter/application PR | PTY shard runs widget contracts for 320-point layout, input menu state across keyboard resize, SSH recovery with draft and output, keyboard-only command palette traversal, and the 12-point rule-editor gap. |
+| Ordinary Flutter/application PR | Dedicated UI job runs widget contracts for 320-point layout, input menu state across keyboard resize, SSH recovery with draft and output, keyboard-only command palette traversal, and the 12-point rule-editor gap. |
 | Shared UI, shell/layout, composer, terminal painting, assets or design fixtures | Same contracts plus two screenshots on macOS 26, Flutter 3.44.2: the desktop command palette (shared chrome, typography and icons) and narrow four-pane terminal (paint, active pane and scaled titles). |
 | PR with full CI scope | Runs the two PR screenshots and widget contracts. The full native verification and Example matrix run independently. |
 | Nightly, manual full run or release tag after preflight | All 53 image comparisons and the full design suite. The visual-review-macos-26 artifact pairs expected and actual images by their full relative paths. Rejections also retain Flutter’s isolated and masked diffs. |
 
-Paths are selected by `tools/ci/changed_jobs.py`. The PR smoke runs once on
-the PTY shard after the debug core build. The same **PR Gate** aggregates it.
+Paths are selected by `tools/ci/changed_jobs.py`. The UI job runs independently of the PTY and terminal package jobs. It sets up
+the pinned SDK and uses the application’s normal native build hooks. The same **PR Gate** aggregates it.
 See [baseline policy](../example/test/design/goldens/README.md) for OS-specific
 expectations and the unchanged comparator limits.
 

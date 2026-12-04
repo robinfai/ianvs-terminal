@@ -95,9 +95,21 @@ jobs:
       with:
         fast: 'true'
         fast-shard: ${{ matrix.shard }}
-        visual-smoke: ${{ needs.changes.outputs.visual_smoke }}
     needs: changes
     if: needs.changes.outputs.flutter == 'true'
+  ui-contracts:
+    name: UI interaction and visual checks (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 25
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        persist-credentials: false
+    - uses: ./.github/actions/verify-ui-contracts
+      with:
+        visual-smoke: ${{ needs.changes.outputs.visual_smoke }}
   flutter-full:
     name: Flutter full verification (macos-26)
     runs-on: macos-26
@@ -257,6 +269,7 @@ jobs:
     - dart-fast
     - flutter-checks
     - flutter-full
+    - ui-contracts
     - native-checks
     - ssh-openssh
     - backend-mysql-contract

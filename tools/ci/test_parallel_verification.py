@@ -191,12 +191,14 @@ esac
         action = (ROOT / '.github/actions/verify-flutter-checks/action.yml').read_text()
         self.assertIn("visual-smoke: ${{ needs.changes.outputs.visual_smoke }}", pr)
         self.assertIn("full-design: 'false'", job_source('flutter-full'))
-        widgets = action.split('  - name: Verify PR widget interactions', 1)[1].split('  - name:', 1)[0]
-        self.assertIn("if: inputs.fast == 'true' && inputs.fast-shard == 'pty'\n", widgets)
+        ui = (ROOT / '.github/actions/verify-ui-contracts/action.yml').read_text()
+        self.assertIn("needs.changes.outputs.flutter == 'true'", job_source('ui-contracts'))
+        widgets = ui.split('  - name: Verify PR widget interactions', 1)[1].split('  - name:', 1)[0]
+        self.assertNotIn("if:", widgets)
         for target in ('mobile_workspace_alignment', 'SSH failure keeps AI draft and output',
                        'command menu supports keyboard-only focus', 'structured rule editor'):
             self.assertIn(target, widgets)
-        smoke = action.split('  - name: Verify PR visual smoke', 1)[1].split('  - name:', 1)[0]
+        smoke = ui.split('  - name: Verify PR visual smoke', 1)[1].split('  - name:', 1)[0]
         self.assertIn("inputs.visual-smoke == 'true'", smoke)
         self.assertEqual(smoke.count('flutter test --no-pub'), 2)
         self.assertIn("if: inputs.fast != 'true' && inputs.full-design == 'true'", action)
