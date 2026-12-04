@@ -189,13 +189,13 @@ class VisualGoldenComparator extends LocalFileComparator {
       );
     }
     final versioned = super.getTestUri(key, version);
+    final platformOverride =
+        macosMajor == 27 &&
+        _platformSpecific.contains(key.pathSegments.skip(1).join('/'));
     return versioned.replace(
       pathSegments: [
         'goldens',
-        macosMajor == 27 &&
-                _platformSpecific.contains(key.pathSegments.skip(1).join('/'))
-            ? 'macos-27'
-            : 'macos-26',
+        if (platformOverride) 'macos-27' else 'macos-26',
         ...versioned.pathSegments.skip(1),
       ],
     );
