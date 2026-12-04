@@ -169,10 +169,6 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
                       padding: const EdgeInsets.fromLTRB(6, 3, 6, 5),
                       child: Semantics(
                         identifier: 'shell-command-search-field',
-                        label: context.l10n.searchActions,
-                        container: true,
-                        explicitChildNodes: true,
-                        textField: true,
                         child: FocusTraversalOrder(
                           order: const NumericFocusOrder(0),
                           child: Focus(
@@ -213,9 +209,13 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
                                 isDense: true,
                                 prefixIcon: const Icon(Icons.search_rounded),
                                 hintText: context.l10n.searchActions,
-                                suffixIcon: _buildSheetCloseButton(
-                                  tooltip: context.l10n.closeCommandPalette,
-                                  onPressed: () => Navigator.of(context).pop(),
+                                suffixIcon: FocusTraversalOrder(
+                                  order: const NumericFocusOrder(1000),
+                                  child: _buildSheetCloseButton(
+                                    tooltip: context.l10n.closeCommandPalette,
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(),
+                                  ),
                                 ),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(

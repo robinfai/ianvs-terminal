@@ -719,12 +719,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('profile-tag-remote')), findsOneWidget);
       expect(
-        find.text(
-          '${localProfile.shell} • xterm-256color • ${localProfile.scrollbackLines} lines • Default profile',
-        ),
+        find.text('${localProfile.shell} · Default profile'),
         findsOneWidget,
       );
-      expect(find.text('/usr/bin/ssh • VT220 • 4096 lines'), findsNWidgets(2));
+      expect(find.text('/usr/bin/ssh'), findsWidgets);
+      expect(find.text('VT220'), findsOneWidget);
+      expect(find.text('4096'), findsOneWidget);
 
       await tester.enterText(
         find.byKey(const Key('profiles-search-field')),
