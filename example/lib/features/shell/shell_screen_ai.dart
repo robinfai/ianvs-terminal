@@ -552,9 +552,7 @@ extension _ShellScreenAi on _ShellScreenState {
               isLabelVisible: ai?.canApprove == true || ai?.busy == true,
               child: !_mobileRequiresLlm
                   ? Icon(
-                      showTerminal
-                          ? Icons.terminal
-                          : AppIcons.aiWorkspace,
+                      showTerminal ? Icons.terminal : AppIcons.aiWorkspace,
                       size: 18,
                     )
                   : Text(
