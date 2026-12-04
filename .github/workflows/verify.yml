@@ -32,6 +32,7 @@ jobs:
       windows: ${{ steps.paths.outputs.windows }}
       macos_native: ${{ steps.paths.outputs.macos_native }}
       full: ${{ steps.paths.outputs.full }}
+      visual_smoke: ${{ steps.paths.outputs.visual_smoke }}
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
@@ -94,6 +95,7 @@ jobs:
       with:
         fast: 'true'
         fast-shard: ${{ matrix.shard }}
+        visual-smoke: ${{ needs.changes.outputs.visual_smoke }}
     needs: changes
     if: needs.changes.outputs.flutter == 'true'
   flutter-full:
@@ -113,6 +115,8 @@ jobs:
         fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-flutter-checks
+      with:
+        full-design: 'false'
     needs: changes
     if: needs.changes.outputs.full == 'true'
   native-checks:

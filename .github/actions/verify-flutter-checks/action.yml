@@ -4,6 +4,12 @@ inputs:
   fast:
     description: Run the PR terminal package lane; full coverage lives in Nightly and ci:full.
     default: 'false'
+  visual-smoke:
+    description: Run the fixed macOS PR screenshot subset on the PTY shard.
+    default: 'false'
+  full-design:
+    description: Compare the entire design suite and retain review images.
+    default: 'true'
   fast-shard:
     description: terminal for the complete terminal suite, pty for PTY, numeric for a diagnostic partition, or empty for both suites.
     default: ''
@@ -58,10 +64,20 @@ runs:
     shell: bash
   - name: Verify visual baselines
     id: visual_baselines
-    if: inputs.fast != 'true'
+    if: inputs.fast != 'true' && inputs.full-design == 'true'
+    env:
+      VISUAL_REVIEW_DIR: ${{ github.workspace }}/build/ci/visual-review
     working-directory: example
     run: python3 ../tools/ci/time_command.py 'Visual golden tests' -- flutter test test/design
     shell: bash
+  - name: Upload full visual review
+    if: ${{ !cancelled() && (steps.visual_baselines.outcome == 'success' || steps.visual_baselines.outcome == 'failure') }}
+    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+    with:
+      name: visual-review-macos-26
+      path: build/ci/visual-review/
+      if-no-files-found: error
+      retention-days: 7
   - name: Upload visual comparison failures
     if: failure() && steps.visual_baselines.outcome == 'failure'
     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -76,8 +92,7 @@ runs:
   - name: Run repository verification
     if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.fast != 'true' }}
     env:
-      VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS: ${{ (steps.visual_baselines.outcome == 'success' || steps.visual_baselines.outcome
-        == 'failure') && '1' || '0' }}
+      VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS: '1'
     run: python3 tools/ci/time_command.py 'Repository verification' -- ./tools/verify_flutter_terminal.sh
     shell: bash
   - name: Run PR terminal package tests
@@ -86,6 +101,30 @@ runs:
       TERMINAL_FAST_SHARD: ${{ inputs.fast-shard }}
     run: bash tools/ci/verify_flutter_fast.sh
     shell: bash
+  - name: Verify PR widget interactions
+    if: inputs.fast == 'true' && inputs.fast-shard == 'pty'
+    working-directory: example
+    run: |
+      flutter test --no-pub test/design/mobile_workspace_alignment_test.dart
+      flutter test --no-pub test/shell/mobile_terminal_modes_test.dart --plain-name 'SSH failure keeps AI draft and output'
+      flutter test --no-pub test/widget_test.dart --plain-name 'command menu supports keyboard-only focus traversal to actions'
+      flutter test --no-pub test/design/profile_tab_visual_capture_test.dart --plain-name 'audit Chinese profile field search and structured rule editor'
+    shell: bash
+  - name: Verify PR visual smoke
+    id: visual_smoke
+    if: inputs.fast == 'true' && inputs.fast-shard == 'pty' && inputs.visual-smoke == 'true'
+    working-directory: example
+    run: |
+      flutter test --no-pub test/design/app_surface_visual_capture_test.dart --plain-name 'captures the command palette'
+      flutter test --no-pub test/design/terminal_layout_visual_capture_test.dart --plain-name 'narrow panes with long titles and enlarged text'
+    shell: bash
+  - name: Upload PR visual differences
+    if: failure() && steps.visual_smoke.outcome == 'failure'
+    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+    with:
+      name: pr-visual-smoke-differences
+      path: example/test/design/failures/
+      retention-days: 7
   - name: Require real Native Hook compiler cache requests
     if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && env.IANVS_NATIVE_HOOK_CACHE != 'off' }}
     env:

@@ -6,13 +6,24 @@ import subprocess
 from pathlib import Path
 
 JOBS = frozenset(('flutter', 'native', 'backend', 'macos', 'ios',
-                  'ssh', 'zmodem', 'windows', 'macos_native', 'full'))
+                  'ssh', 'zmodem', 'windows', 'macos_native', 'full', 'visual_smoke'))
 CLIENT = frozenset(('flutter',))
 
 
 def jobs_for_paths(paths):
     selected = set()
     for path in paths:
+        if path.startswith(('example/lib/ui/', 'example/lib/features/terminal/',
+                            'example/lib/features/shell/', 'example/lib/features/layout/',
+                            'example/lib/features/terminal_composer/', 'example/assets/',
+                            'example/test/design/', 'packages/ianvs_terminal/lib/src/terminal/',
+                            'packages/ianvs_terminal/lib/src/composer/',
+                            'packages/ianvs_terminal_core/lib/src/terminal/',
+                            'packages/ianvs_terminal_core/lib/src/composer/',
+                            'packages/ianvs_terminal_core/lib/src/embed/')) or path in (
+                                'example/pubspec.yaml', 'packages/ianvs_terminal/lib/composer_theme.dart',
+                                'packages/ianvs_terminal/lib/ianvs_terminal.dart'):
+            selected.add('visual_smoke')
         if path.startswith(('docs/', 'test/', '.agents/', '.codex/')) or path in (
             'README.md', 'README.zh-CN.md', 'CHANGELOG.md', 'LICENSE', 'AGENTS.md',
         ):

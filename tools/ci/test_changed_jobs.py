@@ -32,6 +32,16 @@ class ChangedJobsTests(unittest.TestCase):
                      'example/integration_test/ios_oauth_first_startup_acceptance_test.dart'):
             self.assertEqual(jobs_for_paths([path]), {'flutter', 'ios'})
 
+    def test_pr_visual_tiers(self):
+        ordinary = jobs_for_event(['example/lib/features/ai/terminal_ai_workspace_mobile.dart'], {})
+        self.assertEqual(ordinary, {'flutter'})
+        for path in ('example/lib/ui/foundation/app_theme.dart',
+                     'packages/ianvs_terminal/lib/src/terminal/render_terminal_viewport.dart',
+                     'packages/ianvs_terminal_core/lib/src/terminal/render_terminal_viewport.dart',
+                     'example/test/design/visual_golden_comparator.dart'):
+            self.assertEqual(jobs_for_event([path], {}), {'flutter', 'visual_smoke'})
+        self.assertEqual(jobs_for_event(None, {}), JOBS)
+
     def test_pty_zmodem_and_windows_routes(self):
         for path in ('native/core/src/pty.rs', 'native/core/src/zmodem.rs',
                      'native/vendor/zmodem2/src/lib.rs'):

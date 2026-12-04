@@ -18,15 +18,26 @@ void main() {
         macosMajor: major,
       );
       expect(
-        comparator.getTestUri(
-          Uri.parse('goldens/group/current/light.png'),
-          null,
-        ),
-        Uri.parse('goldens/macos-$major/group/current/light.png'),
+        comparator.getTestUri(Uri.parse('goldens/composer/light.png'), null),
+        Uri.parse('goldens/macos-26/composer/light.png'),
       );
       expect(
-        comparator.getTestUri(Uri.parse('goldens/group/current/light.png'), 2),
-        Uri.parse('goldens/macos-$major/group/current/light.2.png'),
+        comparator.getTestUri(
+          Uri.parse('goldens/app-surfaces/current/02-command-palette.png'),
+          null,
+        ),
+        Uri.parse(
+          'goldens/macos-$major/app-surfaces/current/02-command-palette.png',
+        ),
+      );
+      expect(
+        comparator.getTestUri(
+          Uri.parse('goldens/app-surfaces/current/02-command-palette.png'),
+          2,
+        ),
+        Uri.parse(
+          'goldens/macos-$major/app-surfaces/current/02-command-palette.2.png',
+        ),
       );
     }
   });
@@ -59,7 +70,7 @@ void main() {
   });
 
   test(
-    'updates only the host OS and rejects large changes and missing files',
+    'updates the selected expectation and rejects large changes and missing files',
     () async {
       final directory = Directory.systemTemp.createTempSync(
         'visual-golden-test-',
@@ -86,7 +97,7 @@ void main() {
       );
       expect(
         Directory.fromUri(
-          directory.uri.resolve('goldens/macos-26/'),
+          directory.uri.resolve('goldens/macos-27/'),
         ).existsSync(),
         isFalse,
       );

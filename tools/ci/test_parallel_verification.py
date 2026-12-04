@@ -186,6 +186,24 @@ esac
         self.assertIn('uses: ./.github/actions/verify-flutter-checks', nightly)
         self.assertNotIn("fast: 'true'", nightly)
 
+    def test_visual_tiers_execute_the_selected_checks(self):
+        pr = WORKFLOW.read_text()
+        action = (ROOT / '.github/actions/verify-flutter-checks/action.yml').read_text()
+        self.assertIn("visual-smoke: ${{ needs.changes.outputs.visual_smoke }}", pr)
+        self.assertIn("full-design: 'false'", job_source('flutter-full'))
+        widgets = action.split('  - name: Verify PR widget interactions', 1)[1].split('  - name:', 1)[0]
+        self.assertIn("if: inputs.fast == 'true' && inputs.fast-shard == 'pty'\n", widgets)
+        for target in ('mobile_workspace_alignment', 'SSH failure keeps AI draft and output',
+                       'command menu supports keyboard-only focus', 'structured rule editor'):
+            self.assertIn(target, widgets)
+        smoke = action.split('  - name: Verify PR visual smoke', 1)[1].split('  - name:', 1)[0]
+        self.assertIn("inputs.visual-smoke == 'true'", smoke)
+        self.assertEqual(smoke.count('flutter test --no-pub'), 2)
+        self.assertIn("if: inputs.fast != 'true' && inputs.full-design == 'true'", action)
+        nightly = (ROOT / '.github/workflows/nightly-verify.yml').read_text()
+        self.assertIn('uses: ./.github/actions/verify-flutter-checks', nightly)
+        self.assertNotIn("full-design: 'false'", nightly)
+
     def test_pr_gate_rejects_every_failed_cancelled_and_unknown_result(self):
         block = job_source("pr-gate")
         self.assertIn("name: PR Gate", block)
@@ -240,7 +258,7 @@ esac
         for name in ("Verify standalone pub archive", "Run repository verification"):
             segment = block.split("      - name: " + name + "\n", 1)[1].split("      - name:", 1)[0]
             self.assertIn("if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.fast != 'true' }}", segment)
-        self.assertIn("(steps.visual_baselines.outcome == 'success' || steps.visual_baselines.outcome == 'failure')", " ".join(block.split()))
+        self.assertIn("VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS: '1'", block)
         visual = block.split("      - name: Verify visual baselines\n", 1)[1].split("      - name:", 1)[0]
         self.assertIn("time_command.py 'Visual golden tests' -- flutter test test/design", visual)
         self.assertNotIn("continue-on-error", visual)

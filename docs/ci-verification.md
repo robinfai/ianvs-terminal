@@ -38,7 +38,7 @@ concurrency groups so a scheduled run cannot cancel a main-push verification.
 
 Local scripts default to full coverage. `VERIFY_APPLE_FULL=0` is an explicit
 Debug-only override; `VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS=1` is intended only
-when an independent blocking visual gate has already run. A failed gate must
+when CI selects design coverage separately through the [visual tiers](ci-pr-nightly.md#visual-verification). A failed gate must
 remain failed; this flag is not a way to ignore a visual regression. Both accept only `0` or `1`.
 
 ## Validation and remaining work
