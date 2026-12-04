@@ -332,7 +332,6 @@ extension _WorkspaceComposer on _TerminalAiWorkspaceState {
         _input.selection = TextSelection.collapsed(
           offset: _input.selection.extentOffset,
         );
-
       } else {
         widget.onTakeOver?.call();
       }
@@ -481,7 +480,7 @@ extension _WorkspaceComposer on _TerminalAiWorkspaceState {
       tooltip: t('Command editing actions', '命令编辑操作'),
       enabled: _paneInteractive && !c.followUpEnded,
       icon: Icon(
-        _journal ? LucideIcons300.ellipsis : Icons.more_horiz,
+        AppIcons.more,
         size: 18,
         semanticLabel: t('Command editing actions', '命令编辑操作'),
       ),

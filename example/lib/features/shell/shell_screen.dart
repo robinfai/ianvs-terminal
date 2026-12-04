@@ -11,7 +11,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ianvs_pty/ianvs_pty.dart' as pty;
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../data/configuration/data_api_configuration.dart';

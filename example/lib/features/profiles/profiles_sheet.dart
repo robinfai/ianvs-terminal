@@ -675,8 +675,7 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
       child: Material(
         key: const Key('profiles-sheet'),
         color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
+
         child: SizedBox(
           height: (MediaQuery.sizeOf(context).height * .72).clamp(280, 460),
           child: Column(
@@ -693,6 +692,26 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                     ),
                     FilledButton.icon(
                       key: const Key('profiles-create'),
+                      style: ButtonStyle(
+                        backgroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.disabled)
+                              ? null
+                              : colors.primary,
+                        ),
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.disabled)
+                              ? null
+                              : colors.onPrimary,
+                        ),
+                        side: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.focused)
+                              ? BorderSide(
+                                  color: context.appTheme.focusRing,
+                                  width: 2,
+                                )
+                              : BorderSide.none,
+                        ),
+                      ),
                       onPressed: _canCreateProfile ? _createProfile : null,
                       icon: const Icon(Icons.add, size: 18),
                       label: Text(context.l10n.newAction),

@@ -264,7 +264,7 @@ class _MobileReplayPlayerState extends State<MobileReplayPlayer>
       key: const Key('mobile-replay-close'),
       tooltip: context.l10n.closeReplay,
       onPressed: widget.onClose,
-      icon: const Icon(Icons.arrow_back_ios_new_rounded),
+      icon: const Icon(Icons.chevron_left),
     ),
     actions: [
       IconButton(

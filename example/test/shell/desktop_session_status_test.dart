@@ -7,12 +7,12 @@ import 'package:app/features/sessions/session_state.dart';
 import 'package:app/features/shell/widgets/desktop_session_status.dart';
 import 'package:app/features/terminal_composer/composer_pane.dart';
 import 'package:app/features/terminal_composer/terminal_mode.dart';
+import 'package:app/ui/foundation/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ianvs_terminal/ianvs_terminal.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../helpers/pump_app.dart';
 
@@ -144,7 +144,7 @@ void main() {
         final state = tester.getRect(
           find.byKey(const Key('desktop-status-state')),
         );
-        final icon = tester.getRect(find.byIcon(LucideIcons300.info));
+        final icon = tester.getRect(find.byIcon(AppIcons.information));
         expect(bar.right - icon.right, lessThanOrEqualTo(20));
         expect(icon.left - state.right, inInclusiveRange(0, 12));
         expect(

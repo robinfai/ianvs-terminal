@@ -206,7 +206,11 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
                         if (widget.tabs != null)
                           SizedBox(
                             key: _trailingGapKey,
-                            width: 16,
+                            width:
+                                defaultTargetPlatform == TargetPlatform.macOS &&
+                                    MediaQuery.sizeOf(context).width >= 1000
+                                ? 40
+                                : 16,
                             height: double.infinity,
                           ),
                         if (widget.aiAction != null && !widget.sidebarOpen)
@@ -237,7 +241,7 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
                                 hoverBackgroundColor:
                                     widget.tone.hoverBackground,
                                 icon: Icon(
-                                  LucideIcons300.command,
+                                  AppIcons.commandPanel,
                                   color: widget.tone.mutedText,
                                 ),
                               ),
