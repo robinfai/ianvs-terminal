@@ -1669,7 +1669,8 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                               CrossAxisAlignment.start,
                                           children: [
                                             Icon(
-                                              Icons.chat_bubble_outline_outlined,
+                                              Icons
+                                                  .chat_bubble_outline_outlined,
                                               size: 18,
                                               color: palette.accent,
                                             ),
