@@ -3,6 +3,7 @@ name: Verify
   pull_request:
     branches:
     - main
+    - ci/pr36-ui-timing-193d50-base
     types:
     - opened
     - synchronize
