@@ -554,7 +554,7 @@ extension _ShellScreenAi on _ShellScreenState {
                   ? Icon(
                       showTerminal
                           ? Icons.terminal
-                          : Icons.auto_awesome_outlined,
+                          : AppIcons.aiWorkspace,
                       size: 18,
                     )
                   : Text(

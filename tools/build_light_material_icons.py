@@ -7,6 +7,8 @@ component icons never disappear. Runtime has no fonttools/network dependency.
 """
 import argparse
 import re
+from xml.etree import ElementTree
+from fontTools.svgLib.path import parse_path
 from pathlib import Path
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
@@ -28,7 +30,8 @@ sdk, symbols_path, names_path, output = args.sdk, args.symbols_path, args.names_
 original = TTFont(sdk / 'MaterialIcons-Regular.otf')
 symbols = instantiateVariableFont(TTFont(symbols_path), {'wght': args.weight, 'FILL': 0, 'GRAD': 0, 'opsz': args.optical_size}, inplace=True)
 lookup = {name: int(code, 16) for name, code in (line.split() for line in names_path.read_text().splitlines())}
-source_names = {int(code, 16): name for name, code in (line.split() for line in (sdk / 'codepoints').read_text().splitlines())}
+sdk_names = {name: int(code, 16) for name, code in (line.split() for line in (sdk / 'codepoints').read_text().splitlines())}
+source_names = {code: name for name, code in sdk_names.items()}
 fonts = [original, symbols]
 sets = [f.getGlyphSet() for f in fonts]
 cmaps = [f.getBestCmap() for f in fonts]
@@ -60,6 +63,35 @@ for code, original_glyph in cmaps[0].items():
         # translate nonzero-xMin outlines to the left of the icon's em square.
         metrics[new_name] = (1024, getattr(glyphs[new_name], 'xMin', 0))
     cmap[code] = converted[key]
+# Trail-specific silhouettes share the host MaterialIcons family. Existing
+# Material constants keep working in packages that also run in other hosts.
+artwork = Path(__file__).resolve().parents[1] / 'example/assets/fonts/workspace-icons.svg'
+namespace = {'svg': 'http://www.w3.org/2000/svg'}
+for symbol in ElementTree.parse(artwork).findall('svg:symbol', namespace):
+    name = symbol.attrib['id']
+    material = symbol.get('data-material')
+    if material:
+        codes = [code for alias, code in sdk_names.items()
+                 if re.sub(r'_(baseline|outlined|rounded|sharp)$', '', alias) == material]
+        if not codes:
+            raise ValueError(f'No SDK codepoints for {material}')
+    else:
+        code = int(symbol.attrib['data-codepoint'], 16)
+        if code in cmap:
+            raise ValueError(f'Duplicate icon codepoint U+{code:X}')
+        codes = [code]
+    pen = TTGlyphPen(None)
+    # Artwork has a 20-unit viewBox, with its origin at the top left.
+    scale = 1024 / 20
+    outline = TransformPen(pen, (scale, 0, 0, -scale, 0, 1024))
+    for path in symbol.findall('svg:path', namespace):
+        parse_path(path.attrib['d'], outline)
+    glyphs[name] = pen.glyph()
+    glyphs[name].recalcBounds(glyphs)
+    metrics[name] = (1024, glyphs[name].xMin)
+    for code in codes:
+        cmap[code] = name
+
 fb = FontBuilder(1024, isTTF=True)
 fb.setupGlyphOrder(list(glyphs))
 fb.setupCharacterMap(cmap)

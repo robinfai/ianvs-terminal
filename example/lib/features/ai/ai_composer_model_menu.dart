@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../ui/app_ui.dart';
 import 'ai_model_catalog.dart';
@@ -112,7 +111,7 @@ class AiComposerModelMenu extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(LucideIcons300.chevronDown, size: 16),
+              const Icon(Icons.expand_more_outlined, size: 16),
             ],
           ),
         ),
@@ -252,7 +251,7 @@ class _ModelChoicesState extends State<_ModelChoices> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: _zh ? '搜索模型' : 'Search models',
-                prefixIcon: const Icon(LucideIcons300.search, size: 18),
+                prefixIcon: const Icon(AppIcons.search, size: 18),
                 isDense: true,
               ),
             ),
@@ -294,7 +293,7 @@ class _ModelChoicesState extends State<_ModelChoices> {
                     ),
                     trailing: model.id == widget.config.model
                         ? Icon(
-                            LucideIcons300.check,
+                            Icons.check_outlined,
                             size: 16,
                             color: context.appTheme.focus,
                           )
@@ -325,7 +324,7 @@ class _ModelChoicesState extends State<_ModelChoices> {
               child: TextButton.icon(
                 key: const Key('ai-model-refresh'),
                 onPressed: _saving || _stale ? null : _load,
-                icon: const Icon(LucideIcons300.refreshCw, size: 16),
+                icon: const Icon(Icons.refresh_outlined, size: 16),
                 label: Text(_zh ? '刷新列表' : 'Refresh models'),
               ),
             ),

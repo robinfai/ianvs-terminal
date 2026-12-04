@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -119,7 +118,7 @@ class _IosVoiceInputState extends State<IosVoiceInput>
                                           color: colors.error,
                                         ),
                                         child: Icon(
-                                          CupertinoIcons.xmark,
+                                          Icons.close_outlined,
                                           size: 26,
                                           color: colors.onError,
                                         ),
@@ -153,7 +152,7 @@ class _IosVoiceInputState extends State<IosVoiceInput>
                                     ),
                                   ] else ...[
                                     Icon(
-                                      CupertinoIcons.chevron_up,
+                                      Icons.expand_less_outlined,
                                       size: 22,
                                       color: overlayText.withValues(alpha: .85),
                                     ),

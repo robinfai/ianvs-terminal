@@ -955,7 +955,7 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                             key: const Key('ssh-mobile-back'),
                             tooltip: context.l10n.cancel,
                             onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                            icon: const Icon(Icons.chevron_left),
                           ),
                           actions: const [
                             SizedBox(width: kMinInteractiveDimension),
@@ -1669,7 +1669,7 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                               CrossAxisAlignment.start,
                                           children: [
                                             Icon(
-                                              Icons.chat_bubble_outline_rounded,
+                                              Icons.chat_bubble_outline_outlined,
                                               size: 18,
                                               color: palette.accent,
                                             ),

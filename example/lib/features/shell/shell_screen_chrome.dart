@@ -2892,17 +2892,6 @@ class _ShellTabButtonState extends State<_ShellTabButton>
             key: Key('shell-tab-border-${widget.tab.sessionId}'),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(widget.palette.radius.md),
-              boxShadow: !usesPersistentTouchClose && widget.isActive
-                  ? [
-                      BoxShadow(
-                        color: Theme.of(
-                          context,
-                        ).shadowColor.withValues(alpha: 0.08),
-                        blurRadius: 3,
-                        offset: const Offset(0, 1),
-                      ),
-                    ]
-                  : null,
             ),
             child: Stack(
               children: [
@@ -2974,7 +2963,15 @@ class _ShellTabButtonState extends State<_ShellTabButton>
                             }
                             return widget.isActive
                                 ? BorderSide(
-                                    color: tone.border.withValues(alpha: 0.34),
+                                    color: usesPersistentTouchClose
+                                        ? tone.border.withValues(alpha: 0.34)
+                                        : tone.border,
+                                    width: usesPersistentTouchClose
+                                        ? 1
+                                        : 1 /
+                                              MediaQuery.devicePixelRatioOf(
+                                                context,
+                                              ),
                                   )
                                 : BorderSide.none;
                           }),

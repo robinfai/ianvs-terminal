@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ianvs_terminal/ianvs_terminal.dart'
     show CommandBlockReaderHostController, ComposerOwnership;
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../../ui/app_ui.dart';
 import '../../ai/terminal_ai_controller.dart';
@@ -187,7 +186,7 @@ class DesktopSessionStatus extends StatelessWidget {
                         ),
                         if (onDetails != null) ...[
                           SizedBox(width: palette.spacing.sm),
-                          const Icon(LucideIcons300.info, size: 16),
+                          const Icon(AppIcons.information, size: 16),
                         ],
                       ],
                     ),

@@ -707,15 +707,33 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
     let heightChanged = configuredChromeHeight != height
     sidebarChromeWidth = sidebarWidth
     configuredChromeHeight = height
-    chromeDragRegions = draggableRegions
+    chromeDragRegions = draggableRegions ?? []
     if heightChanged || trafficLightLayoutObservers.isEmpty {
       centerTrafficLightButtonsInChromeBar()
     }
   }
 
   private var chromeMouseResponder: NSResponder?
+  private var movableBeforeChromeGesture: Bool?
+
+  private func endChromeMouseGesture() {
+    chromeMouseResponder = nil
+    if let movable = movableBeforeChromeGesture {
+      isMovable = movable
+      movableBeforeChromeGesture = nil
+    }
+  }
+
+  override func resignKey() {
+    endChromeMouseGesture()
+    super.resignKey()
+  }
 
   override func sendEvent(_ event: NSEvent) {
+    if event.type == .leftMouseDown {
+      // Recover if AppKit cancelled the preceding sequence without a mouse-up.
+      endChromeMouseGesture()
+    }
     if performNativeWindowDragIfNeeded(for: event) {
       return
     }
@@ -738,7 +756,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
         responder.mouseDragged(with: event)
         return true
       case .leftMouseUp:
-        chromeMouseResponder = nil
+        defer { endChromeMouseGesture() }
         responder.mouseUp(with: event)
         return true
       default:
@@ -762,6 +780,10 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
     // area. Falling through here lets AppKit turn a tab drag into a window drag.
     // The measured chrome regions and native buttons above decide ownership;
     // keep the full gesture with Flutter even when native hit-testing is nil.
+    // Prevent AppKit from moving the transparent titlebar during a Flutter
+    // reorder, even when the pointer subsequently crosses a measured gap.
+    movableBeforeChromeGesture = isMovable
+    isMovable = false
     chromeMouseResponder = controller
     controller.mouseDown(with: event)
     return true

@@ -730,11 +730,17 @@ class RunnerTests: XCTestCase {
       XCTAssertTrue(controller.received.last === up)
     }
     let down = try event(.leftMouseDown, 200, 578)
-    let drag = try event(.leftMouseDragged, 300, 400)
+    let drag = try event(.leftMouseDragged, 450, 578)
     let up = try event(.leftMouseUp, 300, 400)
+    let initialFrame = window.frame
     window.sendEvent(down)
+    XCTAssertFalse(window.isMovable)
     window.sendEvent(drag)
+    XCTAssertFalse(window.isMovable)
+    XCTAssertNil(window.performedDragEvent)
     window.sendEvent(up)
+    XCTAssertTrue(window.isMovable)
+    XCTAssertEqual(window.frame, initialFrame)
     XCTAssertTrue(controller.received.suffix(3).first === down)
     XCTAssertTrue(controller.received.suffix(2).first === drag)
     XCTAssertTrue(controller.received.last === up)

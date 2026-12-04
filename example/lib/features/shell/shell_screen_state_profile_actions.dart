@@ -785,6 +785,15 @@ extension _ShellScreenStateProfileActions on _ShellScreenState {
         ? await showDialog<ProfilesSheetResult>(
             context: context,
             builder: (context) => Dialog(
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: context.appTheme.border,
+                  width: 1 / MediaQuery.devicePixelRatioOf(context),
+                ),
+              ),
               child: SizedBox(width: 960, child: profilesContent(context)),
             ),
           )

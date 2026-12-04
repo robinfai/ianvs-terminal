@@ -1074,7 +1074,7 @@ class _DefaultsAndAppearanceDialogState
                   key: const Key('shortcut-editor-mobile-menu'),
                   tooltip: context.l10n.moreShortcutActions,
                   icon: Icon(
-                    Icons.more_vert_rounded,
+                    Icons.more_horiz_outlined,
                     semanticLabel: context.l10n.moreShortcutActions,
                   ),
                   onSelected: (_) {

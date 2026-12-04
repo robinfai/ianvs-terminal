@@ -1348,7 +1348,7 @@ class _SftpPanelHeader extends StatelessWidget {
       tooltip: mobile ? context.l10n.mobileBack : context.l10n.closeSftpPanel,
       onPressed: onClose,
       icon: Icon(
-        mobile ? Icons.arrow_back_ios_new_rounded : Icons.close_rounded,
+        mobile ? Icons.chevron_left : Icons.close_rounded,
         semanticLabel: mobile
             ? context.l10n.mobileBack
             : context.l10n.closeSftpPanel,

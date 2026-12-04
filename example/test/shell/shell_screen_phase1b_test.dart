@@ -369,21 +369,10 @@ void main() {
           .surface,
     );
     expect(
-      _decoratedBoxColor(tester, const Key('shell-chrome-tab-rail-surface')),
-      tester
-          .element(find.byKey(const Key('shell-chrome-bar')))
-          .appTheme
-          .shellChrome
-          .rail,
+      find.byKey(const Key('shell-chrome-tab-rail-surface')),
+      findsNothing,
     );
-    expect(
-      _decoratedBoxColor(tester, const Key('shell-chrome-tab-track')),
-      tester
-          .element(find.byKey(const Key('shell-chrome-bar')))
-          .appTheme
-          .shellChrome
-          .tabTrackBackground,
-    );
+    expect(find.byKey(const Key('shell-chrome-tab-track')), findsNothing);
     expect(find.byKey(const Key('shell-status-bar')), findsNothing);
 
     await openNewShellTab(tester);
