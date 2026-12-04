@@ -3882,7 +3882,7 @@ class _ProfileRuleEditorState extends State<_ProfileRuleEditor> {
               mainAxisSize: MainAxisSize.min,
               spacing: 12,
               children: [
-                DropdownButtonFormField<String>(
+                AppDropdownFormField<String>(
                   initialValue: kind,
                   items: [
                     for (final value

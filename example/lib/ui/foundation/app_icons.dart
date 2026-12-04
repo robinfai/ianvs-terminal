@@ -13,6 +13,14 @@ abstract final class AppIcons {
   static const IconData profile = Icons.badge_outlined;
   static const IconData startup = Icons.play_circle_outline;
   static const IconData terminal = Icons.terminal_outlined;
+  static const IconData commandPanel = IconData(
+    0xf8000,
+    fontFamily: 'MaterialIcons',
+  );
+  static const IconData aiWorkspace = IconData(
+    0xf8001,
+    fontFamily: 'MaterialIcons',
+  );
   static const IconData automation = Icons.bolt_outlined;
   static const IconData advanced = Icons.settings_applications_outlined;
   static const IconData search = Icons.search_outlined;

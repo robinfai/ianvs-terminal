@@ -31,7 +31,7 @@ class _MobileShellHeader extends StatelessWidget {
             key: const Key('mobile-connections-back'),
             tooltip: context.l10n.mobileConnections,
             onPressed: onBack,
-            icon: const Icon(Icons.arrow_back_ios_new_rounded),
+            icon: const Icon(Icons.chevron_left),
           ),
     titleWidget: onSessions == null
         ? null

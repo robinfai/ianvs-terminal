@@ -8,7 +8,6 @@ import 'package:ianvs_agent_chat/ianvs_agent_chat.dart';
 import 'package:ianvs_agent_core/ianvs_agent_core.dart';
 import 'package:ianvs_design/ianvs_design.dart' show IanvsTypographyContext;
 import 'package:ianvs_terminal/ianvs_terminal.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../ui/app_ui.dart';
 import '../../ui/components/app_prompt_surface.dart';
@@ -1787,7 +1786,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
     popUpAnimationStyle: appDialogAnimation(context),
     tooltip: t('Session tasks', '会话任务'),
     icon: Icon(
-      _journal ? LucideIcons300.history : Icons.history,
+      Icons.history_outlined,
       size: 18,
       semanticLabel: t('Session tasks', '会话任务'),
     ),
@@ -1862,7 +1861,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
               c.newTask();
             },
             icon: Icon(
-              LucideIcons300.plus,
+              AppIcons.add,
               size: 18,
               semanticLabel: t('New task', '新任务'),
             ),
@@ -1874,7 +1873,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
               tooltip: t('More task actions', '更多任务操作'),
               popUpAnimationStyle: appDialogAnimation(context),
               icon: Icon(
-                LucideIcons300.ellipsis,
+                AppIcons.more,
                 size: 18,
                 semanticLabel: t('More task actions', '更多任务操作'),
               ),
@@ -3014,7 +3013,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
       height: _journal ? 32 : 44,
     ),
     icon: Icon(
-      _journal ? LucideIcons300.maximize2 : Icons.open_in_full,
+      Icons.open_in_full_outlined,
       size: _journal
           ? 16
           : _useCompactMobile
@@ -3098,7 +3097,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(LucideIcons300.arrowUp, size: 16),
+                  const Icon(Icons.arrow_upward_outlined, size: 16),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -3123,7 +3122,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
     tooltip: t('Attach terminal output', '附加终端输出'),
     enabled: _paneInteractive && !c.followUpEnded,
     icon: Icon(
-      LucideIcons300.plus,
+      AppIcons.add,
       size: 18,
       semanticLabel: t('Attach terminal output', '附加终端输出'),
     ),
@@ -3279,7 +3278,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                     children: [
                       if (_journal) ...[
                         Icon(
-                          LucideIcons300.squareTerminal,
+                          AppIcons.terminal,
                           size: 16,
                           color: palette.textMuted,
                         ),
@@ -3318,7 +3317,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                     style: TextButton.styleFrom(
                       foregroundColor: palette.textMuted,
                     ),
-                    icon: const Icon(LucideIcons300.shield, size: 16),
+                    icon: const Icon(AppIcons.security, size: 16),
                     label: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

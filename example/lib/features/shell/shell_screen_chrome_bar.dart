@@ -138,55 +138,41 @@ class _ShellChromeBar extends ConsumerWidget {
     final chromeSurface = _ShellTabTone.chromeSurfaceFor(palette, chromeBase);
     final railSurface = _ShellTabTone.railSurfaceFor(palette, chromeBase);
     if (!isMobilePlatform) {
-      final track = DecoratedBox(
-        key: const Key('shell-chrome-tab-rail-surface'),
-        decoration: BoxDecoration(
-          color: railSurface,
-          borderRadius: BorderRadius.circular(palette.radius.md),
-        ),
-        child: DecoratedBox(
-          key: const Key('shell-chrome-tab-track'),
-          decoration: BoxDecoration(
-            color: chromeTone.trackBackground,
-            borderRadius: BorderRadius.circular(palette.radius.md),
-          ),
-          child: referenceDemoMode
-              ? _ReferenceDemoTabStrip(
-                  palette: palette,
-                  tabs: tabs,
-                  activeSessionId: activeSessionId,
-                  onActivateSession: onActivateSession,
-                )
-              : _ShellTabStrip(
-                  key: tabStripKey,
-                  palette: palette,
-                  chromeBackgroundColor: terminalBackgroundColor,
-                  paneDropInsertionIndex: paneDropInsertionIndex,
-                  tabs: tabs,
-                  activeSessionId: activeSessionId,
-                  tabHasNewOutput: tabHasNewOutput,
-                  tabNewOutputTooltip: tabNewOutputTooltip,
-                  hiddenTabsNewOutputTooltip: hiddenTabsNewOutputTooltip,
-                  hiddenTabsNewOutputPaneSessionId:
-                      hiddenTabsNewOutputPaneSessionId,
-                  tabNewOutputPaneSessionId: tabNewOutputPaneSessionId,
-                  tabColor: tabColor,
-                  showNewTabAction: true,
-                  onNewTab: onNewTab,
-                  onActivateSession: onActivateSession,
-                  onActivateBadgePane: onActivateBadgePane,
-                  onNotificationInteraction: onNotificationInteraction,
-                  onActivateNewOutputPane: onActivateNewOutputPane,
-                  onCloseSession: onCloseSession,
-                  onReorderTab: onReorderTab,
-                  onSessionDragStarted: onSessionDragStarted,
-                  onSessionDragUpdated: onSessionDragUpdated,
-                  onSessionDragEnded: onSessionDragEnded,
-                  onSessionDragCancelled: onSessionDragCancelled,
-                  onShowTabContextMenu: onShowTabContextMenu,
-                ),
-        ),
-      );
+      final track = referenceDemoMode
+          ? _ReferenceDemoTabStrip(
+              palette: palette,
+              tabs: tabs,
+              activeSessionId: activeSessionId,
+              onActivateSession: onActivateSession,
+            )
+          : _ShellTabStrip(
+              key: tabStripKey,
+              palette: palette,
+              chromeBackgroundColor: terminalBackgroundColor,
+              paneDropInsertionIndex: paneDropInsertionIndex,
+              tabs: tabs,
+              activeSessionId: activeSessionId,
+              tabHasNewOutput: tabHasNewOutput,
+              tabNewOutputTooltip: tabNewOutputTooltip,
+              hiddenTabsNewOutputTooltip: hiddenTabsNewOutputTooltip,
+              hiddenTabsNewOutputPaneSessionId:
+                  hiddenTabsNewOutputPaneSessionId,
+              tabNewOutputPaneSessionId: tabNewOutputPaneSessionId,
+              tabColor: tabColor,
+              showNewTabAction: true,
+              onNewTab: onNewTab,
+              onActivateSession: onActivateSession,
+              onActivateBadgePane: onActivateBadgePane,
+              onNotificationInteraction: onNotificationInteraction,
+              onActivateNewOutputPane: onActivateNewOutputPane,
+              onCloseSession: onCloseSession,
+              onReorderTab: onReorderTab,
+              onSessionDragStarted: onSessionDragStarted,
+              onSessionDragUpdated: onSessionDragUpdated,
+              onSessionDragEnded: onSessionDragEnded,
+              onSessionDragCancelled: onSessionDragCancelled,
+              onShowTabContextMenu: onShowTabContextMenu,
+            );
       return DecoratedBox(
         key: const Key('shell-chrome-bar'),
         decoration: BoxDecoration(color: terminalBackgroundColor),
@@ -275,7 +261,7 @@ class _ShellChromeBar extends ConsumerWidget {
                               iconSize: 16,
                               hoverBackgroundColor: chromeTone.hoverBackground,
                               icon: Icon(
-                                Icons.tune_rounded,
+                                AppIcons.commandPanel,
                                 color: chromeTone.subtleText,
                               ),
                             ),

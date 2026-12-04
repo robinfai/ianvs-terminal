@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:ianvs_markdown/ianvs_markdown.dart';
 import 'package:ianvs_terminal/ianvs_terminal.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
+import '../../ui/foundation/app_icons.dart';
 import '../../ui/foundation/app_theme_tokens.dart';
 
 /// The two explicit modes share fixed geometry and keyboard-accessible actions.
@@ -23,56 +23,56 @@ class AiWorkspaceModeSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final palette = context.appTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final selectedSurface = dark
+        ? Color.alphaBlend(
+            palette.textPrimary.withValues(alpha: .10),
+            palette.panelElevated,
+          )
+        : palette.panelElevated;
     final compact = MediaQuery.sizeOf(context).width <= 640;
     Widget tab(bool ai, String label, IconData icon, VoidCallback? callback) {
       final selected = aiSelected == ai;
       return Semantics(
         selected: selected,
         label: compact ? label : null,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                // An invisible underline reserves identical geometry in both states.
-                color: selected
-                    ? palette.focus
-                    : palette.focus.withValues(alpha: 0),
-                width: 2,
-              ),
+        child: TextButton.icon(
+          key: ai
+              ? (aiButtonKey ?? const Key('ai-mode-ai'))
+              : const Key('ai-mode-terminal'),
+          onPressed: selected ? () {} : callback,
+          style: TextButton.styleFrom(
+            foregroundColor: selected ? palette.focus : palette.textMuted,
+            backgroundColor: selected ? selectedSurface : Colors.transparent,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            minimumSize: Size(compact ? 30 : 56, 28),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(6),
             ),
           ),
-          child: TextButton.icon(
-            key: ai
-                ? (aiButtonKey ?? const Key('ai-mode-ai'))
-                : const Key('ai-mode-terminal'),
-            onPressed: selected ? () {} : callback,
-            style: TextButton.styleFrom(
-              foregroundColor: selected ? palette.focus : palette.textMuted,
-              minimumSize: Size(compact ? 32 : 64, 32),
-              padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-            icon: Icon(icon, size: 16),
-            label: compact ? const SizedBox.shrink() : Text(label, maxLines: 1),
-          ),
+          icon: Icon(icon, size: 16),
+          label: compact ? const SizedBox.shrink() : Text(label, maxLines: 1),
         ),
       );
     }
 
-    return Row(
+    return DecoratedBox(
       key: const Key('ai-workspace-mode'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        tab(
-          false,
-          zh ? '终端' : 'Terminal',
-          LucideIcons300.squareTerminal,
-          onTerminal,
+      decoration: BoxDecoration(
+        color: dark ? palette.canvas : palette.chrome,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            tab(false, zh ? '终端' : 'Terminal', AppIcons.terminal, onTerminal),
+            tab(true, 'AI', AppIcons.aiWorkspace, onAi),
+          ],
         ),
-        tab(true, 'AI', LucideIcons300.sparkles, onAi),
-      ],
+      ),
     );
   }
 }
@@ -107,10 +107,8 @@ class TerminalAiJournal extends StatelessWidget {
       child: CommandTimelinePresentation(
         flatBlocks: true,
         padding: const EdgeInsets.only(top: 16, bottom: 20),
-        decorateBlock: (context, item, block) => TerminalAiJournalRow(
-          icon: LucideIcons300.squareTerminal,
-          child: block,
-        ),
+        decorateBlock: (context, item, block) =>
+            TerminalAiJournalRow(icon: AppIcons.terminal, child: block),
         child: child,
       ),
     );

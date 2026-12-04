@@ -308,7 +308,7 @@ class _AiConnectionTestPanelState extends State<AiConnectionTestPanel> {
                         ? Icons.check_circle
                         : active
                         ? Icons.error_outline
-                        : Icons.radio_button_unchecked,
+                        : Icons.radio_button_unchecked_outlined,
                     size: 18,
                     color: color,
                   ),
