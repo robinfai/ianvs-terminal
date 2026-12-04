@@ -4,7 +4,7 @@ The fixtures only replace external toolchains. The real repository shell script
 and the exact aggregation step are executed. They do not validate product code.
 """
 from collections import Counter
-import itertools
+import json
 import os
 from pathlib import Path
 import re
@@ -24,7 +24,11 @@ def job_source(job):
                       WORKFLOW.read_text())
     if match is None:
         raise AssertionError(f"Missing job: {job}")
-    return match.group(1)
+    block = match.group(1)
+    action = ROOT / f".github/actions/verify-{job}/action.yml"
+    if action.exists():
+        block += "\n".join("    " + line for line in action.read_text().splitlines())
+    return block
 
 
 class ParallelVerificationTests(unittest.TestCase):
@@ -45,6 +49,8 @@ class ParallelVerificationTests(unittest.TestCase):
         for path in ("design/view_test.dart", "new/new_test.dart", "designated_test.dart",
                      "benchmarks/cat_log_benchmark_test.dart", "benchmarks/other_test.dart"):
             (root / "example/test" / path).touch()
+        (root / "tools/ci").mkdir(exist_ok=True)
+        shutil.copy2(ROOT / "tools/ci/verify_dart_static.sh", root / "tools/ci/verify_dart_static.sh")
         log = root / "commands.log"
         stub = '''#!/usr/bin/env bash
 set -eu
@@ -160,51 +166,82 @@ esac
         for job, suite in (("native-checks", "native"), ("flutter-checks", "flutter")):
             block = job_source(job)
             self.assertIn("runs-on: macos-26", block)
-            self.assertNotIn("needs:", block)
+            self.assertIn("needs: changes", block)
             self.assertIn("VERIFY_FLUTTER_TERMINAL_SUITE: " + suite, block)
             self.assertNotIn("continue-on-error:", block)
             self.assertIn("tools/verify_flutter_terminal.sh", block)
 
-    def test_existing_required_check_aggregates_both_suites(self):
-        block = job_source("flutter-terminal")
-        self.assertIn("name: Flutter terminal (macos-26)", block)
-        self.assertIn("needs: [native-checks, flutter-checks, example-checks]", block)
+    def test_pr_terminal_lane_keeps_full_checks_separate_and_blocking(self):
+        fast = job_source("flutter-checks")
+        full = job_source("flutter-full")
+        self.assertIn("fast: 'true'", fast)
+        self.assertIn("timeout-minutes: 20", fast)
+        self.assertIn("needs.changes.outputs.full == 'true'", full)
+        self.assertNotIn("continue-on-error", full)
+        script = (ROOT / "tools/ci/verify_flutter_fast.sh").read_text()
+        self.assertIn('set -euo pipefail', script)
+        for command in ('./tools/build_core.sh', 'dart test', 'flutter test'):
+            self.assertIn(command, script)
+        nightly = (ROOT / '.github/workflows/nightly-verify.yml').read_text()
+        self.assertIn('uses: ./.github/actions/verify-flutter-checks', nightly)
+        self.assertNotIn("fast: 'true'", nightly)
+
+    def test_visual_tiers_execute_the_selected_checks(self):
+        pr = WORKFLOW.read_text()
+        action = (ROOT / '.github/actions/verify-flutter-checks/action.yml').read_text()
+        self.assertIn("visual-smoke: ${{ needs.changes.outputs.visual_smoke }}", pr)
+        self.assertIn("full-design: 'false'", job_source('flutter-full'))
+        ui = (ROOT / '.github/actions/verify-ui-contracts/action.yml').read_text()
+        self.assertIn("needs.changes.outputs.flutter == 'true'", job_source('ui-contracts'))
+        widgets = ui.split('  - name: Verify PR widget interactions', 1)[1].split('  - name:', 1)[0]
+        self.assertNotIn("if:", widgets)
+        for target in ('mobile_workspace_alignment', 'SSH failure keeps AI draft and output',
+                       'command menu supports keyboard-only focus', 'structured rule editor'):
+            self.assertIn(target, widgets)
+        smoke = ui.split('  - name: Verify PR visual smoke', 1)[1].split('  - name:', 1)[0]
+        self.assertIn("inputs.visual-smoke == 'true'", smoke)
+        self.assertEqual(smoke.count('flutter test --no-pub'), 2)
+        self.assertIn("if: inputs.fast != 'true' && inputs.full-design == 'true'", action)
+        nightly = (ROOT / '.github/workflows/nightly-verify.yml').read_text()
+        self.assertIn('uses: ./.github/actions/verify-flutter-checks', nightly)
+        self.assertNotIn("full-design: 'false'", nightly)
+
+    def test_pr_gate_rejects_every_failed_cancelled_and_unknown_result(self):
+        block = job_source("pr-gate")
+        self.assertIn("name: PR Gate", block)
         self.assertIn("if: ${{ always() }}", block)
-        self.assertIn("NATIVE_RESULT: ${{ needs.native-checks.result }}", block)
-        self.assertIn("FLUTTER_RESULT: ${{ needs.flutter-checks.result }}", block)
-        self.assertIn("EXAMPLE_RESULT: ${{ needs.example-checks.result }}", block)
-        script = block.split("        run: |\n", 1)[1]
-        script = "\n".join(line[10:] for line in script.splitlines())
-        for native, flutter in itertools.product(("success", "failure", "cancelled", "skipped", ""), repeat=2):
-            with self.subTest(native=native, flutter=flutter):
-                env = dict(os.environ, NATIVE_RESULT=native, FLUTTER_RESULT=flutter, EXAMPLE_RESULT="success")
-                result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], env=env,
+        script = block.split("      run: |\n", 1)[1]
+        script = "\n".join(line[8:] for line in script.splitlines())
+        jobs = re.findall(r"^  ([\w-]+):$", WORKFLOW.read_text().split("jobs:\n", 1)[1], re.M)
+        for name in jobs:
+            if name == "pr-gate":
+                continue
+            self.assertIn("    - " + name + "\n", block)
+            for status in ("success", "skipped", "failure", "cancelled", "abandoned", "", "timed_out"):
+                needs = {j: {"result": "success"} for j in jobs if j != "pr-gate"}
+                needs[name]["result"] = status
+                env = dict(os.environ, NEEDS_JSON=json.dumps(needs))
+                result = subprocess.run(["bash", "-e", "-c", script], env=env,
                                         capture_output=True, text=True, timeout=5)
-                self.assertEqual(result.returncode == 0, native == flutter == "success")
+                expected = status == "success" or (status == "skipped" and name != "changes")
+                self.assertEqual(result.returncode == 0, expected, (name, status, result.stderr))
 
     def test_example_parallel_gate(self):
         self.assertIn("VERIFY_FLUTTER_TERMINAL_EXAMPLE_MODE: only", job_source("example-checks"))
         self.assertIn("VERIFY_FLUTTER_TERMINAL_EXAMPLE_MODE: skip", job_source("flutter-checks"))
+        self.assertIn("needs.changes.outputs.full == 'true'", job_source("example-checks"))
         result, commands = self.run_suite("flutter")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(any("example | flutter | test" in x for x in commands))
-        block = job_source("flutter-terminal")
-        script = "\n".join(line[10:] for line in block.split("        run: |\n", 1)[1].splitlines())
-        for status in ("failure", "cancelled", "skipped", ""):
-            env = dict(os.environ, NATIVE_RESULT="success", FLUTTER_RESULT="success", EXAMPLE_RESULT=status)
-            self.assertNotEqual(subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True).returncode, 0)
 
-    def test_example_single_runner_parallel_contract(self):
+    def test_example_shards_keep_one_flutter_process_per_runner(self):
         block = job_source("example-checks")
-        self.assertNotIn("matrix:", block)
-        self.assertIn("Run Example widget tests with bounded in-job concurrency", block)
-        self.assertIn("python3 tools/ci/run_example_parallel.py --workers 2", block)
-        self.assertIn("needs: [native-checks, flutter-checks, example-checks]", job_source("flutter-terminal"))
+        self.assertIn("fail-fast: false", block)
+        self.assertIn('--shard "$EXAMPLE_SHARD"', block)
         driver = (ROOT / "tools/ci/run_example_parallel.py").read_text()
         for required in ("--no-pub", "--concurrency={workers}", "subprocess.Popen", "proc.wait()", "return code"):
             self.assertIn(required, driver)
         self.assertEqual(driver.count("subprocess.Popen("), 1)
-        self.assertNotIn("tests[i::args.workers]", driver)
 
     def test_timing_wrapper_retains_blocking_steps(self):
         block = job_source("flutter-checks")
@@ -222,20 +259,20 @@ esac
         self.assertIn("id: dependencies\n        run: python3 tools/ci/time_command.py 'Workspace pub get' -- flutter pub get", block)
         for name in ("Verify standalone pub archive", "Run repository verification"):
             segment = block.split("      - name: " + name + "\n", 1)[1].split("      - name:", 1)[0]
-            self.assertIn("if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}", segment)
-        self.assertIn("(steps.visual_baselines.outcome == 'success' || steps.visual_baselines.outcome == 'failure')", block)
+            self.assertIn("if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.fast != 'true' }}", segment)
+        self.assertIn("VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS: '1'", block)
         visual = block.split("      - name: Verify visual baselines\n", 1)[1].split("      - name:", 1)[0]
         self.assertIn("time_command.py 'Visual golden tests' -- flutter test test/design", visual)
         self.assertNotIn("continue-on-error", visual)
-        self.assertNotIn("continue-on-error", job_source("flutter-terminal"))
+        self.assertNotIn("continue-on-error", job_source("flutter-checks"))
 
     def test_candidate_regeneration_requires_explicit_manual_input(self):
         block = job_source("flutter-checks")
         for name in ("Render baseline candidates for review", "Upload baseline candidates"):
             segment = block.split("      - name: " + name + "\n", 1)[1].split("      - name:", 1)[0]
-            self.assertIn("github.event_name == 'workflow_dispatch' && inputs.render_baseline_candidates", segment)
+            self.assertIn("github.event_name == 'workflow_dispatch' && env.RENDER_BASELINE_CANDIDATES == 'true'", segment)
             self.assertIn("steps.visual_baselines.outcome == 'failure'", segment)
-        self.assertIn("type: boolean\n        default: false", WORKFLOW.read_text())
+        self.assertIn("type: boolean\n        default: false", (ROOT / ".github/workflows/nightly-verify.yml").read_text())
         self.assertIn("path: example/test/design/failures/", block)
 
     def test_cache_is_pinned_dependency_only_and_toolchain_scoped(self):

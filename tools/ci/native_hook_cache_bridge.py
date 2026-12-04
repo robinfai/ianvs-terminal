@@ -25,7 +25,7 @@ SAFE_SETTINGS = frozenset({
     cache.FLAG, cache.EPOCH, "GITHUB_ACTIONS", "GITHUB_JOB", "RUSTC_WRAPPER",
     "SCCACHE_PATH", "SCCACHE_GHA_ENABLED", "SCCACHE_GHA_VERSION",
     "SCCACHE_IGNORE_SERVER_IO_ERROR", "SCCACHE_IDLE_TIMEOUT", "CARGO_INCREMENTAL",
-    "CARGO_HOME", "RUSTUP_HOME", "SCCACHE_SERVER_UDS",
+    "CARGO_HOME", "RUSTUP_HOME", "SCCACHE_SERVER_UDS", "SCCACHE_CONF",
 })
 PRESENCE_KEYS = (cache.FLAG, cache.EPOCH, "RUSTC_WRAPPER", "SCCACHE_PATH", "GITHUB_JOB")
 REQUIRED_COMPILER_KEYS = (
@@ -80,7 +80,7 @@ def read_runtime(path: Path, root: Path = ROOT) -> dict:
             or settings.get("GITHUB_JOB") != "flutter-checks"
             or not re.fullmatch(r"[0-9a-f]{64}", settings.get(cache.EPOCH, ""))):
         raise ValueError("invalid compiler-cache runtime configuration")
-    for value in (data["cargo"], settings["RUSTC_WRAPPER"], settings["SCCACHE_PATH"]):
+    for value in (data["cargo"], settings["RUSTC_WRAPPER"], settings["SCCACHE_PATH"], settings["SCCACHE_CONF"]):
         if not isinstance(value, str) or not Path(value).is_absolute():
             raise ValueError("compiler-cache tool path is not absolute")
     return data
@@ -134,7 +134,7 @@ def rustc_command(arguments: list[str], environment: dict[str, str],
 def _server_output(arguments: list[str], environment: dict[str, str]) -> str:
     result = subprocess.run([environment["SCCACHE_PATH"], *arguments],
                             env=environment, check=True, capture_output=True,
-                            text=True, timeout=30)
+                            text=True, timeout=150 if arguments == ["--start-server"] else 30)
     if len(result.stdout) > 65536:
         raise ValueError("oversized sccache setup response")
     return result.stdout
@@ -142,7 +142,7 @@ def _server_output(arguments: list[str], environment: dict[str, str]) -> str:
 
 def start_server(environment: dict[str, str]) -> None:
     # A job-private socket avoids stopping/resetting an unrelated daemon.
-    # --show-stats alone does NOT start a server in sccache v0.16.0.
+    # --show-stats alone does NOT start a server in sccache v0.20.0.
     # Credentials stay in this parent daemon, never in the Hook's runtime file.
     socket_path = Path(environment["SCCACHE_SERVER_UDS"])
     if not socket_path.is_absolute() or os.path.lexists(socket_path):
@@ -179,6 +179,11 @@ def configure(root: Path = ROOT) -> None:
     binary.mkdir(mode=0o700)
     wrapper = directory / "rustc-wrapper"
     runtime_path = directory / "runtime.json"
+    # v0.20.0 retries temporary GHA failures, including its startup health check.
+    # Retain that check; bound startup above its backoff rather than skipping it.
+    server_config = directory / "sccache.toml"
+    server_config.write_text("server_startup_timeout_ms = 120000\n", encoding="utf-8")
+    server_config.chmod(0o600)
     settings = {
         cache.FLAG: "1", cache.EPOCH: epoch, "GITHUB_ACTIONS": "true",
         "GITHUB_JOB": "flutter-checks", "RUSTC_WRAPPER": str(wrapper),
@@ -186,6 +191,7 @@ def configure(root: Path = ROOT) -> None:
         "SCCACHE_GHA_ENABLED": "true", "SCCACHE_GHA_VERSION": "ianvs-flutter-native-v2-" + epoch,
         "SCCACHE_IGNORE_SERVER_IO_ERROR": "1", "SCCACHE_IDLE_TIMEOUT": "0",
         "SCCACHE_SERVER_UDS": str(temporary / "ianvs-hook-cache.sock"),
+        "SCCACHE_CONF": str(server_config),
         "CARGO_HOME": os.environ.get("CARGO_HOME") or str(Path.home() / ".cargo"),
         "RUSTUP_HOME": os.environ.get("RUSTUP_HOME") or str(Path.home() / ".rustup"),
     }
@@ -226,7 +232,12 @@ def rust_count(value: object) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
-def usage_summary(root: Path = ROOT) -> dict:
+def usage_summary(root: Path = ROOT, suite: str = "full") -> dict:
+    # Declare expectations from the lane, never infer them from observed events:
+    # otherwise a missing build could silently remove its own assertion.
+    required = {"full": PACKAGES, "pr-terminal": ("ianvs_pty",)}
+    if suite not in required:
+        raise ValueError("unknown cache verification suite: " + suite)
     path = diagnostics(root) / "bridge-events.jsonl"
     counts: Counter[str] = Counter()
     eligible: Counter[str] = Counter()
@@ -252,7 +263,7 @@ def usage_summary(root: Path = ROOT) -> dict:
                         eligible[package] += 1
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         errors.append("missing_or_invalid_bridge_events")
-    for package in PACKAGES:
+    for package in required[suite]:
         if bridged[package] == 0 or eligible[package] == 0:
             errors.append("no_real_compiler_routing_for_" + package)
     snapshot = cache.cache_snapshot()
@@ -265,7 +276,8 @@ def usage_summary(root: Path = ROOT) -> dict:
     misses = rust_count(counters.get("cache_misses"))
     if hits is None or misses is None or hits + misses <= 0:
         errors.append("no_cacheable_rust_requests")
-    return {"schema_version": 1, "passed": not errors, "errors": errors,
+    return {"schema_version": 1, "suite": suite, "required_packages": list(required[suite]),
+            "passed": not errors, "errors": errors,
             "decisions": dict(counts), "cargo_invocations": dict(bridged),
             "eligible_requests": dict(eligible), "compiler_cache": snapshot,
             "note": "Routing evidence only; cold/warm speedup is not established."}
@@ -279,10 +291,10 @@ def main(arguments: list[str]) -> int:
     if arguments == ["configure"]:
         configure()
         return 0
-    if arguments == ["verify"]:
+    if arguments == ["verify"] or (len(arguments) == 3 and arguments[:2] == ["verify", "--suite"]):
         if os.environ.get(cache.FLAG) != "1" or os.environ.get("GITHUB_JOB") != "flutter-checks":
             raise RuntimeError("cache usage gate invoked without its configured pilot")
-        result = usage_summary()
+        result = usage_summary(suite=arguments[2] if len(arguments) == 3 else "full")
         diagnostics().mkdir(parents=True, exist_ok=True)
         (diagnostics() / "usage.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(result, sort_keys=True))
