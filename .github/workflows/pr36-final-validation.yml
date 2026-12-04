@@ -1,20 +1,288 @@
-name: PR 36 final static validation
-on:
+name: PR 36 Nightly matrix validation
+'on':
   push:
-    branches: ['ci/pr36-final-validation']
+    branches: [ci/pr36-final-validation]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  IANVS_NATIVE_HOOK_CACHE: ${{ vars.IANVS_NATIVE_HOOK_CACHE }}
 jobs:
-  policy:
+  changes:
+    name: Select affected checks
+    env:
+      VERIFY_FULL_MATRIX: '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    outputs:
+      flutter: ${{ steps.paths.outputs.flutter }}
+      native: ${{ steps.paths.outputs.native }}
+      backend: ${{ steps.paths.outputs.backend }}
+      macos: ${{ steps.paths.outputs.macos }}
+      ios: ${{ steps.paths.outputs.ios }}
+      ssh: ${{ steps.paths.outputs.ssh }}
+      zmodem: ${{ steps.paths.outputs.zmodem }}
+      windows: ${{ steps.paths.outputs.windows }}
+      macos_native: ${{ steps.paths.outputs.macos_native }}
+      full: ${{ steps.paths.outputs.full }}
     steps:
-      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
-        with:
-          ref: ed7caa86facae771f681e19c877d728e79081445
-          fetch-depth: 0
-          persist-credentials: false
-      - run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
-      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -color
-      - run: bash -n tools/ci/verify_flutter_fast.sh
-      - run: git diff --check ea5b5ab93e4faab39aab67aa3ff54506cf355781 HEAD
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Validate CI policy
+      run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
+    - id: paths
+      run: python3 tools/ci/changed_jobs.py
+    timeout-minutes: 5
+  native-fast:
+    name: Rust and Go checks (Linux, ${{ matrix.check }})
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [core, completion, terminal, zmodem, backend]
+    env:
+      NATIVE_FAST_CHECK: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-native-fast
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  dart-fast:
+    name: Dart and Flutter checks (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-dart-fast
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  flutter-checks:
+    name: Flutter terminal (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      VERIFY_FLUTTER_TERMINAL_SKIP_MACOS_INTEGRATION: '1'
+      VERIFY_FLUTTER_TERMINAL_SUITE: flutter
+      VERIFY_FLUTTER_TERMINAL_EXAMPLE_MODE: skip
+      IANVS_CI_NATIVE_METRICS: '1'
+      VERIFY_FLUTTER_TERMINAL_SKIP_STATIC: '1'
+      RENDER_BASELINE_CANDIDATES: 'false'
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-flutter-checks
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  native-checks:
+    name: Rust native and bindings (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      VERIFY_FLUTTER_TERMINAL_SUITE: native
+      VERIFY_FLUTTER_TERMINAL_SKIP_MACOS_INTEGRATION: '1'
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-native-checks
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  ssh-openssh:
+    name: Rust SSH authentication, jumps, and forwarding
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-ssh-openssh
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  backend-mysql-contract:
+    name: Go API and store contracts (MySQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ianvs-ci-root
+        ports:
+        - 3306:3306
+        options: --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pianvs-ci-root" --health-interval=5s --health-timeout=3s
+          --health-retries=20
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-backend-mysql-contract
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  zmodem-openssh:
+    name: ZMODEM OpenSSH round trip (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - arch: amd64
+          runner: ubuntu-24.04
+        - arch: arm64
+          runner: ubuntu-24.04-arm
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-zmodem-openssh
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  zmodem-unsupported-platform:
+    name: ZMODEM fail closed (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-zmodem-unsupported-platform
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  example-checks:
+    name: Example widget tests (macos-26, shard ${{ matrix.shard }})
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      VERIFY_FLUTTER_TERMINAL_SUITE: flutter
+      VERIFY_FLUTTER_TERMINAL_EXAMPLE_MODE: only
+      VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS: '1'
+      VERIFY_FLUTTER_TERMINAL_SKIP_MACOS_INTEGRATION: '1'
+      EXAMPLE_SHARD: ${{ matrix.shard }}
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-example-checks
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+        - 0
+        - 1
+        - 2
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+    continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+  macos-app:
+    name: macOS app integration and release (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-macos-app
+    env:
+      VERIFY_APPLE_FULL: '1'
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  ios-terminal:
+    name: iOS simulator and device (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-ios-terminal
+    env:
+      VERIFY_APPLE_FULL: '1'
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  release-preflight:
+    name: Release preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Check out the verified commit
+      uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: 232875765d5bffd2e524593a4680e0db91ea686d
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Run release guardrails with offline credentials fixtures
+      run: |
+        python3 -m unittest discover -s tools/release -p 'test_preflight.py'
+        python3 tools/release/preflight.py --version 0.1.5
+        version="1.1.$(git rev-list --count HEAD)"
+        if output=$(python3 tools/release/preflight.py --version "$version" --credentials 2>&1); then
+          echo 'Unexpected success for candidate without stable release notes'
+          exit 1
+        fi
+        echo "$output"
+        test "$output" = "Missing non-empty release notes: docs/release/$version.md"
