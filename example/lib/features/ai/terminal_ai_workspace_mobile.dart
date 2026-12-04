@@ -825,7 +825,9 @@ extension _TerminalAiMobilePresentation on _TerminalAiWorkspaceState {
                     child: editing && !short
                         ? Row(
                             children: [
-                              SizedBox(width: ComposerIntentMenu.slotWidth),
+                              const SizedBox(
+                                width: ComposerIntentMenu.slotWidth,
+                              ),
                               Expanded(
                                 child: Wrap(
                                   alignment: WrapAlignment.end,
@@ -847,6 +849,8 @@ extension _TerminalAiMobilePresentation on _TerminalAiWorkspaceState {
                   ),
                 ],
               ),
+              // Both rows reserve this slot. Keeping a single anchor mounted
+              // lets an open menu follow the keyboard without losing focus.
               SizedBox(
                 width: ComposerIntentMenu.slotWidth,
                 height: 44,

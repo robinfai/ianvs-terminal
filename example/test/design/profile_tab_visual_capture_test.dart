@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:app/features/profiles/profile_editor.dart';
 import 'package:app/features/profiles/profile_models.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
+import 'package:app/ui/components/app_dropdown_form_field.dart';
 import 'package:app/ui/foundation/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,7 +115,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('添加规则'));
     await tester.pumpAndSettle();
-    final dropdown = find.byType(DropdownButtonFormField<String>).hitTestable();
+    final dropdown = find.byType(AppDropdownFormField<String>).hitTestable();
     final pattern = find.byType(TextFormField).last;
     expect(
       tester.getTopLeft(pattern).dy - tester.getBottomLeft(dropdown).dy,

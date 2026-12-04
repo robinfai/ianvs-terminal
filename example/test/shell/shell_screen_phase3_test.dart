@@ -714,6 +714,8 @@ void main() {
       expect(find.byKey(const Key('profiles-search-field')), findsOneWidget);
       expect(find.text('Local Shell'), findsWidgets);
       expect(find.text('SSH'), findsOneWidget);
+      expect(find.text('xterm-256color'), findsOneWidget);
+      expect(find.text('${localProfile.scrollbackLines}'), findsOneWidget);
       expect(find.byKey(const Key('profile-tag-local')), findsOneWidget);
       await tester.tap(find.byKey(const Key('profile-entry-ssh')));
       await tester.pumpAndSettle();

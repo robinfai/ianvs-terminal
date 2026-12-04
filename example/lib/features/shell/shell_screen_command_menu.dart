@@ -210,7 +210,9 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
                                 prefixIcon: const Icon(Icons.search_rounded),
                                 hintText: context.l10n.searchActions,
                                 suffixIcon: FocusTraversalOrder(
-                                  order: const NumericFocusOrder(1000),
+                                  order: const NumericFocusOrder(
+                                    double.maxFinite,
+                                  ),
                                   child: _buildSheetCloseButton(
                                     tooltip: context.l10n.closeCommandPalette,
                                     onPressed: () =>
