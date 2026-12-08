@@ -9074,6 +9074,30 @@ abstract class AppLocalizations {
   /// **'Enter a matching pattern.'**
   String get profileSwitchPatternRequired;
 
+  /// No description provided for @profileTagLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {count} tags or fewer.'**
+  String profileTagLimit(int count);
+
+  /// No description provided for @profileArgumentLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {count} arguments or fewer.'**
+  String profileArgumentLimit(int count);
+
+  /// No description provided for @profileFallbackLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {count} fallback fonts or fewer.'**
+  String profileFallbackLimit(int count);
+
+  /// No description provided for @profileEnvironmentLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {count} environment variables or fewer.'**
+  String profileEnvironmentLimit(int count);
+
   /// No description provided for @profileTriggerLimit.
   ///
   /// In en, this message translates to:
@@ -9379,6 +9403,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back up and repair terminal settings'**
   String get syncRepairTerminal;
+
+  /// No description provided for @sshPersistentConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'No client timeout'**
+  String get sshPersistentConnection;
+
+  /// No description provided for @sshUnlimitedRetries.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited'**
+  String get sshUnlimitedRetries;
 }
 
 class _AppLocalizationsDelegate

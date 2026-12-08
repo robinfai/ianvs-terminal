@@ -117,9 +117,14 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
       pageBuilder: (_, _, _) {
         return SafeArea(
           child: Align(
-            alignment: Alignment.topRight,
+            alignment: Alignment.topCenter,
             child: Padding(
-              padding: const EdgeInsets.only(top: 10, right: 14),
+              padding: EdgeInsets.fromLTRB(
+                14,
+                MediaQuery.sizeOf(context).height * .14,
+                14,
+                10,
+              ),
               child: commandMenu(),
             ),
           ),
@@ -877,7 +882,7 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
         if (currentSessionId == null) {
           return;
         }
-        _openSearch();
+        _toggleSearch();
         return;
 
       case TerminalActionId.defaults:

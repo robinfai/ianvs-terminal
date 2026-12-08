@@ -290,12 +290,18 @@ void main() {
       final root = await Directory.systemTemp.createTemp(
         'ianvs-sftp-recovery-test-',
       );
-      final platform = _TestSftpFileActionPlatform(root);
+      final watch = StreamController<FileSystemEvent>();
+      final platform = _TestSftpFileActionPlatform(
+        root,
+        watchStream: watch.stream,
+      );
       final actions = SftpFileActions(
         platform: platform,
         settleDelay: const Duration(milliseconds: 5),
       );
       addTearDown(() async {
+        actions.dispose();
+        await watch.close();
         if (await root.exists()) {
           await root.delete(recursive: true);
         }
@@ -313,6 +319,8 @@ void main() {
       );
 
       await File(localPath).writeAsString('unsynced', flush: true);
+      // Each new save starts its own retry budget. Deliver exactly one save.
+      watch.add(FileSystemModifyEvent(localPath, false, true));
       await _waitUntil(
         () => actions.unresolvedFailuresForSession('session-1').isNotEmpty,
       );

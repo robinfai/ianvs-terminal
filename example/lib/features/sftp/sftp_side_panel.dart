@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import '../../ui/app_ui.dart';
 import '../sessions/session_controller.dart';
 import '../terminal/terminal.dart' as terminal;
 import 'sftp_file_actions.dart';
+import 'sftp_image_preview.dart';
 
 final sftpDirectoryDataSourceProvider = Provider<SftpDirectoryDataSource>((
   ref,
@@ -54,8 +57,19 @@ final class SftpDirectoryLoadOperation {
   }
 }
 
+abstract interface class SftpRenameDataSource {
+  Future<void> renameEntry(
+    SftpSessionTarget target,
+    String source,
+    String destination,
+  );
+}
+
 class TerminalRuntimeSftpDirectoryDataSource
-    implements SftpDirectoryDataSource, SftpFileDataSource {
+    implements
+        SftpDirectoryDataSource,
+        SftpFileDataSource,
+        SftpRenameDataSource {
   const TerminalRuntimeSftpDirectoryDataSource(this.runtime);
 
   final terminal.TerminalRuntimeController runtime;
@@ -171,6 +185,24 @@ class TerminalRuntimeSftpDirectoryDataSource
         request.remotePath,
         isDirectory: request.isDirectory,
         contextId: request.target.contextId,
+      ),
+    );
+  }
+
+  @override
+  Future<void> renameEntry(
+    SftpSessionTarget target,
+    String source,
+    String destination,
+  ) {
+    _checkTarget(target);
+    return _translateFileOperation(
+      target,
+      runtime.renameSftpEntry(
+        target.sessionId,
+        source,
+        destination,
+        contextId: target.contextId,
       ),
     );
   }
@@ -549,7 +581,7 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
   @override
   void dispose() {
     _loadOperation?.cancel();
-    _directoryClickGuard?.cancel();
+
     unawaited(_fileActionSubscription?.cancel());
     unawaited(_busySubscription?.cancel());
     super.dispose();
@@ -560,14 +592,7 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
   }
 
   int _locationRevision = 0;
-  Timer? _directoryClickGuard;
-
-  void _openDirectory(String name) {
-    if (_directoryClickGuard?.isActive ?? false) return;
-    _directoryClickGuard = Timer(const Duration(milliseconds: 500), () {});
-    _openPath(_childSftpPath(_path, name));
-  }
-
+  String _filter = '';
   bool _locationIsCurrent(int revision) =>
       mounted && revision == _locationRevision;
 
@@ -580,15 +605,17 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
   }
 
   void _openPath(String path) {
+    if (_path == _normalizeSftpPath(path)) return;
     setState(() {
       _locationRevision++;
+      _filter = '';
       _path = _normalizeSftpPath(path);
       _reload();
     });
   }
 
   bool _uploading = false;
-  Future<void> _uploadFile() async {
+  Future<void> _uploadFile([XFile? droppedFile]) async {
     if (_uploading) return;
     final source = _fileDataSource;
     if (source == null) return;
@@ -597,7 +624,8 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
     final directory = _path;
     setState(() => _uploading = true);
     try {
-      final file = await (widget.pickUploadFile?.call() ?? openFile());
+      final file =
+          droppedFile ?? await (widget.pickUploadFile?.call() ?? openFile());
       if (!mounted || file == null || !_locationIsCurrent(revision)) return;
       if (file.name.isEmpty ||
           file.name.contains('/') ||
@@ -609,25 +637,29 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
       // Upload may overwrite an existing remote file. Make the destination explicit.
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text(
-            Localizations.localeOf(context).languageCode == 'zh'
-                ? '上传文件'
-                : 'Upload file',
-          ),
-          content: Text(
+        builder: (context) => AppDialogScaffold(
+          width: 440,
+          title: Localizations.localeOf(context).languageCode == 'zh'
+              ? '上传文件'
+              : 'Upload file',
+          body: Text(
             '$remotePath\n${Localizations.localeOf(context).languageCode == 'zh' ? '如果同名文件已存在，将被替换。' : 'An existing file with this name will be replaced.'}',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(MaterialLocalizations.of(context).okButtonLabel),
-            ),
-          ],
+          footer: OverflowBar(
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(
+                  MaterialLocalizations.of(context).cancelButtonLabel,
+                ),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(MaterialLocalizations.of(context).okButtonLabel),
+              ),
+            ],
+          ),
         ),
       );
       if (confirmed != true || !_locationIsCurrent(revision)) return;
@@ -647,25 +679,56 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
       );
       if (mounted && _locationIsCurrent(revision)) {
         _refresh();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.sftpUploaded(file.name))),
-        );
+        _showMessage(context.l10n.sftpUploaded(file.name));
       }
-    } on Object {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              Localizations.localeOf(context).languageCode == 'zh'
-                  ? '上传失败，请检查连接后重试。'
-                  : 'Upload failed. Check the connection and try again.',
-            ),
-          ),
-        );
+    } on Object catch (error) {
+      if (mounted && _locationIsCurrent(revision)) {
+        final prefix = Localizations.localeOf(context).languageCode == 'zh'
+            ? '上传失败'
+            : 'Upload failed';
+        _showMessage('$prefix: $error', failed: true);
       }
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
+  }
+
+  Future<void> _openFile(SftpDirectoryEntry entry) async {
+    if (!isSftpPreviewImage(entry.name)) return _downloadFile(entry);
+    final source = _fileDataSource;
+    if (source == null) return;
+    final revision = _locationRevision;
+    final target = widget.target;
+    final remotePath = _childSftpPath(_path, entry.name);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => SftpImagePreview(
+        name: entry.name,
+        load: () async {
+          _requireLocation(revision);
+          final temporary = await Directory.systemTemp.createTemp(
+            'trail-image-',
+          );
+          try {
+            final file = File('${temporary.path}/preview');
+            await source.downloadFile(
+              SftpFileTransferRequest(
+                target: target,
+                remotePath: remotePath,
+                localPath: file.path,
+              ),
+            );
+            _requireLocation(revision);
+            return await file.readAsBytes();
+          } finally {
+            await temporary.delete(recursive: true);
+          }
+        },
+        onDownload: () async {
+          if (_locationIsCurrent(revision)) await _downloadFile(entry);
+        },
+      ),
+    );
   }
 
   Future<void> _downloadFile(SftpDirectoryEntry entry) async {
@@ -798,6 +861,16 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
             enabled: _fileDataSource != null,
             child: Text(context.l10n.createDirectory),
           ),
+        if (widget.dataSource is SftpRenameDataSource)
+          PopupMenuItem(
+            value: _SftpEntryMenuAction.rename,
+            enabled: !isBusy,
+            child: Text(
+              Localizations.localeOf(context).languageCode == 'zh'
+                  ? '重命名'
+                  : 'Rename',
+            ),
+          ),
         if (_fileDataSource != null)
           PopupMenuItem<_SftpEntryMenuAction>(
             key: const Key('sftp-context-delete'),
@@ -822,8 +895,73 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
         await _editLocally(entry);
       case _SftpEntryMenuAction.createDirectory:
         await _createDirectory();
+      case _SftpEntryMenuAction.rename:
+        await _renameEntry(entry, revision, remotePath);
       case _SftpEntryMenuAction.delete:
         await _deleteEntry(entry);
+    }
+  }
+
+  Future<void> _renameEntry(
+    SftpDirectoryEntry entry,
+    int revision,
+    String source,
+  ) async {
+    final target = widget.target;
+    final backend = widget.dataSource as SftpRenameDataSource;
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    var name = entry.name;
+    final next = await showDialog<String>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, refresh) => AppDialogScaffold(
+          width: 440,
+          title: zh ? '重命名' : 'Rename',
+          body: TextFormField(
+            initialValue: entry.name,
+            autofocus: true,
+            decoration: InputDecoration(labelText: context.l10n.name),
+            onChanged: (value) => refresh(() => name = value),
+          ),
+          footer: OverflowBar(
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: Text(context.l10n.cancel),
+              ),
+              FilledButton(
+                onPressed:
+                    name.trim().isEmpty ||
+                        name == entry.name ||
+                        name.contains('/') ||
+                        name.contains('\u0000') ||
+                        name == '.' ||
+                        name == '..'
+                    ? null
+                    : () => Navigator.pop(dialog, name),
+                child: Text(zh ? '重命名' : 'Rename'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (next == null || !_locationIsCurrent(revision)) return;
+    final destination = _childSftpPath(_path, next);
+    try {
+      await widget.fileActions.runRemoteOperation(
+        sessionId: target.operationScopeId,
+        remotePath: source,
+        operation: () {
+          _requireLocation(revision);
+          return backend.renameEntry(target, source, destination);
+        },
+      );
+      if (_locationIsCurrent(revision)) _refresh();
+    } on Object catch (error) {
+      if (_locationIsCurrent(revision)) {
+        _showMessage(error.toString(), failed: true);
+      }
     }
   }
 
@@ -903,9 +1041,10 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
             }
           }
 
-          return AlertDialog(
-            title: Text(context.l10n.createDirectory),
-            content: Column(
+          return AppDialogScaffold(
+            width: 440,
+            title: context.l10n.createDirectory,
+            body: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
@@ -931,19 +1070,22 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
                   ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: submitting
-                    ? null
-                    : () => Navigator.of(dialogContext).pop(),
-                child: Text(context.l10n.cancel),
-              ),
-              FilledButton(
-                key: const Key('sftp-create-directory-confirm'),
-                onPressed: submitting || name.trim().isEmpty ? null : submit,
-                child: Text(context.l10n.create),
-              ),
-            ],
+            footer: OverflowBar(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: submitting
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
+                  child: Text(context.l10n.cancel),
+                ),
+                FilledButton(
+                  key: const Key('sftp-create-directory-confirm'),
+                  onPressed: submitting || name.trim().isEmpty ? null : submit,
+                  child: Text(context.l10n.create),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -960,24 +1102,29 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
     }
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(dialogContext.l10n.deleteNamedItemQuestion(entry.name)),
-        content: Text(
+      builder: (dialogContext) => AppDialogScaffold(
+        width: 440,
+        title: dialogContext.l10n.deleteNamedItemQuestion(entry.name),
+        body: Text(
           entry.isDirectory
               ? dialogContext.l10n.directoryMustBeEmpty
               : dialogContext.l10n.remoteFileDeletedPermanently,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(dialogContext.l10n.cancel),
-          ),
-          FilledButton(
-            key: const Key('sftp-delete-confirm'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(dialogContext.l10n.delete),
-          ),
-        ],
+        footer: OverflowBar(
+          spacing: 8,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(dialogContext.l10n.cancel),
+            ),
+            AppActionButton(
+              tone: AppActionTone.danger,
+              key: const Key('sftp-delete-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              label: dialogContext.l10n.delete,
+            ),
+          ],
+        ),
       ),
     );
     if (!_locationIsCurrent(revision) || confirmed != true) {
@@ -1024,7 +1171,7 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
   @override
   Widget build(BuildContext context) {
     final palette = context.appTheme;
-    return FocusTraversalGroup(
+    final panel = FocusTraversalGroup(
       child: CallbackShortcuts(
         bindings: <ShortcutActivator, VoidCallback>{
           const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
@@ -1053,13 +1200,52 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
                         : _createDirectory,
                   ),
                   Divider(height: 1, thickness: 1, color: palette.border),
-                  _SftpPathToolbar(
-                    path: _path,
-                    onGoHome: _path == '/' ? null : () => _openPath('/'),
-                    onGoUp: _path == '/'
-                        ? null
-                        : () => _openPath(_parentSftpPath(_path)),
-                    onRefresh: _refresh,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final showFilter = !context.usesMobileNavigation;
+                      final inline = showFilter && constraints.maxWidth >= 560;
+                      final filter = showFilter
+                          ? TextField(
+                              key: ValueKey(('sftp-filter', _path)),
+                              decoration: InputDecoration(
+                                prefixIcon: const Icon(Icons.filter_list),
+                                hintText:
+                                    Localizations.localeOf(
+                                          context,
+                                        ).languageCode ==
+                                        'zh'
+                                    ? '筛选当前目录'
+                                    : 'Filter this directory',
+                              ),
+                              onChanged: (value) =>
+                                  setState(() => _filter = value),
+                            )
+                          : null;
+                      final toolbar = _SftpPathToolbar(
+                        path: _path,
+                        onPath: _openPath,
+                        onGoHome: _path == '/' ? null : () => _openPath('/'),
+                        onGoUp: _path == '/'
+                            ? null
+                            : () => _openPath(_parentSftpPath(_path)),
+                        onRefresh: _refresh,
+                        trailing: inline
+                            ? SizedBox(width: 220, child: filter)
+                            : null,
+                      );
+                      return Column(
+                        children: [
+                          toolbar,
+                          if (filter != null && !inline)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: filter,
+                            ),
+                        ],
+                      );
+                    },
                   ),
                   Divider(height: 1, thickness: 1, color: palette.border),
                   Expanded(
@@ -1081,8 +1267,9 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
                           onCreateDirectory: _fileDataSource == null
                               ? null
                               : _createDirectory,
-                          onOpenDirectory: _openDirectory,
-                          onDownloadFile: _downloadFile,
+                          onOpenDirectory: _openPath,
+                          filter: _filter,
+                          onDownloadFile: _openFile,
                           onShowContextMenu: _showEntryMenu,
                           busyPaths: _busyPaths,
                           isRemotePathBusy: (remotePath) =>
@@ -1105,6 +1292,36 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
           ),
         ),
       ),
+    );
+    if (context.usesMobileNavigation || _fileDataSource == null) return panel;
+    return DropTarget(
+      onDragDone: (details) async {
+        final revision = _locationRevision;
+        for (final file in details.files) {
+          if (!_locationIsCurrent(revision)) return;
+          if (file is! DropItemFile) continue;
+          final bookmark = file.extraAppleBookmark;
+          var scoped = false;
+          try {
+            if (bookmark != null && bookmark.isNotEmpty) {
+              scoped = await DesktopDrop.instance
+                  .startAccessingSecurityScopedResource(bookmark: bookmark);
+            }
+            if (_locationIsCurrent(revision)) await _uploadFile(file);
+          } on Object catch (error) {
+            if (_locationIsCurrent(revision)) {
+              _showMessage(error.toString(), failed: true);
+            }
+          } finally {
+            if (scoped && bookmark != null) {
+              await DesktopDrop.instance.stopAccessingSecurityScopedResource(
+                bookmark: bookmark,
+              );
+            }
+          }
+        }
+      },
+      child: panel,
     );
   }
 }
@@ -1131,7 +1348,7 @@ class _SftpPanelHeader extends StatelessWidget {
       tooltip: mobile ? context.l10n.mobileBack : context.l10n.closeSftpPanel,
       onPressed: onClose,
       icon: Icon(
-        mobile ? Icons.arrow_back_ios_new_rounded : Icons.close_rounded,
+        mobile ? Icons.chevron_left : Icons.close_rounded,
         semanticLabel: mobile
             ? context.l10n.mobileBack
             : context.l10n.closeSftpPanel,
@@ -1232,12 +1449,16 @@ class _SftpPanelHeader extends StatelessWidget {
 class _SftpPathToolbar extends StatelessWidget {
   const _SftpPathToolbar({
     required this.path,
+    required this.onPath,
     required this.onGoHome,
     required this.onGoUp,
     required this.onRefresh,
+    this.trailing,
   });
 
+  final Widget? trailing;
   final String path;
+  final ValueChanged<String> onPath;
   final VoidCallback? onGoHome;
   final VoidCallback? onGoUp;
   final VoidCallback onRefresh;
@@ -1321,24 +1542,18 @@ class _SftpPathToolbar extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            const Icon(Icons.unfold_more_rounded, size: 18),
+                            Icon(
+                              Icons.unfold_more_rounded,
+                              size: 18,
+                              color: palette.textMuted,
+                            ),
                           ],
                         ),
                       ),
                     )
-                  : Tooltip(
-                      message: path,
-                      child: SelectableText(
-                        path,
-                        key: const Key('sftp-current-path'),
-                        maxLines: 1,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: palette.textMuted,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ),
+                  : _DesktopPathField(path: path, onPath: onPath),
             ),
+            ?trailing,
             IconButton(
               key: const Key('sftp-refresh'),
               tooltip: context.l10n.refreshRemoteDirectory,
@@ -1351,6 +1566,73 @@ class _SftpPathToolbar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DesktopPathField extends StatefulWidget {
+  const _DesktopPathField({required this.path, required this.onPath});
+  final String path;
+  final ValueChanged<String> onPath;
+  @override
+  State<_DesktopPathField> createState() => _DesktopPathFieldState();
+}
+
+class _DesktopPathFieldState extends State<_DesktopPathField> {
+  bool _editing = false;
+  @override
+  Widget build(BuildContext context) {
+    if (_editing) {
+      return TextFormField(
+        initialValue: widget.path,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: context.l10n.sftpCurrentDirectory,
+          suffixIcon: IconButton(
+            tooltip: context.l10n.cancel,
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _editing = false),
+          ),
+        ),
+        onFieldSubmitted: (path) {
+          if (!path.startsWith('/')) return;
+          widget.onPath(path);
+          setState(() => _editing = false);
+        },
+      );
+    }
+    final segments = widget.path
+        .split('/')
+        .where((part) => part.isNotEmpty)
+        .toList();
+    return Row(
+      children: [
+        Expanded(
+          child: GestureDetector(
+            onDoubleTap: () => setState(() => _editing = true),
+            child: SingleChildScrollView(
+              key: const Key('sftp-current-path'),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  if (segments.isEmpty) const Text('/'),
+                  for (var i = 0; i < segments.length; i++)
+                    TextButton(
+                      onPressed: () =>
+                          widget.onPath('/${segments.take(i + 1).join('/')}'),
+                      child: Text('/${segments[i]}'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: context.l10n.sftpCurrentDirectory,
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: () => setState(() => _editing = true),
+        ),
+      ],
     );
   }
 }
@@ -1442,6 +1724,7 @@ class _SftpDirectoryList extends StatelessWidget {
   const _SftpDirectoryList({
     required this.snapshot,
     required this.onOpenDirectory,
+    required this.filter,
     required this.onDownloadFile,
     required this.onShowContextMenu,
     required this.busyPaths,
@@ -1454,6 +1737,7 @@ class _SftpDirectoryList extends StatelessWidget {
   final VoidCallback? onCreateDirectory;
   final SftpDirectorySnapshot snapshot;
   final ValueChanged<String> onOpenDirectory;
+  final String filter;
   final ValueChanged<SftpDirectoryEntry> onDownloadFile;
   final Future<void> Function(SftpDirectoryEntry entry, Offset position)
   onShowContextMenu;
@@ -1464,13 +1748,20 @@ class _SftpDirectoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entries = snapshot.entries.toList()
-      ..sort((left, right) {
-        if (left.isDirectory != right.isDirectory) {
-          return left.isDirectory ? -1 : 1;
-        }
-        return left.name.toLowerCase().compareTo(right.name.toLowerCase());
-      });
+    final entries =
+        snapshot.entries
+            .where(
+              (entry) => entry.name.toLowerCase().contains(
+                filter.trim().toLowerCase(),
+              ),
+            )
+            .toList()
+          ..sort((left, right) {
+            if (left.isDirectory != right.isDirectory) {
+              return left.isDirectory ? -1 : 1;
+            }
+            return left.name.toLowerCase().compareTo(right.name.toLowerCase());
+          });
     if (entries.isEmpty) {
       return Center(
         child: SingleChildScrollView(
@@ -1479,7 +1770,9 @@ class _SftpDirectoryList extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                context.l10n.remoteDirectoryEmpty,
+                filter.isEmpty
+                    ? context.l10n.remoteDirectoryEmpty
+                    : '${MaterialLocalizations.of(context).searchFieldLabel} · 0',
                 textAlign: TextAlign.center,
               ),
               if (onCreateDirectory != null) ...[
@@ -1501,23 +1794,43 @@ class _SftpDirectoryList extends StatelessWidget {
         key: const Key('sftp-directory-list'),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         itemCount: entries.length,
-        separatorBuilder: (context, _) => const SizedBox(height: 6),
+        separatorBuilder: (context, _) => ColoredBox(
+          color: context.groupedSurface,
+          child: const Divider(
+            height: .5,
+            thickness: .5,
+            indent: 16,
+            endIndent: 16,
+          ),
+        ),
         itemBuilder: (context, index) {
           final entry = entries[index];
           final remotePath = _childSftpPath(parentPath, entry.name);
-          return _SftpDirectoryRow(
-            entry: entry,
-            highlighted: entry.name == highlightedName,
-            busy:
-                busyPaths.contains(remotePath) || isRemotePathBusy(remotePath),
-            onOpen: () {
-              if (entry.isDirectory) {
-                onOpenDirectory(entry.name);
-              } else if (entry.isFile) {
-                onDownloadFile(entry);
-              }
-            },
-            onShowContextMenu: (position) => onShowContextMenu(entry, position),
+          return Material(
+            color: context.groupedSurface,
+            borderRadius: BorderRadius.vertical(
+              top: index == 0 ? const Radius.circular(13) : Radius.zero,
+              bottom: index == entries.length - 1
+                  ? const Radius.circular(13)
+                  : Radius.zero,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: _SftpDirectoryRow(
+              entry: entry,
+              highlighted: entry.name == highlightedName,
+              busy:
+                  busyPaths.contains(remotePath) ||
+                  isRemotePathBusy(remotePath),
+              onOpen: () {
+                if (entry.isDirectory) {
+                  onOpenDirectory(_childSftpPath(parentPath, entry.name));
+                } else if (entry.isFile) {
+                  onDownloadFile(entry);
+                }
+              },
+              onShowContextMenu: (position) =>
+                  onShowContextMenu(entry, position),
+            ),
           );
         },
       ),
@@ -1554,7 +1867,7 @@ class _SftpDirectoryRow extends StatelessWidget {
     }
 
     final icon = switch (entry.kind) {
-      SftpDirectoryEntryKind.directory => Icons.folder_rounded,
+      SftpDirectoryEntryKind.directory => Icons.folder_outlined,
       SftpDirectoryEntryKind.file => Icons.insert_drive_file_outlined,
       SftpDirectoryEntryKind.symbolicLink => Icons.link_rounded,
       SftpDirectoryEntryKind.other => Icons.description_outlined,
@@ -1572,7 +1885,7 @@ class _SftpDirectoryRow extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: busy
             ? null
-            : mobile && entry.isFile
+            : mobile && entry.isFile && !isSftpPreviewImage(entry.name)
             ? showMenu
             : onOpen,
         onSecondaryTapDown: (details) =>
@@ -1584,9 +1897,13 @@ class _SftpDirectoryRow extends StatelessWidget {
           selected: highlighted,
           selectedTileColor: palette.selected,
           enabled: !busy,
-          minTileHeight: mobile ? 52 : 32,
+          minTileHeight: mobile ? 56 : 44,
           contentPadding: EdgeInsets.symmetric(horizontal: palette.spacing.lg),
-          leading: Icon(icon, size: 19, color: palette.accent),
+          leading: Icon(
+            icon,
+            size: 19,
+            color: entry.isDirectory ? palette.accent : palette.textMuted,
+          ),
           title: Text(
             entry.name,
             semanticsLabel: '',
@@ -1630,24 +1947,18 @@ class _SftpDirectoryRow extends StatelessWidget {
           focusColor: palette.selected.withValues(alpha: 0.72),
           onTap: busy
               ? null
-              : mobile && entry.isFile
+              : mobile && entry.isFile && !isSftpPreviewImage(entry.name)
               ? showMenu
               : onOpen,
         ),
       ),
     );
-    return mobile
-        ? Material(
-            color: context.groupedSurface,
-            borderRadius: BorderRadius.circular(context.appTheme.radius.lg),
-            clipBehavior: Clip.antiAlias,
-            child: row,
-          )
-        : MergeSemantics(child: row);
+    return mobile ? row : MergeSemantics(child: row);
   }
 }
 
 enum _SftpEntryMenuAction {
+  rename,
   copyFullPath,
   download,
   editLocally,

@@ -162,14 +162,29 @@ class _SavedRecordingsShelf extends StatelessWidget {
       tooltip: mobile ? context.l10n.mobileBack : context.l10n.close,
       onPressed: onClose,
       icon: Icon(
-        mobile ? Icons.arrow_back_ios_new_rounded : Icons.close_rounded,
+        mobile ? Icons.chevron_left : Icons.close_rounded,
         semanticLabel: mobile ? context.l10n.mobileBack : context.l10n.close,
       ),
     );
+    final tools = [
+      IconButton(
+        key: const Key('recording-library-retention'),
+        tooltip: context.l10n.recordingRetentionTitle,
+        onPressed: selectionLoading ? null : onRetention,
+        icon: const Icon(Icons.auto_delete_outlined),
+      ),
+      IconButton(
+        key: const Key('recording-library-open-file'),
+        tooltip: context.l10n.openRecordingInReplayDescription,
+        onPressed: selectionLoading ? null : onOpenFile,
+        icon: const Icon(Icons.folder_open_rounded),
+      ),
+    ];
     if (mobile) {
       return AppMobileHeader(
         title: context.l10n.replayHubTitle,
         leading: close,
+        actions: tools,
       );
     }
     return Padding(
@@ -179,7 +194,6 @@ class _SavedRecordingsShelf extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (mobile) close,
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(left: palette.spacing.sm),
@@ -189,7 +203,8 @@ class _SavedRecordingsShelf extends StatelessWidget {
               ),
             ),
           ),
-          if (!mobile) close,
+          ...tools,
+          close,
         ],
       ),
     );
@@ -213,7 +228,7 @@ class _SavedRecordingsShelf extends StatelessWidget {
                 if (!context.usesMobileNavigation || onRecent != null)
                   _recent(context),
                 SizedBox(height: palette.spacing.lg),
-                const Divider(),
+
                 SizedBox(height: palette.spacing.sm),
                 _savedControls(context),
                 SizedBox(height: palette.spacing.md),
@@ -251,80 +266,61 @@ class _SavedRecordingsShelf extends StatelessWidget {
 
   Widget _recent(BuildContext context) {
     final l10n = context.l10n;
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(l10n.replayRecentTitle, style: textTheme.titleSmall),
-        SizedBox(height: palette.spacing.xs),
-        if (!context.usesMobileNavigation)
-          Text(l10n.replayRecentExplanation, style: textTheme.bodySmall),
-        SizedBox(height: palette.spacing.sm),
-        OutlinedButton.icon(
-          key: const Key('shell-replay-recent-activity'),
-          onPressed: selectionLoading ? null : onRecent,
-          icon: const Icon(Icons.history_rounded),
-          label: Text(l10n.replayRecentActivity),
+    return Material(
+      color: context.groupedSurface,
+      borderRadius: BorderRadius.circular(13),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        key: const Key('shell-replay-recent-activity'),
+        onTap: selectionLoading ? null : onRecent,
+        enabled: onRecent != null && !selectionLoading,
+        leading: const Icon(Icons.history_rounded),
+        title: Text(l10n.replayRecentActivity),
+        subtitle: Text(
+          onRecent == null
+              ? l10n.replayRecentNeedsSession
+              : l10n.replayRecentExplanation,
         ),
-        if (onRecent == null)
-          Text(l10n.replayRecentNeedsSession, style: textTheme.bodySmall),
-      ],
+        trailing: const Icon(Icons.chevron_right_rounded),
+      ),
     );
   }
 
   Widget _savedControls(BuildContext context) {
-    final l10n = context.l10n;
+    final mobile = context.usesMobileNavigation;
+    final search = OutlinedButton.icon(
+      key: const Key('recording-library-search'),
+      style: OutlinedButton.styleFrom(
+        alignment: AlignmentDirectional.centerStart,
+      ),
+      onPressed: selectionLoading ? null : onSearch,
+      icon: const Icon(Icons.search_rounded),
+      label: Text(context.l10n.recordingSearchTitle),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (!mobile && onRecent != null) _recordingButton(context),
+        if (mobile) search,
         Row(
           children: [
             Expanded(
               child: Text(
-                l10n.savedRecordings,
-                style: Theme.of(context).textTheme.titleSmall,
+                context.l10n.savedRecordings,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: palette.textMuted),
               ),
             ),
             IconButton(
               key: const Key('recording-library-refresh'),
-              tooltip: l10n.refreshRecordings,
+              tooltip: context.l10n.refreshRecordings,
               onPressed: loading || selectionLoading ? null : onRefresh,
-              icon: Icon(
-                Icons.refresh_rounded,
-                semanticLabel: l10n.refreshRecordings,
-              ),
+              icon: const Icon(Icons.refresh_rounded),
             ),
           ],
         ),
-        if (!context.usesMobileNavigation)
-          Text(
-            l10n.replaySavedExplanation,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        SizedBox(height: palette.spacing.sm),
-        if (!context.usesMobileNavigation && onRecent != null)
-          _recordingButton(context),
-        OutlinedButton.icon(
-          key: const Key('recording-library-search'),
-          onPressed: selectionLoading ? null : onSearch,
-          icon: const Icon(Icons.search),
-          label: Text(l10n.recordingSearchTitle),
-        ),
-        OutlinedButton.icon(
-          key: const Key('recording-library-retention'),
-          onPressed: selectionLoading ? null : onRetention,
-          icon: const Icon(Icons.auto_delete_outlined),
-          label: Text(l10n.recordingRetentionTitle),
-        ),
-        Tooltip(
-          message: l10n.openRecordingInReplayDescription,
-          child: OutlinedButton.icon(
-            key: const Key('recording-library-open-file'),
-            onPressed: selectionLoading ? null : onOpenFile,
-            icon: const Icon(Icons.folder_open_rounded),
-            label: Text(l10n.replayOpenFile),
-          ),
-        ),
+        if (!mobile) search,
       ],
     );
   }

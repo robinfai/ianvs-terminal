@@ -63,7 +63,9 @@ class DesktopSessionStatus extends StatelessWidget {
           : observing
           ? t('Read-only observer', '只读观察')
           : aiVisible
-          ? 'Block + AI'
+          ? (Theme.of(context).platform == TargetPlatform.macOS
+                ? 'AI'
+                : 'Block + AI')
           : currentComposer?.enabled == true
           ? 'Blocks'
           : t('Terminal', '终端');
@@ -151,7 +153,15 @@ class DesktopSessionStatus extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            constraints.maxWidth < 600
+                            Theme.of(context).platform ==
+                                        TargetPlatform.macOS &&
+                                    current != null &&
+                                    !current.isExited &&
+                                    !readOnly &&
+                                    !replaying &&
+                                    !observing
+                                ? '$target · $mode'
+                                : constraints.maxWidth < 600
                                 ? '$target · $owner'
                                 : '$target · $mode · $owner',
                             key: const Key('desktop-status-target'),
@@ -176,7 +186,7 @@ class DesktopSessionStatus extends StatelessWidget {
                         ),
                         if (onDetails != null) ...[
                           SizedBox(width: palette.spacing.sm),
-                          const Icon(Icons.info_outline, size: 16),
+                          const Icon(AppIcons.information, size: 16),
                         ],
                       ],
                     ),

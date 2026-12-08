@@ -17,7 +17,7 @@
           ]
         },
         {
-          "path": "tools/verify_flutter_terminal.sh",
+          "path": "tools/ci/verify_dart_static.sh",
           "contains": [
             "dart test test/docs_contract_test.dart"
           ]
@@ -220,7 +220,7 @@
           ]
         },
         {
-          "path": ".github/workflows/verify.yml",
+          "path": ".github/actions/verify-flutter-checks/action.yml",
           "contains": [
             "./tools/verify_flutter_terminal.sh"
           ]

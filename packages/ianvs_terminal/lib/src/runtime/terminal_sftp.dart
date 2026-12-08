@@ -158,6 +158,7 @@ enum TerminalSftpOperationAction {
   downloadFile('download_file'),
   uploadFile('upload_file'),
   createDirectory('create_directory'),
+  renameEntry('rename_entry'),
   deleteEntry('delete_entry');
 
   const TerminalSftpOperationAction(this.wireName);

@@ -12,6 +12,10 @@ import 'ssh_profile_import_service.dart';
 typedef SshPrivateKeySelection = ({String path, String contents});
 typedef SshPrivateKeyPicker = Future<SshPrivateKeySelection?> Function();
 
+double _sshInputHeight(BuildContext context) =>
+    Theme.of(context).inputDecorationTheme.prefixIconConstraints?.minHeight ??
+    context.adaptiveControlHeight(context.appTheme.controls.regular);
+
 InputDecoration _iconlessSshInputDecoration(
   BuildContext context, {
   String? hintText,
@@ -26,7 +30,7 @@ InputDecoration _iconlessSshInputDecoration(
     prefixIcon: const SizedBox.shrink(),
     prefixIconConstraints: BoxConstraints(
       minWidth: palette.spacing.xs,
-      minHeight: context.adaptiveControlHeight(palette.controls.regular),
+      minHeight: _sshInputHeight(context),
     ),
     suffixIcon: suffixIcon,
   );
@@ -386,6 +390,7 @@ class _SshProfileListState extends State<_SshProfileList> {
           explicitChildNodes: true,
           child: TextField(
             key: const Key('ssh-profile-search'),
+            autofocus: !context.usesTouchControlDensity,
             controller: _search,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
@@ -950,7 +955,7 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                             key: const Key('ssh-mobile-back'),
                             tooltip: context.l10n.cancel,
                             onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                            icon: const Icon(Icons.chevron_left),
                           ),
                           actions: const [
                             SizedBox(width: kMinInteractiveDimension),
@@ -1192,9 +1197,7 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                   children: [
                                     AppConfigurationField(
                                       subtleLabel: true,
-                                      label: mobile
-                                          ? context.l10n.authentication
-                                          : context.l10n.method,
+                                      label: context.l10n.method,
                                       child: Semantics(
                                         label:
                                             context.l10n.authenticationMethod,
@@ -1334,12 +1337,14 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                                       padding: EdgeInsets.zero,
                                                       constraints:
                                                           BoxConstraints(
-                                                            minWidth: palette
-                                                                .controls
-                                                                .regular,
-                                                            minHeight: palette
-                                                                .controls
-                                                                .regular,
+                                                            minWidth:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                            minHeight:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
                                                           ),
                                                       iconSize: 18,
                                                       onPressed: () => setState(
@@ -1454,12 +1459,14 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                                       padding: EdgeInsets.zero,
                                                       constraints:
                                                           BoxConstraints(
-                                                            minWidth: palette
-                                                                .controls
-                                                                .regular,
-                                                            minHeight: palette
-                                                                .controls
-                                                                .regular,
+                                                            minWidth:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                            minHeight:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
                                                           ),
                                                       iconSize: 18,
                                                       onPressed:
@@ -1490,9 +1497,9 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                                       style: TextButton.styleFrom(
                                                         minimumSize: Size(
                                                           0,
-                                                          palette
-                                                              .controls
-                                                              .regular,
+                                                          _sshInputHeight(
+                                                            context,
+                                                          ),
                                                         ),
                                                         padding:
                                                             const EdgeInsets.symmetric(
@@ -1543,12 +1550,14 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                                       padding: EdgeInsets.zero,
                                                       constraints:
                                                           BoxConstraints(
-                                                            minWidth: palette
-                                                                .controls
-                                                                .regular,
-                                                            minHeight: palette
-                                                                .controls
-                                                                .regular,
+                                                            minWidth:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                            minHeight:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
                                                           ),
                                                       iconSize: 18,
                                                       onPressed:
@@ -1618,12 +1627,13 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                                         .forgetSavedKeyPassphrase,
                                                     padding: EdgeInsets.zero,
                                                     constraints: BoxConstraints(
-                                                      minWidth: palette
-                                                          .controls
-                                                          .regular,
-                                                      minHeight: palette
-                                                          .controls
-                                                          .regular,
+                                                      minWidth: _sshInputHeight(
+                                                        context,
+                                                      ),
+                                                      minHeight:
+                                                          _sshInputHeight(
+                                                            context,
+                                                          ),
                                                     ),
                                                     iconSize: 18,
                                                     onPressed: () => setState(() {
@@ -1659,7 +1669,8 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                               CrossAxisAlignment.start,
                                           children: [
                                             Icon(
-                                              Icons.chat_bubble_outline_rounded,
+                                              Icons
+                                                  .chat_bubble_outline_outlined,
                                               size: 18,
                                               color: palette.accent,
                                             ),
@@ -2114,12 +2125,14 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                                       padding: EdgeInsets.zero,
                                                       constraints:
                                                           BoxConstraints(
-                                                            minWidth: palette
-                                                                .controls
-                                                                .regular,
-                                                            minHeight: palette
-                                                                .controls
-                                                                .regular,
+                                                            minWidth:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                            minHeight:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
                                                           ),
                                                       iconSize: 18,
                                                       onPressed: () => setState(
@@ -2201,7 +2214,7 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                               spacing: palette.spacing.sm,
                               runSpacing: palette.spacing.sm,
                               children: [
-                                TextButton(
+                                OutlinedButton(
                                   onPressed: () => Navigator.of(context).pop(),
                                   child: Text(context.l10n.cancel),
                                 ),
@@ -2635,11 +2648,9 @@ class _SshConnectionTimingFields extends StatelessWidget {
         child: AppTextFormField(
           key: const Key('ssh-connect-timeout'),
           autovalidateMode: AutovalidateMode.disabled,
-          controller: connectTimeout,
-          focusNode: connectTimeoutFocus,
-          keyboardType: TextInputType.number,
+          initialValue: context.l10n.sshPersistentConnection,
+          readOnly: true,
           decoration: _iconlessSshInputDecoration(context),
-          validator: (value) => validator(value, 1, 120),
         ),
       ),
       AppConfigurationField(
@@ -2661,11 +2672,9 @@ class _SshConnectionTimingFields extends StatelessWidget {
         child: AppTextFormField(
           key: const Key('ssh-keepalive-count'),
           autovalidateMode: AutovalidateMode.disabled,
-          controller: keepaliveCount,
-          focusNode: keepaliveCountFocus,
-          keyboardType: TextInputType.number,
+          initialValue: context.l10n.sshUnlimitedRetries,
+          readOnly: true,
           decoration: _iconlessSshInputDecoration(context),
-          validator: (value) => validator(value, 1, 100),
         ),
       ),
     ];
@@ -2708,7 +2717,7 @@ class _SecretVisibilityButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controlSize = context.appTheme.controls.regular;
+    final controlSize = _sshInputHeight(context);
     return IconButton(
       tooltip: obscured
           ? context.l10n.showSecret(label)

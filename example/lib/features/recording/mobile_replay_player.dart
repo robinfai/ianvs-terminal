@@ -264,7 +264,7 @@ class _MobileReplayPlayerState extends State<MobileReplayPlayer>
       key: const Key('mobile-replay-close'),
       tooltip: context.l10n.closeReplay,
       onPressed: widget.onClose,
-      icon: const Icon(Icons.arrow_back_ios_new_rounded),
+      icon: const Icon(Icons.chevron_left),
     ),
     actions: [
       IconButton(
@@ -449,6 +449,7 @@ class _MobileReplayPlayerState extends State<MobileReplayPlayer>
                   iconSize: 24,
                   style: IconButton.styleFrom(
                     minimumSize: const Size.square(48),
+                    shape: const CircleBorder(),
                   ),
                   icon: Icon(
                     state?.isPlaying == true
@@ -494,17 +495,32 @@ class _MobileReplayPlayerState extends State<MobileReplayPlayer>
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: Semantics(
-                      label: context.l10n.mobileReplayZoomHint,
-                      child: InteractiveViewer(
-                        key: const Key('mobile-replay-viewport'),
-                        transformationController: _transform,
-                        minScale: 1,
-                        maxScale: 4,
-                        child: IgnorePointer(
-                          child: ReplayViewportFit(
-                            recordedViewportSize: widget.recordedViewportSize,
-                            child: ExcludeFocus(child: widget.viewport),
+                    child: Container(
+                      margin: _contentOnly
+                          ? EdgeInsets.zero
+                          : const EdgeInsets.all(12),
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: context.appTheme.terminalSurface,
+                        borderRadius: BorderRadius.circular(
+                          _contentOnly ? 0 : 12,
+                        ),
+                        border: _contentOnly
+                            ? null
+                            : Border.all(color: context.appTheme.border),
+                      ),
+                      child: Semantics(
+                        label: context.l10n.mobileReplayZoomHint,
+                        child: InteractiveViewer(
+                          key: const Key('mobile-replay-viewport'),
+                          transformationController: _transform,
+                          minScale: 1,
+                          maxScale: 4,
+                          child: IgnorePointer(
+                            child: ReplayViewportFit(
+                              recordedViewportSize: widget.recordedViewportSize,
+                              child: ExcludeFocus(child: widget.viewport),
+                            ),
                           ),
                         ),
                       ),

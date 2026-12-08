@@ -746,6 +746,7 @@ extension _TerminalAiMobilePresentation on _TerminalAiWorkspaceState {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           actions: const SizedBox.shrink(),
           editor: Stack(
+            alignment: AlignmentDirectional.bottomStart,
             children: [
               Column(
                 mainAxisSize: MainAxisSize.min,
@@ -824,25 +825,35 @@ extension _TerminalAiMobilePresentation on _TerminalAiWorkspaceState {
                     child: editing && !short
                         ? Row(
                             children: [
-                              const Expanded(child: SizedBox(height: 44)),
-                              if (c.attachments.isNotEmpty)
-                                Flexible(
-                                  child: _pendingContexts(compact: true),
+                              const SizedBox(
+                                width: ComposerIntentMenu.slotWidth,
+                              ),
+                              Expanded(
+                                child: Wrap(
+                                  alignment: WrapAlignment.end,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (c.attachments.isNotEmpty)
+                                      _pendingContexts(compact: true),
+                                    if (_commandEditor != null)
+                                      _commandActions(),
+                                    _expandDraftButton(),
+                                    if (keyboard || _focus.hasFocus)
+                                      _hideKeyboardButton(),
+                                  ],
                                 ),
-                              if (_commandEditor != null) _commandActions(),
-                              _expandDraftButton(),
-                              if (keyboard || _focus.hasFocus)
-                                _hideKeyboardButton(),
+                              ),
                             ],
                           )
                         : null,
                   ),
                 ],
               ),
-              PositionedDirectional(
-                start: 0,
-                bottom: 0,
-                width: ComposerIntentMenu.slotWidth - 8,
+              // Both rows reserve this slot. Keeping a single anchor mounted
+              // lets an open menu follow the keyboard without losing focus.
+              SizedBox(
+                width: ComposerIntentMenu.slotWidth,
+                height: 44,
                 child: _inputIntentMenu(condensed: true),
               ),
             ],

@@ -100,11 +100,9 @@ ThemeData buildIanvsTerminalTheme(
       tabTextMuted: design.muted,
       tabTextSubtle: design.subtle,
     ),
-    controls: AppThemeControls(
-      dense: design.controlHeight,
-      compact: design.controlHeight,
-      regular: design.controlHeight,
-    ),
+    controls: touch
+        ? const AppThemeControls(dense: 44, compact: 48, regular: 48)
+        : null,
   );
   final input = shared.inputDecorationTheme;
   final outline = input.enabledBorder!;

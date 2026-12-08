@@ -36,7 +36,7 @@ class AiRequestIndicator extends StatelessWidget {
         : c.busy
         ? Icons.more_horiz
         : c.transcript.isEmpty
-        ? Icons.chat_bubble_outline
+        ? Icons.chat_bubble_outline_outlined
         : Icons.check_circle_outline;
     final state = failed
         ? 'failed'

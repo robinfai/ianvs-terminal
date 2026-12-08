@@ -56,6 +56,7 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
   final _searchController = TextEditingController();
   String _query = '';
   String? _selectedProfileId;
+  final GlobalKey _selectedRow = GlobalKey();
 
   @override
   void dispose() {
@@ -147,11 +148,13 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
       child: AnimatedPadding(
         duration: animationDuration,
         curve: Curves.easeOutCubic,
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboardInset),
+        padding: EdgeInsets.only(bottom: keyboardInset),
         child: Material(
           key: const Key('profiles-sheet'),
           color: palette.overlay,
-          borderRadius: BorderRadius.circular(palette.radius.xl),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(palette.radius.xl),
+          ),
           elevation: 0,
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -173,6 +176,18 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                         : MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (!compactLayout)
+                        Center(
+                          child: Container(
+                            width: 32,
+                            height: 4,
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: palette.borderStrong,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
                       Row(
                         children: [
                           Expanded(
@@ -193,7 +208,7 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                                       ? context.l10n.newSshConnectionLower
                                       : context.l10n.createProfile)
                                 : context.l10n.connectRemoteToCreateSavedSsh,
-                            child: FilledButton.icon(
+                            child: FilledButton.tonalIcon(
                               key: const Key('profiles-create'),
                               onPressed: _canCreateProfile
                                   ? _createProfile
@@ -417,15 +432,46 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: TextField(
-            key: const Key('profiles-search-field'),
-            controller: _searchController,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: context.l10n.searchProfilesOrTags,
-              prefixIcon: const Icon(Icons.search, size: 18),
+          child: Focus(
+            canRequestFocus: false,
+            onKeyEvent: (_, event) {
+              if (event is KeyUpEvent || profiles.isEmpty) {
+                return KeyEventResult.ignored;
+              }
+              final key = event.logicalKey;
+              if (key != LogicalKeyboardKey.arrowUp &&
+                  key != LogicalKeyboardKey.arrowDown) {
+                return KeyEventResult.ignored;
+              }
+              final i =
+                  (profiles.indexOf(selected!) +
+                          (key == LogicalKeyboardKey.arrowUp ? -1 : 1))
+                      .clamp(0, profiles.length - 1);
+              setState(() => _selectedProfileId = profiles[i].id);
+              WidgetsBinding.instance.addPostFrameCallback((_) async {
+                final row = _selectedRow.currentContext;
+                if (row != null) {
+                  await Scrollable.ensureVisible(
+                    row,
+                    alignmentPolicy: key == LogicalKeyboardKey.arrowUp
+                        ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+                        : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                  );
+                }
+              });
+              return KeyEventResult.handled;
+            },
+            child: TextField(
+              onSubmitted: (_) => open(),
+              key: const Key('profiles-search-field'),
+              controller: _searchController,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: context.l10n.searchProfilesOrTags,
+                prefixIcon: const Icon(Icons.search, size: 18),
+              ),
+              onChanged: (value) => setState(() => _query = value),
             ),
-            onChanged: (value) => setState(() => _query = value),
           ),
         ),
         Expanded(
@@ -436,24 +482,33 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                   itemBuilder: (context, index) {
                     final profile = profiles[index];
                     return GestureDetector(
+                      key: selected?.id == profile.id ? _selectedRow : null,
                       onDoubleTap: () =>
                           Navigator.of(context).pop(OpenProfileResult(profile)),
                       child: ListTile(
                         key: Key('profile-entry-${profile.id}'),
                         selected: selected?.id == profile.id,
                         selectedTileColor: colors.primaryContainer,
+                        leading: Icon(
+                          profile.isSsh
+                              ? Icons.dns_outlined
+                              : Icons.terminal_rounded,
+                        ),
                         title: Text(
                           profile.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          _profileSummary(
-                            profile,
-                            isDefault:
-                                profile.id == widget.effectiveDefaultProfileId,
-                          ),
-                          maxLines: 2,
+                          [
+                            if (profile.isSsh)
+                              '${profile.connection.user}@${profile.connection.host}'
+                            else
+                              profile.shell,
+                            if (profile.id == widget.effectiveDefaultProfileId)
+                              context.l10n.defaultProfile,
+                          ].join(' · '),
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
@@ -473,18 +528,51 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  selected.name,
-                  style: Theme.of(context).textTheme.titleLarge,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Icon(
+                      selected.isSsh
+                          ? Icons.dns_outlined
+                          : Icons.terminal_rounded,
+                    ),
+                    Text(
+                      selected.name,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    if (selected.id == widget.effectiveDefaultProfileId)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            context.l10n.defaultProfile,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 8),
-                SelectableText(
-                  _profileSummary(
-                    selected,
-                    isDefault: selected.id == widget.effectiveDefaultProfileId,
+                if (selected.tags.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final tag in selected.tags)
+                        Chip(key: Key('profile-tag-$tag'), label: Text(tag)),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 20),
+                ],
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -514,6 +602,9 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                           enabled: widget.profiles.length > 1,
                           child: Text(
                             context.l10n.deleteNamedItem(selected.name),
+                            style: widget.profiles.length > 1
+                                ? TextStyle(color: context.appTheme.danger)
+                                : null,
                           ),
                         ),
                       ],
@@ -521,45 +612,57 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                   ],
                 ),
                 const SizedBox(height: 24),
-                if (selected.isSsh)
-                  AppGroupedSection(
-                    padding: const EdgeInsets.all(16),
-                    separated: true,
-                    children: [
-                      for (final field in [
-                        (context.l10n.host, selected.connection.host),
-                        (context.l10n.user, selected.connection.user),
-                        (context.l10n.port, '${selected.connection.port}'),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 96,
-                                child: Text(
-                                  field.$1,
-                                  style: TextStyle(
-                                    color: colors.onSurfaceVariant,
+                AppGroupedSection(
+                  padding: const EdgeInsets.all(16),
+                  separated: true,
+                  children: [
+                    for (final field
+                        in selected.isSsh
+                            ? [
+                                (context.l10n.host, selected.connection.host),
+                                (context.l10n.user, selected.connection.user),
+                                (
+                                  context.l10n.port,
+                                  '${selected.connection.port}',
+                                ),
+                              ]
+                            : [
+                                (context.l10n.shell, selected.shell),
+                                (
+                                  zh ? '终端仿真' : 'Emulation',
+                                  terminalEmulationLabel(
+                                    selected.terminalEmulation,
                                   ),
                                 ),
+                                (
+                                  context.l10n.scrollbackLines,
+                                  '${selected.scrollbackLines}',
+                                ),
+                              ])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 96,
+                              child: Text(
+                                field.$1,
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                ),
                               ),
-                              Expanded(child: SelectableText(field.$2)),
-                            ],
-                          ),
+                            ),
+                            Expanded(
+                              child: SelectableText(
+                                field.$2,
+                                textAlign: TextAlign.end,
+                              ),
+                            ),
+                          ],
                         ),
-                    ],
-                  ),
-                if (selected.tags.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final tag in selected.tags)
-                        Chip(key: Key('profile-tag-$tag'), label: Text(tag)),
-                    ],
-                  ),
-                ],
+                      ),
+                  ],
+                ),
               ],
             ),
           );
@@ -572,10 +675,9 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
       child: Material(
         key: const Key('profiles-sheet'),
         color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
+
         child: SizedBox(
-          height: (MediaQuery.sizeOf(context).height * .8).clamp(280, 640),
+          height: (MediaQuery.sizeOf(context).height * .72).clamp(280, 460),
           child: Column(
             children: [
               Padding(
@@ -590,6 +692,26 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                     ),
                     FilledButton.icon(
                       key: const Key('profiles-create'),
+                      style: ButtonStyle(
+                        backgroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.disabled)
+                              ? null
+                              : colors.primary,
+                        ),
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.disabled)
+                              ? null
+                              : colors.onPrimary,
+                        ),
+                        side: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.focused)
+                              ? BorderSide(
+                                  color: context.appTheme.focusRing,
+                                  width: 2,
+                                )
+                              : BorderSide.none,
+                        ),
+                      ),
                       onPressed: _canCreateProfile ? _createProfile : null,
                       icon: const Icon(Icons.add, size: 18),
                       label: Text(context.l10n.newAction),

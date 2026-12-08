@@ -165,7 +165,7 @@ class NativeHookCacheTests(unittest.TestCase):
             path.write_text("fixture\n")
         env = dict(self.env, RUNNER_TEMP=str(self.root), GITHUB_ENV=str(self.root / "env"))
         def output(args):
-            return "sccache 0.16.0" if args[0] == env["SCCACHE_PATH"] else "fixture-tool-version"
+            return "sccache 0.20.0" if args[0] == env["SCCACHE_PATH"] else "fixture-tool-version"
         return env, output
 
     def test_configure_is_pinned_and_exports_only_scoped_cache_settings(self):
@@ -297,7 +297,7 @@ class NativeHookCacheTests(unittest.TestCase):
         self.assertIn(f"mozilla-actions/sccache-action@{cache.ACTION_SHA}", action)
         self.assertIn(f'version: "{cache.SCCACHE_VERSION}"', action)
         self.assertEqual(action.count("github.job == 'flutter-checks'"), 3)
-        self.assertEqual(action.count("vars.IANVS_NATIVE_HOOK_CACHE != 'off'"), 3)
+        self.assertEqual(action.count("env.IANVS_NATIVE_HOOK_CACHE != 'off'"), 3)
         self.assertNotIn("continue-on-error", action)
         self.assertIn("cache-workspace-crates: false", action)
         self.assertNotIn("CARGO_TARGET_DIR", action)

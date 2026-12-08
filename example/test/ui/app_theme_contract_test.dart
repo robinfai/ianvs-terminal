@@ -98,6 +98,7 @@ void main() {
             theme.filledButtonTheme.style?.minimumSize?.resolve({}),
             shared.filledButtonTheme.style?.minimumSize?.resolve({}),
           );
+          expect(theme.colorScheme.onPrimary, Colors.white);
           final primaryStyle = theme.filledButtonTheme.style!;
           expect(
             contrastRatio(
@@ -114,7 +115,10 @@ void main() {
           expect(tokens.canvas, design.canvas);
           expect(tokens.panel, design.field);
           expect(tokens.textPrimary, design.text);
-          expect(tokens.controls.regular, design.controlHeight);
+          expect(
+            tokens.controls.regular,
+            design.density == IanvsDensity.touch ? 48 : 36,
+          );
           expect(tokens.spacing.lg, IanvsSpacing.lg);
           expect(
             tokens.terminalSurface,

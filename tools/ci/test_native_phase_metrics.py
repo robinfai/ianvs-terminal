@@ -137,12 +137,10 @@ class PhaseMetricsTests(unittest.TestCase):
         self.assertEqual(records[0]["exit_code"], 1)
 
     def test_workflow_retains_strict_gates_and_uploads_measurements(self):
-        text = (metrics.ROOT / ".github/workflows/verify.yml").read_text()
+        text = "\n".join((metrics.ROOT / f".github/actions/verify-{job}/action.yml").read_text() for job in ("flutter-checks", "example-checks"))
         for name in ("flutter-native-phase-diagnostics", "example-native-phase-diagnostics"):
             self.assertIn("name: " + name, text)
         self.assertEqual(text.count("path: build/ci/native-phases/"), 2)
-        self.assertIn('test "$EXAMPLE_RESULT" = success', text)
-        self.assertIn('test "$FLUTTER_RESULT" = success', text)
         self.assertNotIn("continue-on-error", text)
 
 

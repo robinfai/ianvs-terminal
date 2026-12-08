@@ -39,29 +39,29 @@ class _TabLayoutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.scale(size.width / 18, size.height / 18);
+    canvas.scale(size.width / 20, size.height / 20);
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.35
+      ..strokeWidth = 1.25
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(1, 2, 16, 14),
+        const Rect.fromLTWH(1.5, 2.5, 17, 15),
         const Radius.circular(2),
       ),
       paint,
     );
     if (layout == AppTabLayout.top) {
-      canvas.drawLine(const Offset(1, 6.25), const Offset(17, 6.25), paint);
-      for (final x in [6.25, 11.75]) {
-        canvas.drawLine(Offset(x, 2), Offset(x, 6.25), paint);
+      canvas.drawLine(const Offset(1.5, 7.5), const Offset(18.5, 7.5), paint);
+      for (final x in [7.0, 12.0]) {
+        canvas.drawLine(Offset(x, 2.5), Offset(x, 7.5), paint);
       }
     } else {
-      canvas.drawLine(const Offset(6.5, 2), const Offset(6.5, 16), paint);
-      for (final y in [5.5, 9.0, 12.5]) {
-        canvas.drawLine(Offset(3.25, y), Offset(4.25, y), paint);
+      canvas.drawLine(const Offset(7, 2.5), const Offset(7, 17.5), paint);
+      for (final y in [6.0, 9.0, 12.0]) {
+        canvas.drawLine(Offset(4, y), Offset(4.6, y), paint);
       }
     }
     canvas.restore();

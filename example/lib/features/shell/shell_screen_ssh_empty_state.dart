@@ -46,20 +46,8 @@ class _SshOnlyShellEmptyState extends StatelessWidget {
           final actions = SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildCreateButton(context),
-                  if (onManageProfiles != null)
-                    TextButton.icon(
-                      key: const Key('mobile-manage-connections'),
-                      onPressed: onManageProfiles,
-                      icon: const Icon(Icons.edit_outlined),
-                      label: Text(context.l10n.mobileManageConnections),
-                    ),
-                ],
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: _buildCreateButton(context),
             ),
           );
           return Material(
@@ -91,11 +79,23 @@ class _SshOnlyShellEmptyState extends StatelessWidget {
                         ),
                         const SizedBox(height: 24),
                       ],
-                      if (sessions.isNotEmpty)
-                        Text(
-                          context.l10n.mobileConnections,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
+                      OverflowBar(
+                        alignment: MainAxisAlignment.spaceBetween,
+                        overflowAlignment: OverflowBarAlignment.start,
+                        children: [
+                          Text(
+                            context.l10n.mobileConnections,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: palette.textMuted),
+                          ),
+                          if (onManageProfiles != null)
+                            TextButton(
+                              key: const Key('mobile-manage-connections'),
+                              onPressed: onManageProfiles,
+                              child: Text(context.l10n.mobileManageConnections),
+                            ),
+                        ],
+                      ),
                       if (sshProfiles.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 32),
@@ -300,12 +300,17 @@ class _SshOnlyShellEmptyState extends StatelessWidget {
   }
 
   Widget _buildCreateButton(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Center(
         child: FilledButton.icon(
           key: const Key('ios-ssh-create-profile'),
           style: FilledButton.styleFrom(
+            // This is always a primary action, never a tonal button.
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
+            iconColor: colors.onPrimary,
             minimumSize: const Size(200, 48),
             shape: const StadiumBorder(),
           ),

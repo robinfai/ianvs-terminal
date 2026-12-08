@@ -29,9 +29,9 @@
 可交互预览在 [composer_preview.dart](../../example/lib/ui/previews/composer_preview.dart)。
 以下是本机 macOS 27 的应用主题渲染，不能作为 macOS 26 的图片基线：
 
-- [深色候选与详情](../../example/test/design/goldens/macos-27/composer/dark.png)
-- [浅色灰字](../../example/test/design/goldens/macos-27/composer/light-suggestion.png)
-- [窄窗 2x 历史](../../example/test/design/goldens/macos-27/composer/compact-history.png)
+- [深色候选与详情](../../example/test/design/goldens/macos-26/composer/dark.png)
+- [浅色灰字](../../example/test/design/goldens/macos-26/composer/light-suggestion.png)
+- [窄窗 2x 历史](../../example/test/design/goldens/macos-26/composer/compact-history.png)
 
 ## 验证
 

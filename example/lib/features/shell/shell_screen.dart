@@ -24,6 +24,7 @@ import '../../platform/app_shutdown_coordinator.dart';
 import '../../platform/clipboard_bridge.dart';
 import '../../platform/terminal_graphic_image_actions.dart';
 import '../../ui/app_ui.dart';
+import '../ai/ai_model_catalog.dart';
 import '../ai/ai_models.dart' show AiActionKind;
 import '../ai/ai_settings.dart';
 import '../ai/ai_settings_dialog.dart';
@@ -31,6 +32,7 @@ import '../ai/terminal_ai_connections.dart';
 import '../ai/terminal_ai_controller.dart';
 import '../ai/terminal_ai_history_binding.dart';
 import '../ai/terminal_ai_history_repository.dart';
+import '../ai/terminal_ai_journal.dart';
 import '../ai/terminal_ai_message.dart' show TerminalCodePreview;
 import '../ai/terminal_ai_observer.dart';
 import '../ai/terminal_ai_retained_timeline.dart';
@@ -269,6 +271,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   final Map<String, FocusNode> _terminalFocusNodes = {};
   final FocusNode _searchFocusNode = FocusNode(debugLabel: 'shell-search');
   final Map<String, Size> _scheduledViewportSizes = {};
+  final Map<String, double> _aiTerminalOutputWidths = {};
   final Map<String, Size> _committedViewportSizes = {};
   final Map<String, Size> _measuredTerminalCellSizes = {};
   final Map<({String tabId, String sessionId}), GlobalKey>

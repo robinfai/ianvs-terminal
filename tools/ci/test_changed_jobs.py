@@ -6,30 +6,56 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from changed_jobs import CLIENT, JOBS, changed_paths, jobs_for_paths, main
+from changed_jobs import CLIENT, JOBS, changed_paths, jobs_for_paths, jobs_for_event, main
 
 
 class ChangedJobsTests(unittest.TestCase):
     def test_docs_only_keep_the_always_on_contracts_gate(self):
         self.assertEqual(jobs_for_paths(['docs/TESTING.md', 'README.md']), set())
 
-    def test_backend_also_checks_the_embedded_macos_server(self):
-        self.assertEqual(jobs_for_paths(['backend/internal/store/store.go']), {'backend', 'macos'})
+    def test_backend_is_separate_from_packaging(self):
+        self.assertEqual(jobs_for_paths(['backend/internal/store/store.go']), {'backend'})
 
-    def test_native_and_packaged_sources_cover_all_client_platforms(self):
-        for path in ('native/core/src/lib.rs', 'packages/ianvs_pty/hook/build.dart',
-                     'packages/ianvs_terminal_core/native/core/Cargo.lock'):
-            with self.subTest(path=path):
-                self.assertEqual(jobs_for_paths([path]), CLIENT | {'native'})
+    def test_native_and_hooks_select_mac_ffi(self):
+        self.assertTrue({'native', 'flutter', 'ssh', 'zmodem', 'windows'} <= jobs_for_paths(['native/core/src/lib.rs']))
+        self.assertTrue({'native', 'flutter', 'macos_native'} <= jobs_for_paths(['packages/ianvs_pty/hook/build.dart']))
+        self.assertIn('macos_native', jobs_for_paths(['packages/ianvs_terminal_core/native/core/Cargo.lock']))
 
     def test_platform_only_changes_do_not_build_the_other_app(self):
-        self.assertEqual(jobs_for_paths(['example/ios/Runner/Info.plist']), {'flutter', 'ios'})
-        self.assertEqual(jobs_for_paths(['example/macos/Runner/AppDelegate.swift']), {'flutter', 'macos'})
+        self.assertEqual(jobs_for_paths(['example/ios/Runner/Info.plist']), {'ios'})
+        self.assertEqual(jobs_for_paths(['example/macos/Runner/AppDelegate.swift']), {'macos'})
 
-    def test_shared_helpers_and_locks_build_both_platforms(self):
-        for path in ('example/test/support/fake.dart', 'pubspec.lock', 'example/lib/app.dart'):
-            with self.subTest(path=path):
-                self.assertEqual(jobs_for_paths([path]), CLIENT)
+    def test_ordinary_dart_does_not_force_heavy_jobs(self):
+        for path in ('pubspec.lock', 'example/lib/app.dart'):
+            self.assertEqual(jobs_for_paths([path]), {'flutter'})
+        for path in ('example/test/support/fake.dart', 'example/lib/startup/production_app_startup.dart',
+                     'example/integration_test/ios_oauth_first_startup_acceptance_test.dart'):
+            self.assertEqual(jobs_for_paths([path]), {'flutter', 'ios'})
+
+    def test_pr_visual_tiers(self):
+        ordinary = jobs_for_event(['example/lib/features/ai/terminal_ai_workspace_mobile.dart'], {})
+        self.assertEqual(ordinary, {'flutter'})
+        for path in ('example/lib/ui/foundation/app_theme.dart',
+                     'packages/ianvs_terminal/lib/src/terminal/render_terminal_viewport.dart',
+                     'packages/ianvs_terminal_core/lib/src/terminal/render_terminal_viewport.dart',
+                     'example/test/design/visual_golden_comparator.dart'):
+            self.assertEqual(jobs_for_event([path], {}), {'flutter', 'visual_smoke'})
+        self.assertEqual(jobs_for_event(None, {}), JOBS)
+
+    def test_pty_zmodem_and_windows_routes(self):
+        for path in ('native/core/src/pty.rs', 'native/core/src/zmodem.rs',
+                     'native/vendor/zmodem2/src/lib.rs'):
+            self.assertTrue({'zmodem', 'windows'} <= jobs_for_paths([path]))
+        self.assertEqual(jobs_for_paths(['example/windows/runner/main.cpp']), {'windows'})
+        self.assertIn('ssh', jobs_for_paths(['native/core/src/ssh_config.rs']))
+
+    def test_labels_override_docs_only_and_removed_labels_restore_routing(self):
+        def event(*names):
+            return {'pull_request': {'labels': [{'name': name} for name in names]}}
+        self.assertEqual(jobs_for_event(['docs/a.md'], event('ci:full')), JOBS)
+        self.assertEqual(jobs_for_event(['docs/a.md'], event('ci:ios')), {'ios'})
+        self.assertEqual(jobs_for_event(['docs/a.md'], event('ci:release')), {'macos'})
+        self.assertEqual(jobs_for_event(['docs/a.md'], event()), set())
 
     def test_workflows_tools_and_unknown_paths_expand_to_full_coverage(self):
         for path in ('.github/workflows/verify.yml', 'tools/ci/changed_jobs.py',

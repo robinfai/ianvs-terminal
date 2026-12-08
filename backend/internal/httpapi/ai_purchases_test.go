@@ -193,7 +193,7 @@ func TestAIPurchaseHistoryIsolationAndUsageTotals(t *testing.T) {
 	w := httptest.NewRecorder()
 	api.aiPurchases(w, httptest.NewRequest("GET", "/", nil), model.User{ID: "one"}, "")
 	if w.Code != 200 {
-		t.Fatal(w.Body.String())
+		t.Fatalf("purchase history status %d: %s", w.Code, w.Body.String())
 	}
 	var history struct {
 		Data []aiPurchase `json:"data"`

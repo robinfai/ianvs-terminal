@@ -1,0 +1,19 @@
+name: Go API and store contracts (MySQL)
+description: Shared verification steps for PR and full verification.
+runs:
+  using: composite
+  steps:
+  - name: Set up Go
+    uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+    with:
+      go-version: 1.23.x
+      cache-dependency-path: backend/go.sum
+  - name: Verify MySQL contracts under the race detector
+    working-directory: backend
+    env:
+      IANVS_TEST_DATABASE_DRIVER: mysql
+      IANVS_TEST_MYSQL_ADMIN_DSN: root:ianvs-ci-root@tcp(127.0.0.1:3306)/?parseTime=true
+    run: |
+      go version
+      go test -race -p 1 ./...
+    shell: bash

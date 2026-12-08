@@ -538,8 +538,12 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
       }
       return KeyEventResult.handled;
     }
-    if (isMetaPressed && event.logicalKey == LogicalKeyboardKey.keyF) {
-      _focusAndSelectQuery();
+    if (isMetaPressed &&
+        !isControlPressed &&
+        !isShiftPressed &&
+        !HardwareKeyboard.instance.isAltPressed &&
+        event.logicalKey == LogicalKeyboardKey.keyF) {
+      widget.onClose();
       return KeyEventResult.handled;
     }
     if (isMetaPressed && event.logicalKey == LogicalKeyboardKey.keyA) {
@@ -784,14 +788,17 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
     BuildContext context,
     BoxConstraints actionButtonConstraints,
   ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(child: _buildSearchField(context, compact: true)),
-        const SizedBox(width: _SearchMetrics.gap),
-        _searchToolbarDivider(context),
-        const SizedBox(width: _SearchMetrics.gap),
-        _buildSearchCloseButton(actionButtonConstraints),
+        _buildSearchField(context, compact: true),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            ..._buildSearchNavigationButtons(actionButtonConstraints),
+            _buildSearchCloseButton(actionButtonConstraints),
+          ],
+        ),
       ],
     );
   }
@@ -877,22 +884,6 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
                   ),
                 ),
               ),
-              IconButton(
-                key: const Key('terminal-search-close'),
-                tooltip: context.l10n.closeSearch,
-                onPressed: widget.onClose,
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _localizedErrorText ?? _counterText,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
               PopupMenuButton<terminal.TerminalSearchMode>(
                 popUpAnimationStyle: appDialogAnimation(context),
                 key: const Key('mobile-terminal-search-options'),
@@ -920,8 +911,22 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
                 onPressed: widget.matches == 0 ? null : widget.onNext,
                 icon: const Icon(Icons.keyboard_arrow_down_rounded),
               ),
+              IconButton(
+                key: const Key('terminal-search-close'),
+                tooltip: context.l10n.closeSearch,
+                onPressed: widget.onClose,
+                icon: const Icon(Icons.close_rounded),
+              ),
             ],
           ),
+          if (widget.query.isNotEmpty || _localizedErrorText != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                _localizedErrorText ?? _counterText,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
         ],
       ),
     ),

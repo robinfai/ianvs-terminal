@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.1.0+28
+version: 0.1.0+33
 
 environment:
   sdk: ^3.12.0
@@ -33,6 +33,7 @@ dependencies:
   characters: ^1.4.1
   cryptography: ^2.9.0
   cupertino_icons: ^1.0.8
+  desktop_drop: ^0.7.1
   duration: ^4.0.3
   ffi: ^2.2.0
   file_selector: ^1.1.0
@@ -49,6 +50,7 @@ dependencies:
   ianvs_agent_chat: ^0.3.1
   ianvs_agent_core: ^0.1.0
   ianvs_design: ^0.4.0
+  ianvs_markdown: ^0.3.2
   ianvs_pty:
     path: ../packages/ianvs_pty
   ianvs_terminal:
@@ -84,7 +86,7 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   # MaterialIcons codepoints are preserved for app and shared components.
-  # This bundled font supplies Material Symbols outline glyphs at weight 400 for small IDE controls.
+  # This bundled font supplies Material Symbols outline glyphs at weight 300 for small IDE controls.
   uses-material-design: false
   fonts:
     - family: MaterialIcons

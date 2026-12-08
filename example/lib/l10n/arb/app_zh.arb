@@ -1556,6 +1556,10 @@
   "profileSwitchPrefixRequired": "请在匹配内容前添加 host:、user: 或 dir:。",
   "profileSwitchKindInvalid": "规则类型只能是 host、user 或 dir。",
   "profileSwitchPatternRequired": "请填写匹配内容。",
+  "profileTagLimit": "最多可设置 {count} 个标签。",
+  "profileArgumentLimit": "最多可设置 {count} 个启动参数。",
+  "profileFallbackLimit": "最多可设置 {count} 种备用字体。",
+  "profileEnvironmentLimit": "最多可设置 {count} 个环境变量。",
   "profileTriggerLimit": "触发器最多 {count} 条。",
   "profileSwitchLimit": "切换规则最多 {count} 条。",
   "profileSpecialColorsHelp": "前景、背景、光标、选区和标签页颜色。",
@@ -1613,5 +1617,7 @@
   "syncPreferences": "应用偏好",
   "syncTerminalConfig": "终端设置",
   "syncTerminalRepairRequired": "远端终端设置缺少标准字段或包含非标准值。可备份原始版本后修复，再重新同步。",
-  "syncRepairTerminal": "备份并修复终端设置"
+  "syncRepairTerminal": "备份并修复终端设置",
+  "sshPersistentConnection": "客户端不超时",
+  "sshUnlimitedRetries": "不限制"
 }
