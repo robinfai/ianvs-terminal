@@ -1,6 +1,11 @@
 # Isolated compatibility fixture for the observed bash-preexec dispatch contract.
 # The guarded entry, status dispatch and DEBUG filtering reproduce the observed
 # contract. In particular, do not exempt our new wrapper by its function name.
+# The fixture owns its prompt dispatcher. Assigning a string to an inherited
+# PROMPT_COMMAND array changes only index 0, leaving system-profile callbacks
+# (e.g. systemd OSC 3008) active after our simulated bash-preexec dispatcher.
+# Reset the variable's type before constructing each declared test style.
+unset PROMPT_COMMAND
 bash_preexec_imported=defined
 __bp_imported=defined
 precmd_functions=()

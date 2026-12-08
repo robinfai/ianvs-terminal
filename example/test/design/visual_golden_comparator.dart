@@ -16,6 +16,7 @@ void installVisualGoldenComparator() {
   goldenFileComparator = VisualGoldenComparator(
     current.basedir.resolve('visual_golden_comparator.dart'),
     macosMajor: _hostMacosMajor,
+    reviewDirectory: Platform.environment['VISUAL_REVIEW_DIR'],
   );
 }
 
@@ -36,7 +37,11 @@ int _readMacosMajor() {
 /// This is not a font classifier: similarly small icon-edge changes can pass.
 /// Updates and rejected-comparison artifacts retain Flutter's implementation.
 class VisualGoldenComparator extends LocalFileComparator {
-  VisualGoldenComparator(super.testFile, {required this.macosMajor}) {
+  VisualGoldenComparator(
+    super.testFile, {
+    required this.macosMajor,
+    this.reviewDirectory,
+  }) {
     if (macosMajor != 26 && macosMajor != 27) {
       throw StateError(
         'No reviewed visual baseline for macOS $macosMajor. '
@@ -47,6 +52,31 @@ class VisualGoldenComparator extends LocalFileComparator {
   }
 
   final int macosMajor;
+  final String? reviewDirectory;
+
+  static const _platformSpecific = {
+    'app-surfaces/current/02-command-palette.png',
+    'app-surfaces/current/03-profiles-sheet.png',
+    'config-refresh/adaptive/profile-compact-scaled.png',
+    'configuration-forms-20260909/interaction-review/after/shortcuts-dark.png',
+    'configuration-forms-20260909/interaction-review/after/shortcuts-light.png',
+    'profile-tabs/current/07-advanced.png',
+    'settings-general-20260912/renders/dark-shortcuts.png',
+    'settings-general-20260912/renders/light-shortcuts.png',
+    'settings-tabs/current/03-shortcuts.png',
+  };
+
+  @override
+  File getFailureFile(String failure, Uri golden, Uri basedir) {
+    final parent = golden.resolve('.');
+    final file = super.getFailureFile(failure, golden, basedir);
+    return File.fromUri(
+      basedir
+          .resolve('failures/')
+          .resolveUri(parent)
+          .resolve(file.uri.pathSegments.last),
+    );
+  }
 
   // Reviewed fixed-font CoreText differences affected at most 0.41029% of
   // pixels, with RGB deltas <= 52/255 and unchanged alpha. Keep limited headroom.
@@ -58,6 +88,17 @@ class VisualGoldenComparator extends LocalFileComparator {
   Future<bool> compare(Uint8List imageBytes, Uri golden) async {
     // Keep missing-baseline failures; tolerance never creates an expectation.
     final baseline = Uint8List.fromList(await getGoldenBytes(golden));
+    if (reviewDirectory case final path? when path.isNotEmpty) {
+      final root = Directory(path).absolute.uri;
+      for (final (folder, bytes) in [
+        ('expected', baseline),
+        ('actual', imageBytes),
+      ]) {
+        final file = File.fromUri(root.resolve('$folder/').resolveUri(golden));
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(bytes);
+      }
+    }
     final actual = await _decode(imageBytes);
     final expected = await _decode(baseline);
     if (_withinTolerance(actual, expected, golden)) return true;
@@ -148,10 +189,13 @@ class VisualGoldenComparator extends LocalFileComparator {
       );
     }
     final versioned = super.getTestUri(key, version);
+    final platformOverride =
+        macosMajor == 27 &&
+        _platformSpecific.contains(key.pathSegments.skip(1).join('/'));
     return versioned.replace(
       pathSegments: [
         'goldens',
-        'macos-$macosMajor',
+        if (platformOverride) 'macos-27' else 'macos-26',
         ...versioned.pathSegments.skip(1),
       ],
     );

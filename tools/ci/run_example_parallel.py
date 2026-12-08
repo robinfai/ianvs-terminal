@@ -30,6 +30,14 @@ def discover(example: Path) -> list[str]:
     return [f for f in files if f != EXCLUDED and not f.startswith("test/design/")]
 
 
+def shard_tests(tests: list[str], shard: int | None) -> list[str]:
+    if shard is None:
+        return tests
+    if shard not in (0, 1, 2):
+        raise ValueError("Expected shard 0, 1 or 2")
+    return tests[shard::3]
+
+
 def live_group_members(pgid: int) -> list[int]:
     """Inspect only PID/group/state; never log commands or environment secrets.
 
@@ -162,8 +170,9 @@ def run_tests(example: Path, tests: list[str], workers: int, output: Path) -> in
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--shard", type=int, choices=(0, 1, 2))
     args = parser.parse_args()
-    tests = discover(EXAMPLE)
+    tests = shard_tests(discover(EXAMPLE), args.shard)
     if not tests:
         parser.error("No Example widget tests discovered")
     print(f"Example: {len(tests)} files; one Flutter invocation, concurrency={args.workers}", flush=True)

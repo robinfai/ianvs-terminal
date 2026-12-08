@@ -23,29 +23,19 @@ Sans SC supplies Chinese glyphs; JetBrains Mono also supplies shortcut symbols
 missing from Roboto and Noto Sans SC. The fixtures do not use the production
 terminal's system-font fallback chain. Production themes remain unchanged.
 
-Both OS directories contain the current fixtures. The macOS 26 expectations
-were reviewed from CI run 38148482678 (macOS 26.6.2, Flutter 3.44.2): nine
-missing Composer captures, six shell/chrome captures, and five settings
-captures reflecting the preferred terminal mode control. The profile-menu
-capture differs only at the visible edge of that new section below the menu.
-No comparator tolerance was widened. See the [PR 12 repair record](../../../../docs/product/mobile-block-ai-v1/results/PR12_REPAIR_2026-10-12.md)
-for the artifact identity and validation. Run all suites and comparator contract tests
-with `flutter test test/design`.
-Use Flutter 3.44.2 (Dart 3.12.2) for these baselines; CI pins the same SDK and
-engine. The package's minimum supported SDK is a separate compatibility floor.
-CI runs visual comparisons before the longer repository gate and records the
-SDK/engine, macOS version, architecture and fixed font hashes. Investigate
-version/hash differences and the uploaded failure images before changing a
-baseline. Comparison uses the bounded edge tolerance described below.
+macOS 26 with Flutter 3.44.2 is the CI reference environment. Its directory
+contains all 53 expectations. We compared all 53 reviewed macOS 27 captures
+against the macOS 26 captures through the application comparator. Forty-four
+passed the existing limits and share the macOS 26 expectation. Nine require
+a macOS 27 override: the command palette, profiles sheet, compact scaled profile,
+advanced profile tab and five shortcut views. The comparator lists these keys
+explicitly so that deleting an override fails verification.
 
-`../visual_golden_comparator.dart` reads the host macOS major version once per
-test isolate and routes each existing `goldens/<fixture>.png` key to
-`goldens/macos-<major>/<fixture>.png`. Only macOS 26 and 27 are supported;
-unknown versions fail explicitly, and a missing baseline fails comparison.
-Both directories contain active expectations for the same current fixtures.
-Generate and review each baseline on its corresponding OS; do not copy one
-OS's rendered output into the other. This split accounts for CoreText
-rasterization differences even with identical SDK and font files.
+Capture shared expectations on macOS 26. On macOS 27 update individual
+platform-specific tests and stage only the reviewed override files. Reassess
+exceptions against fresh captures from both hosts when fonts or engines change.
+Unknown macOS major versions fail explicitly. Run the complete design suite
+with `flutter test test/design` from `example/`.
 
 The comparator permits a difference only if **all** of these hold:
 
@@ -64,7 +54,7 @@ require review. The contract tests cover threshold boundaries, a shifted region,
 flat-color changes, alpha, dimensions, missing files and diff artifacts.
 
 Rejections retain Flutter's failure images and errors; updates retain Flutter's
-original implementation. `--update-goldens` updates only the current OS directory.
+original implementation. `--update-goldens` writes the selected expectation for the fixture.
 CI's initial comparison remains failure-blocking; a later candidate
 capture may use `--update-goldens` for review artifacts, never to approve or
 automatically commit a baseline. Preserve complete relative paths when copying

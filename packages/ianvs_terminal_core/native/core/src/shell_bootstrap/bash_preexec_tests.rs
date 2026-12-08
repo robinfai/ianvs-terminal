@@ -47,7 +47,7 @@ fn real_bash(shell: &str, style: &str, has_composer: bool) {
     std::fs::write(
         home.path().join(".bash_profile"),
         format!(
-            "PS1='__BPE_READY__> '\nHISTCONTROL=\nHISTFILE=~/.bash_history\n__probe_style={style}\n{FIXTURE}"
+            "PS1='__BPE_READY__> '\nHISTCONTROL=\nHISTFILE=~/.bash_history\n__probe_style={style}\n# Model a system profile that installs a PROMPT_COMMAND array before the fixture.\nPROMPT_COMMAND=([0]=: [7]='printf PROFILE_TAIL_RAN')\n{FIXTURE}"
         ),
     )
     .unwrap();
@@ -143,7 +143,12 @@ fn real_bash(shell: &str, style: &str, has_composer: bool) {
                 .filter(|event| event["hook"] == "command_finished")
                 .collect();
             assert_eq!(started.len(), 1, "{shell} {style}: {events:?}");
-            assert_eq!(finished.len(), 1, "{shell} {style}: {events:?}");
+            assert_eq!(
+                finished.len(),
+                1,
+                "{shell} {style}: {events:?}; terminal bytes: {:?}",
+                String::from_utf8_lossy(&output[start..])
+            );
             assert_eq!(started[0]["command"], text, "{shell} {style}: {events:?}");
             assert_eq!(finished[0]["command"], text, "{shell} {style}: {events:?}");
             assert_eq!(
@@ -190,6 +195,10 @@ fn real_bash(shell: &str, style: &str, has_composer: bool) {
                 );
             }
         }
+        assert!(
+            !String::from_utf8_lossy(&output).contains("PROFILE_TAIL_RAN"),
+            "inherited profile callback escaped the isolated fixture"
+        );
     }));
     let _ = child.kill();
     let _ = child.wait();
@@ -204,7 +213,18 @@ fn real_bash(shell: &str, style: &str, has_composer: bool) {
 
 #[test]
 fn bash_preexec_status_survives_legacy_and_modern_prompt_dispatch() {
-    for shell in ["/bin/bash", "/opt/homebrew/bin/bash", "/usr/local/bin/bash"] {
+    let mut shells = vec![
+        "/bin/bash".to_owned(),
+        "/opt/homebrew/bin/bash".to_owned(),
+        "/usr/local/bin/bash".to_owned(),
+    ];
+    // Add a specific release for reproducible runner comparisons without
+    // replacing or skipping any installed-shell coverage.
+    if let Ok(shell) = std::env::var("IANVS_TEST_BASH") {
+        assert!(Path::new(&shell).is_file(), "IANVS_TEST_BASH must exist");
+        shells.push(shell);
+    }
+    for shell in shells.iter().map(String::as_str) {
         if !Path::new(shell).exists() {
             continue;
         }

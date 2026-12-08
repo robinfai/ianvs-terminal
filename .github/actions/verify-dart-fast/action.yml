@@ -1,0 +1,11 @@
+name: Dart and Flutter checks (Linux)
+description: Shared verification steps for PR and full verification.
+runs:
+  using: composite
+  steps:
+  - uses: ./.github/actions/setup-flutter
+  - run: flutter pub get --enforce-lockfile
+    shell: bash
+  - name: Formatting, analysis and portable contract tests
+    run: bash tools/ci/verify_dart_static.sh
+    shell: bash
