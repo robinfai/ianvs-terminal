@@ -2,19 +2,19 @@ name: Pinned Flutter with SDK and pub caches
 description: Cache the baseline SDK without mutable cache actions.
 inputs:
   cache:
-    description: Cache dependencies and the shared Apple SDK for recurring jobs.
+    description: Cache dependencies and the SDK for recurring jobs.
     default: 'true'
 runs:
   using: composite
   steps:
     - name: Cache Flutter SDK
-      # Apple jobs share one SDK; Flutter fetches any missing engine artifacts.
-      # Linux setup takes under a minute; reserve capacity for native builds.
-      if: inputs.cache == 'true' && runner.os == 'macOS'
+      # Cache the pinned SDK on both Linux and macOS to avoid re-downloading
+      # ~700MB on every runner; Flutter fetches any missing engine artifacts.
+      if: inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.tool_cache }}/ianvs-flutter
-        key: flutter-3.44.2-${{ runner.os }}-${{ runner.arch }}-macos-v1
+        key: flutter-3.44.2-${{ runner.os }}-${{ runner.arch }}-v2
     - name: Cache pub dependencies
       if: inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

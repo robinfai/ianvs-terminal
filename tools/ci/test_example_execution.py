@@ -169,7 +169,7 @@ sys.exit({code})
         self.assertEqual(json.loads((self.output / "summary.json").read_text())["exit_code"], 7)
 
     def test_invalid_or_duplicate_suite_does_not_launch_flutter(self):
-        for tests, workers in (([], 2), (["a", "a"], 2), (["a"], 0), (["a"], 3)):
+        for tests, workers in (([], 2), (["a", "a"], 2), (["a"], 0), (["a"], 5)):
             with self.subTest(tests=tests, workers=workers), self.assertRaises(ValueError):
                 runner.run_tests(self.example, tests, workers, self.output)
         self.assertFalse(self.invocations.exists())
@@ -231,19 +231,33 @@ class ShardTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_dependency_preparation_precedes_offline_build_and_test(self):
+    def test_prebuilt_core_and_acp_precede_macos_native_example_tests(self):
         workflow = (ROOT / ".github/workflows/verify.yml").read_text()
         job = (ROOT / ".github/actions/verify-example-checks/action.yml").read_text()
         self.assertNotIn("matrix:", job)
-        names = ("Cache Rust dependencies", "Prepare locked Example native dependencies",
-                 "Build Example native debug library", "Run Example widget tests with bounded in-job concurrency")
+        names = (
+            "Prepare verified prebuilt core library",
+            "Cache shared ACP native library",
+            "Export shared ACP runtime library path",
+            "Run macOS-native Example tests",
+        )
         positions = [job.index("- name: " + name) for name in names]
         self.assertEqual(positions, sorted(positions))
-        self.assertEqual(job.count("CARGO_NET_OFFLINE: 'true'"), 2)
         self.assertNotIn("continue-on-error", job)
         self.assertIn("if: always()", job)
         self.assertIn("path: build/ci/example/", job)
+        self.assertIn("    - example-linux\n", workflow)
         self.assertIn("    - example-checks\n", workflow)
+
+
+    def test_portable_and_macos_native_suites_partition_example_tests(self):
+        all_tests = runner.discover(ROOT / "example", suite="all")
+        portable = runner.discover(ROOT / "example", suite="portable")
+        macos_native = runner.discover(ROOT / "example", suite="macos-native")
+        self.assertTrue(portable)
+        self.assertEqual(set(macos_native), set(runner.MACOS_NATIVE_TESTS))
+        self.assertFalse(set(portable) & set(macos_native))
+        self.assertEqual(sorted(portable + macos_native), all_tests)
 
 
 if __name__ == "__main__":

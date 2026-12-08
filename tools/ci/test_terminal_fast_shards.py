@@ -80,7 +80,7 @@ class TerminalFastShardsTests(unittest.TestCase):
         import tempfile
 
         workflow = (ROOT / '.github/workflows/verify.yml').read_text()
-        self.assertIn('shard: [pty, terminal]', workflow)
+        self.assertIn('needs.changes.outputs.terminal_shards', workflow)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for directory in ('tools/ci', 'packages/ianvs_pty',

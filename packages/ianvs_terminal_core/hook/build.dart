@@ -40,6 +40,26 @@ void main(List<String> args) async {
       );
     }
 
+    final asset = input.outputDirectory.resolve(_assetName);
+    if (await _useVerifiedPrebuiltLibrary(
+      environment: Platform.environment,
+      architecture: code.targetArchitecture,
+      destination: asset,
+    )) {
+      for (final dependency in nativeBuildDependencies(nativeRoot)) {
+        output.dependencies.add(dependency.uri);
+      }
+      output.assets.code.add(
+        CodeAsset(
+          package: input.packageName,
+          name: _assetName,
+          file: asset,
+          linkMode: DynamicLoadingBundled(),
+        ),
+      );
+      return;
+    }
+
     final cargoTargetDirectory = input.outputDirectory.resolve('cargo-target/');
     final macOSSDKRoot = await _macOSSDKRoot();
     final environment = <String, String>{
@@ -140,21 +160,7 @@ void main(List<String> args) async {
     final builtLibrary = cargoTargetDirectory.resolve(
       '$target/release/$_assetName',
     );
-    final asset = input.outputDirectory.resolve(_assetName);
-    await File.fromUri(builtLibrary).copy(asset.toFilePath());
-    final installName = await Process.run('install_name_tool', <String>[
-      '-id',
-      '@rpath/$_assetName',
-      asset.toFilePath(),
-    ]);
-    if (installName.exitCode != 0) {
-      throw ProcessException(
-        'install_name_tool',
-        <String>['-id', '@rpath/$_assetName', asset.toFilePath()],
-        '${installName.stdout}\n${installName.stderr}',
-        installName.exitCode,
-      );
-    }
+    await _installBundledLibrary(builtLibrary: builtLibrary, asset: asset);
 
     for (final dependency in nativeBuildDependencies(nativeRoot)) {
       output.dependencies.add(dependency.uri);
@@ -168,6 +174,98 @@ void main(List<String> args) async {
       ),
     );
   });
+}
+
+Future<bool> _useVerifiedPrebuiltLibrary({
+  required Map<String, String> environment,
+  required Architecture architecture,
+  required Uri destination,
+}) async {
+  final prebuiltPath = environment['IANVS_PREBUILT_CORE_DYLIB']?.trim() ?? '';
+  final expectedSha =
+      (environment['IANVS_PREBUILT_CORE_DYLIB_SHA256']?.trim() ?? '')
+          .toLowerCase();
+  if (prebuiltPath.isEmpty && expectedSha.isEmpty) {
+    return false;
+  }
+  if (prebuiltPath.isEmpty ||
+      !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedSha)) {
+    throw StateError(
+      'Both IANVS_PREBUILT_CORE_DYLIB and a 64-hex '
+      'IANVS_PREBUILT_CORE_DYLIB_SHA256 must be set together.',
+    );
+  }
+  final source = File(prebuiltPath);
+  if (!source.existsSync()) {
+    throw StateError('Prebuilt core dylib does not exist: $prebuiltPath');
+  }
+  final shaResult = await Process.run('shasum', <String>[
+    '-a',
+    '256',
+    prebuiltPath,
+  ]);
+  if (shaResult.exitCode != 0) {
+    throw ProcessException(
+      'shasum',
+      <String>['-a', '256', prebuiltPath],
+      '${shaResult.stdout}\n${shaResult.stderr}',
+      shaResult.exitCode,
+    );
+  }
+  final actualSha = '${shaResult.stdout}'
+      .trim()
+      .split(RegExp(r'\s+'))
+      .first
+      .toLowerCase();
+  if (actualSha != expectedSha) {
+    throw StateError(
+      'Prebuilt core dylib SHA-256 mismatch: expected $expectedSha, '
+      'got $actualSha.',
+    );
+  }
+  final lipoArch = switch (architecture) {
+    Architecture.arm64 => 'arm64',
+    Architecture.x64 => 'x86_64',
+    final other => throw UnsupportedError(
+      'Unsupported prebuilt macOS architecture: $other',
+    ),
+  };
+  final lipoResult = await Process.run('lipo', <String>[
+    prebuiltPath,
+    '-verify_arch',
+    lipoArch,
+  ]);
+  if (lipoResult.exitCode != 0) {
+    throw StateError(
+      'Prebuilt core dylib $prebuiltPath does not contain architecture '
+      '$lipoArch.',
+    );
+  }
+  await _installBundledLibrary(builtLibrary: source.uri, asset: destination);
+  stdout.writeln(
+    'Reused verified prebuilt native library: $prebuiltPath ($lipoArch)',
+  );
+  return true;
+}
+
+Future<void> _installBundledLibrary({
+  required Uri builtLibrary,
+  required Uri asset,
+}) async {
+  await File.fromUri(builtLibrary).copy(asset.toFilePath());
+  final installName = await Process.run('install_name_tool', <String>[
+    '-id',
+    '@rpath/$_assetName',
+    asset.toFilePath(),
+  ]);
+  if (installName.exitCode != 0) {
+    throw ProcessException(
+      'install_name_tool',
+      <String>['-id', '@rpath/$_assetName', asset.toFilePath()],
+      '${installName.stdout}\n${installName.stderr}',
+      installName.exitCode,
+    );
+  }
 }
 
 Future<String> _macOSSDKRoot() async {

@@ -4,9 +4,6 @@ runs:
   using: composite
   steps:
   - uses: ./.github/actions/cache-pods
-  - name: Validate CI policy
-    run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
-    shell: bash
   - name: Set up Rust
     uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
     with:
@@ -36,7 +33,7 @@ runs:
       uname -m
     shell: bash
   - name: Resolve workspace dependencies
-    run: flutter pub get
+    run: flutter pub get --enforce-lockfile
     shell: bash
   - name: Verify iOS simulator and device static linkage and sandbox shell
     run: ./tools/verify_ios_simulator.sh

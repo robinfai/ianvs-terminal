@@ -1,0 +1,44 @@
+name: Example portable widget tests (Linux)
+description: Run portable Example widget/unit tests and PR UI interaction contracts on Linux without native Rust builds.
+inputs:
+  shard:
+    description: Zero-based shard index.
+    default: '0'
+  shard-count:
+    description: Total number of portable Example shards.
+    default: '2'
+  workers:
+    description: Bounded in-job Flutter test concurrency.
+    default: '3'
+runs:
+  using: composite
+  steps:
+  - name: Set up Flutter
+    uses: ./.github/actions/setup-flutter
+  - name: Resolve workspace dependencies
+    run: flutter pub get --enforce-lockfile
+    shell: bash
+  - name: Verify PR widget interaction contracts
+    if: inputs.shard == '0'
+    working-directory: example
+    run: |
+      flutter test --no-pub test/design/mobile_workspace_alignment_test.dart
+      flutter test --no-pub test/shell/mobile_terminal_modes_test.dart --plain-name 'SSH failure keeps AI draft and output'
+      flutter test --no-pub test/widget_test.dart --plain-name 'command menu supports keyboard-only focus traversal to actions'
+      flutter test --no-pub test/design/profile_tab_visual_capture_test.dart --plain-name 'audit Chinese profile field search and structured rule editor'
+    shell: bash
+  - name: Run portable Example widget tests
+    run: >-
+      python3 tools/ci/run_example_parallel.py
+      --suite portable
+      --workers "${{ inputs.workers }}"
+      --shard "${{ inputs.shard }}"
+      --shard-count "${{ inputs.shard-count }}"
+    shell: bash
+  - name: Preserve portable Example test diagnostics
+    if: always()
+    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+    with:
+      name: example-linux-diagnostics-${{ inputs.shard }}
+      path: build/ci/example/
+      retention-days: 7

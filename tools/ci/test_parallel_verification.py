@@ -189,18 +189,18 @@ esac
     def test_visual_tiers_execute_the_selected_checks(self):
         pr = WORKFLOW.read_text()
         action = (ROOT / '.github/actions/verify-flutter-checks/action.yml').read_text()
-        self.assertIn("visual-smoke: ${{ needs.changes.outputs.visual_smoke }}", pr)
+        self.assertIn("needs.changes.outputs.visual_smoke == 'true'", job_source('ui-contracts'))
         self.assertIn("full-design: 'false'", job_source('flutter-full'))
-        ui = (ROOT / '.github/actions/verify-ui-contracts/action.yml').read_text()
-        self.assertIn("needs.changes.outputs.flutter == 'true'", job_source('ui-contracts'))
-        widgets = ui.split('  - name: Verify PR widget interactions', 1)[1].split('  - name:', 1)[0]
-        self.assertNotIn("if:", widgets)
+        linux_action = (ROOT / '.github/actions/verify-example-linux/action.yml').read_text()
+        widgets = linux_action.split('  - name: Verify PR widget interaction contracts', 1)[1].split('  - name:', 1)[0]
         for target in ('mobile_workspace_alignment', 'SSH failure keeps AI draft and output',
                        'command menu supports keyboard-only focus', 'structured rule editor'):
             self.assertIn(target, widgets)
+        ui = (ROOT / '.github/actions/verify-ui-contracts/action.yml').read_text()
         smoke = ui.split('  - name: Verify PR visual smoke', 1)[1].split('  - name:', 1)[0]
         self.assertIn("inputs.visual-smoke == 'true'", smoke)
         self.assertEqual(smoke.count('flutter test --no-pub'), 2)
+        self.assertIn("uses: ./.github/actions/macos-prebuilt-core", ui)
         self.assertIn("if: inputs.fast != 'true' && inputs.full-design == 'true'", action)
         nightly = (ROOT / '.github/workflows/nightly-verify.yml').read_text()
         self.assertIn('uses: ./.github/actions/verify-flutter-checks', nightly)
@@ -229,19 +229,32 @@ esac
     def test_example_parallel_gate(self):
         self.assertIn("VERIFY_FLUTTER_TERMINAL_EXAMPLE_MODE: only", job_source("example-checks"))
         self.assertIn("VERIFY_FLUTTER_TERMINAL_EXAMPLE_MODE: skip", job_source("flutter-checks"))
-        self.assertIn("needs.changes.outputs.full == 'true'", job_source("example-checks"))
+        self.assertIn("needs.changes.outputs.example_macos == 'true'", job_source("example-checks"))
+        self.assertIn("needs.changes.outputs.example_linux == 'true'", job_source("example-linux"))
+        self.assertIn("runs-on: ubuntu-latest", job_source("example-linux"))
+        self.assertIn("uses: ./.github/actions/macos-prebuilt-core", job_source("example-checks"))
         result, commands = self.run_suite("flutter")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(any("example | flutter | test" in x for x in commands))
 
     def test_example_shards_keep_one_flutter_process_per_runner(self):
-        block = job_source("example-checks")
-        self.assertIn("fail-fast: false", block)
-        self.assertIn('--shard "$EXAMPLE_SHARD"', block)
+        linux_block = job_source("example-linux")
+        self.assertIn("fail-fast: false", linux_block)
+        self.assertIn("--suite portable", linux_block)
+        self.assertIn('--shard "${{ inputs.shard }}"', linux_block)
+        macos_block = job_source("example-checks")
+        self.assertIn("--suite macos-native", macos_block)
         driver = (ROOT / "tools/ci/run_example_parallel.py").read_text()
         for required in ("--no-pub", "--concurrency={workers}", "subprocess.Popen", "proc.wait()", "return code"):
             self.assertIn(required, driver)
         self.assertEqual(driver.count("subprocess.Popen("), 1)
+
+    def test_apple_pr_jobs_use_debug_mode_unless_apple_full_and_nightly_stays_full(self):
+        for job in ("macos-app", "ios-terminal"):
+            block = job_source(job)
+            self.assertIn("VERIFY_APPLE_FULL: ${{ needs.changes.outputs.apple_full == 'true' && '1' || '0' }}", block)
+        nightly = (ROOT / ".github/workflows/nightly-verify.yml").read_text()
+        self.assertEqual(nightly.count("VERIFY_APPLE_FULL: '1'"), 2)
 
     def test_timing_wrapper_retains_blocking_steps(self):
         block = job_source("flutter-checks")
@@ -290,7 +303,12 @@ esac
             self.assertIn("packages/ianvs_terminal_core/native/core", block)
 
     def test_all_remote_actions_remain_commit_pinned(self):
-        for file in (WORKFLOW, ROOT / ".github/actions/cache-rust/action.yml"):
+        files = [
+            WORKFLOW,
+            ROOT / ".github/workflows/nightly-verify.yml",
+            *(ROOT / ".github/actions").glob("*/action.yml"),
+        ]
+        for file in files:
             for action in re.findall(r"uses:\s+(\S+)", file.read_text()):
                 if not action.startswith("./"):
                     self.assertRegex(action, r"^[\w./-]+@[0-9a-f]{40}$")

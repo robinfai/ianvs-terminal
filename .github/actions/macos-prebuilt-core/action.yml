@@ -1,0 +1,65 @@
+name: Prebuilt macOS core library cache
+description: Restore or build a SHA-256 verified libianvs_core.dylib for non-hook macOS test jobs.
+inputs:
+  toolchain:
+    description: Rust toolchain version for building on cache miss.
+    default: '1.90.0'
+runs:
+  using: composite
+  steps:
+  - name: Compute exact native source and toolchain fingerprint
+    id: fingerprint
+    shell: bash
+    run: |
+      set -euo pipefail
+      xcode_sha="$(xcodebuild -version | shasum -a 256 | awk '{print $1}')"
+      native_sha="$(git ls-files -s native/ packages/ianvs_pty/hook/ tools/build_core.sh | shasum -a 256 | awk '{print $1}')"
+      arch="$(uname -m)"
+      echo "key=macos-prebuilt-core-v1-${arch}-${xcode_sha:0:12}-${{ inputs.toolchain }}-${native_sha:0:24}" >> "$GITHUB_OUTPUT"
+      echo "arch=$arch" >> "$GITHUB_OUTPUT"
+  - name: Restore verified prebuilt core dylib
+    id: prebuilt_cache
+    uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    with:
+      path: build/ci/prebuilt-core
+      key: ${{ steps.fingerprint.outputs.key }}
+  - name: Set up Rust (cache miss only)
+    if: steps.prebuilt_cache.outputs.cache-hit != 'true'
+    uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
+    with:
+      toolchain: ${{ inputs.toolchain }}
+  - name: Cache Rust dependencies (cache miss only)
+    if: steps.prebuilt_cache.outputs.cache-hit != 'true'
+    uses: ./.github/actions/cache-rust
+    with:
+      workspaces: |
+        native/core
+  - name: Build macOS core dylib on cache miss
+    if: steps.prebuilt_cache.outputs.cache-hit != 'true'
+    shell: bash
+    run: |
+      set -euo pipefail
+      PROFILE=release ./tools/build_core.sh
+      mkdir -p build/ci/prebuilt-core
+      cp native/core/target/release/libianvs_core.dylib build/ci/prebuilt-core/libianvs_core.dylib
+      shasum -a 256 build/ci/prebuilt-core/libianvs_core.dylib | awk '{print $1}' > build/ci/prebuilt-core/libianvs_core.dylib.sha256
+  - name: Verify and export prebuilt core dylib
+    shell: bash
+    run: |
+      set -euo pipefail
+      dylib="$PWD/build/ci/prebuilt-core/libianvs_core.dylib"
+      sha_file="$PWD/build/ci/prebuilt-core/libianvs_core.dylib.sha256"
+      test -f "$dylib"
+      test -f "$sha_file"
+      expected_sha="$(tr -d '[:space:]' < "$sha_file")"
+      actual_sha="$(shasum -a 256 "$dylib" | awk '{print $1}')"
+      if [[ "$actual_sha" != "$expected_sha" ]]; then
+        echo "Prebuilt core dylib digest mismatch: expected $expected_sha got $actual_sha" >&2
+        exit 1
+      fi
+      lipo "$dylib" -verify_arch "${{ steps.fingerprint.outputs.arch }}"
+      mkdir -p native/core/target/debug
+      cp "$dylib" native/core/target/debug/libianvs_core.dylib
+      echo "IANVS_PREBUILT_CORE_DYLIB=$dylib" >> "$GITHUB_ENV"
+      echo "IANVS_PREBUILT_CORE_DYLIB_SHA256=$expected_sha" >> "$GITHUB_ENV"
+      echo "IANVS_CORE_LIB=$dylib" >> "$GITHUB_ENV"
