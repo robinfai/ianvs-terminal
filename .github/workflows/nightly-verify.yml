@@ -292,6 +292,20 @@ jobs:
     - release-preflight
     if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
       == 'skipped') }}
+  warm-prebuilt-core:
+    # Caches are only readable by PRs when saved on the default branch, so the
+    # scheduled run populates the verified prebuilt core used by PR test jobs.
+    name: Warm prebuilt core cache (macos-26)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        persist-credentials: false
+    - uses: ./.github/actions/macos-prebuilt-core
+      with:
+        toolchain: '1.90.0'
   release-preflight:
     name: Release preflight
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release_preflight

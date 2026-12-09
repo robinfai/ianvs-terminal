@@ -8,6 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 final int _hostMacosMajor = _readMacosMajor();
 
 void installVisualGoldenComparator() {
+  // Reviewed baselines exist only for macOS. Portable (Linux) runs still load
+  // the pinned fonts for layout assertions but never compare screenshots.
+  if (!Platform.isMacOS) return;
   final current = goldenFileComparator;
   if (current is VisualGoldenComparator) return;
   if (current is! LocalFileComparator) {

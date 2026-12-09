@@ -1,5 +1,5 @@
 name: Prebuilt macOS core library cache
-description: Restore or build a SHA-256 verified libianvs_core.dylib for non-hook macOS test jobs.
+description: Restore or build a fingerprinted, SHA-256 verified libianvs_core.dylib that the ianvs_pty build hook reuses in non-release macOS test jobs.
 inputs:
   toolchain:
     description: Rust toolchain version for building on cache miss.
@@ -13,9 +13,11 @@ runs:
     run: |
       set -euo pipefail
       xcode_sha="$(xcodebuild -version | shasum -a 256 | awk '{print $1}')"
-      native_sha="$(git ls-files -s native/ packages/ianvs_pty/hook/ tools/build_core.sh | shasum -a 256 | awk '{print $1}')"
+      # Must match the hook: git index blobs of the native sources, hashed as text.
+      native_sha="$(git ls-files -s -- native/ packages/ianvs_pty/hook/ tools/build_core.sh | shasum -a 256 | awk '{print $1}')"
       arch="$(uname -m)"
-      echo "key=macos-prebuilt-core-v1-${arch}-${xcode_sha:0:12}-${{ inputs.toolchain }}-${native_sha:0:24}" >> "$GITHUB_OUTPUT"
+      echo "key=macos-prebuilt-core-v2-${arch}-${xcode_sha:0:12}-${{ inputs.toolchain }}-${native_sha}" >> "$GITHUB_OUTPUT"
+      echo "fingerprint=${native_sha}" >> "$GITHUB_OUTPUT"
       echo "arch=$arch" >> "$GITHUB_OUTPUT"
   - name: Restore verified prebuilt core dylib
     id: prebuilt_cache
@@ -40,26 +42,32 @@ runs:
     run: |
       set -euo pipefail
       PROFILE=release ./tools/build_core.sh
+      rm -rf build/ci/prebuilt-core
       mkdir -p build/ci/prebuilt-core
       cp native/core/target/release/libianvs_core.dylib build/ci/prebuilt-core/libianvs_core.dylib
-      shasum -a 256 build/ci/prebuilt-core/libianvs_core.dylib | awk '{print $1}' > build/ci/prebuilt-core/libianvs_core.dylib.sha256
-  - name: Verify and export prebuilt core dylib
+      sha="$(shasum -a 256 build/ci/prebuilt-core/libianvs_core.dylib | awk '{print $1}')"
+      printf '{"schema_version":1,"sha256":"%s","fingerprint":"%s","architecture":"%s"}\n' \
+        "$sha" "${{ steps.fingerprint.outputs.fingerprint }}" "${{ steps.fingerprint.outputs.arch }}" \
+        > build/ci/prebuilt-core/manifest.json
+  - name: Verify prebuilt core dylib and expose it to tests
     shell: bash
     run: |
       set -euo pipefail
-      dylib="$PWD/build/ci/prebuilt-core/libianvs_core.dylib"
-      sha_file="$PWD/build/ci/prebuilt-core/libianvs_core.dylib.sha256"
-      test -f "$dylib"
-      test -f "$sha_file"
-      expected_sha="$(tr -d '[:space:]' < "$sha_file")"
-      actual_sha="$(shasum -a 256 "$dylib" | awk '{print $1}')"
-      if [[ "$actual_sha" != "$expected_sha" ]]; then
-        echo "Prebuilt core dylib digest mismatch: expected $expected_sha got $actual_sha" >&2
-        exit 1
-      fi
-      lipo "$dylib" -verify_arch "${{ steps.fingerprint.outputs.arch }}"
+      dir="$PWD/build/ci/prebuilt-core"
+      test -f "$dir/libianvs_core.dylib"
+      test -f "$dir/manifest.json"
+      python3 - "$dir" "${{ steps.fingerprint.outputs.fingerprint }}" "${{ steps.fingerprint.outputs.arch }}" <<'PY'
+      import hashlib, json, sys
+      directory, fingerprint, arch = sys.argv[1:4]
+      manifest = json.load(open(directory + '/manifest.json'))
+      digest = hashlib.sha256(open(directory + '/libianvs_core.dylib', 'rb').read()).hexdigest()
+      assert manifest['schema_version'] == 1, manifest
+      assert manifest['sha256'] == digest, (manifest['sha256'], digest)
+      assert manifest['fingerprint'] == fingerprint, (manifest['fingerprint'], fingerprint)
+      assert manifest['architecture'] == arch, (manifest['architecture'], arch)
+      PY
+      lipo "$dir/libianvs_core.dylib" -verify_arch "${{ steps.fingerprint.outputs.arch }}"
+      # PTY tests that load the library directly use the conventional debug path.
       mkdir -p native/core/target/debug
-      cp "$dylib" native/core/target/debug/libianvs_core.dylib
-      echo "IANVS_PREBUILT_CORE_DYLIB=$dylib" >> "$GITHUB_ENV"
-      echo "IANVS_PREBUILT_CORE_DYLIB_SHA256=$expected_sha" >> "$GITHUB_ENV"
-      echo "IANVS_CORE_LIB=$dylib" >> "$GITHUB_ENV"
+      cp "$dir/libianvs_core.dylib" native/core/target/debug/libianvs_core.dylib
+      echo "IANVS_CORE_LIB=$PWD/native/core/target/debug/libianvs_core.dylib" >> "$GITHUB_ENV"
