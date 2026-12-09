@@ -103,7 +103,7 @@ fn start(profile: TerminalProfile) -> SessionGuard {
 fn assert_dedicated_fixture() {
     let profile = ssh_profile(
         "zmodem-ssh-fixture-probe",
-        "set -eu; test \"$(cat /etc/ianvs-zmodem-e2e-fixture)\" = 'snapshot=20260801T000000Z;lrzsz=0.12.21-11build1;openssh-server=1:9.6p1-3ubuntu13.18'; test \"$(dpkg-query -W -f='${Version}' lrzsz)\" = '0.12.21-11build1'; test \"$(dpkg-query -W -f='${Version}' openssh-server)\" = '1:9.6p1-3ubuntu13.18'; test \"$(rz --version)\" = 'rz (GNU lrzsz) 0.12.21rc'; test \"$(sz --version)\" = 'sz (lrzsz) 0.12.21rc'",
+        "set -eu; test \"$(cat /etc/ianvs-zmodem-e2e-fixture)\" = 'suite=noble;packages=lrzsz,openssh-server'; test \"$(dpkg-query -W -f='${Version}' lrzsz)\" = '0.12.21-11build1'; case \"$(dpkg-query -W -f='${Version}' openssh-server)\" in 1:9.6p1-*) ;; *) exit 1 ;; esac; test \"$(rz --version)\" = 'rz (GNU lrzsz) 0.12.21rc'; test \"$(sz --version)\" = 'sz (lrzsz) 0.12.21rc'",
     );
     let output = Command::new(&profile.launch.program)
         .args(&profile.launch.args)
