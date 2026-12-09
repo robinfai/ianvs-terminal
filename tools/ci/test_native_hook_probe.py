@@ -304,10 +304,10 @@ class RepositoryHookMeasurementTests(unittest.TestCase):
             with self.subTest(package=package):
                 source = (ROOT / "packages" / package / "hook/build.dart").read_text()
                 self.assertIn("import 'dart:convert';", source)
-                start = source.index("    final startedAt = DateTime.now().toUtc();")
-                end = source.index("    if (result.exitCode != 0) {", start)
+                start = source.index("  final startedAt = DateTime.now().toUtc();")
+                end = source.index("  if (result.exitCode != 0) {", start)
                 section = source[start:end]
-                self.assertIn("input.outputDirectory.resolve('ianvs-cargo-build.json')", section)
+                self.assertIn("outputDirectory.resolve('ianvs-cargo-build.json')", section)
                 self.assertIn("'manifest_path': manifest.toFilePath()", section)
                 self.assertLess(section.index("Stopwatch()..start()"), section.index("await Process.run("))
                 self.assertLess(section.index("await Process.run("), section.index("cargoTimer.stop()"))

@@ -11,6 +11,29 @@ runs:
     uses: ./.github/actions/cache-rust
     with:
       workspaces: native/core
+  - name: Cache SSH e2e Docker fixture image
+    id: docker_cache
+    uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    with:
+      path: build/ci/docker-ssh-e2e
+      key: docker-ssh-e2e-v1-${{ runner.arch }}-${{ hashFiles('tools/ssh_e2e/**') }}
+  - name: Prepare SSH e2e Docker fixture image
+    shell: bash
+    run: |
+      set -euo pipefail
+      tar_path="build/ci/docker-ssh-e2e/image.tar"
+      if [[ -f "$tar_path" ]]; then
+        docker load -i "$tar_path"
+      else
+        docker build --provenance=false \
+          --build-arg SOURCE_DATE_EPOCH=1785542400 \
+          --tag ianvs-ssh-e2e:20260808 \
+          tools/ssh_e2e
+        mkdir -p build/ci/docker-ssh-e2e
+        docker save -o "$tar_path" ianvs-ssh-e2e:20260808
+      fi
   - name: Verify auth, two-hop jumps, ports, agent, and X11
+    env:
+      IANVS_SSH_E2E_USE_CACHED_IMAGE: '1'
     run: ./tools/ssh_e2e/run.sh
     shell: bash

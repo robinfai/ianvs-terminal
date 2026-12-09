@@ -1,67 +1,64 @@
-name: Example widget tests
-description: Shared verification steps for PR and full verification.
+name: Example macOS native tests
+description: Run macOS-only FFI, ACP, and native recording Example tests on a single macos-26 runner.
 runs:
   using: composite
   steps:
-  - name: Validate Example runner orchestration
-    run: python3 -m unittest discover -s tools/ci -p 'test_example_execution.py'
+  - name: Prepare verified prebuilt core library
+    uses: ./.github/actions/macos-prebuilt-core
+    with:
+      toolchain: '1.90.0'
+  - name: Set up Flutter
+    uses: ./.github/actions/setup-flutter
+  - name: Resolve workspace dependencies
+    run: flutter pub get --enforce-lockfile
     shell: bash
-  - name: Set up Rust
+  - name: Compute ACP native library cache key
+    id: acp_key
+    shell: bash
+    run: |
+      set -euo pipefail
+      xcode_sha="$(xcodebuild -version | shasum -a 256 | awk '{print $1}')"
+      arch="$(uname -m)"
+      echo "key=macos-acp-native-v1-${arch}-${xcode_sha:0:12}-1.90.0-${{ hashFiles('pubspec.lock') }}" >> "$GITHUB_OUTPUT"
+  - name: Cache shared ACP native library
+    id: acp_cache
+    uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    with:
+      path: example/build/acp-native
+      key: ${{ steps.acp_key.outputs.key }}
+  - name: Set up Rust for ACP build (cache miss only)
+    if: steps.acp_cache.outputs.cache-hit != 'true'
     uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
     with:
       toolchain: 1.90.0
-      components: clippy,rustfmt
-      targets: thumbv7em-none-eabihf
-  - name: Set up Flutter
-    uses: ./.github/actions/setup-flutter
-  - name: Enable macOS build targets
-    if: runner.os == 'macOS'
-    run: |
-      rustup target add \
-        aarch64-apple-darwin \
-        x86_64-apple-darwin
-      flutter config --enable-macos-desktop
-    shell: bash
-  - name: Cache Rust dependencies
-    uses: ./.github/actions/cache-rust
-    with:
-      workspaces: |
-        native/core
-        packages/ianvs_terminal_core/native/core
-  - name: Resolve workspace dependencies
-    run: flutter pub get
-    shell: bash
-  - name: Build shared ACP runtime for native fixture tests
+  - name: Build shared ACP runtime for native fixture tests (cache miss only)
+    if: steps.acp_cache.outputs.cache-hit != 'true'
     working-directory: example
     run: |
       IANVS_ACP_FRAMEWORKS_DIR="$PWD/build/acp-native" dart run ianvs_acp_runtime:build_macos
+    shell: bash
+  - name: Export shared ACP runtime library path
+    working-directory: example
+    run: |
+      test -f "$PWD/build/acp-native/libianvs_acp_ffi.dylib"
       echo "IANVS_ACP_RUST_LIBRARY=$PWD/build/acp-native/libianvs_acp_ffi.dylib" >> "$GITHUB_ENV"
     shell: bash
-  - name: Prepare locked Example native dependencies
-    run: python3 tools/ci/prepare_example_dependencies.py
-    shell: bash
-  - name: Build Example native debug library
+  - name: Run macOS-native Example tests
     env:
-      CARGO_NET_OFFLINE: 'true'
-    run: ./tools/build_core.sh
-    shell: bash
-  - name: Run Example widget tests with bounded in-job concurrency
-    env:
-      CARGO_NET_OFFLINE: 'true'
       IANVS_CI_NATIVE_METRICS: '1'
-    run: python3 tools/ci/run_example_parallel.py --workers 2 --shard "$EXAMPLE_SHARD"
+    run: python3 tools/ci/run_example_parallel.py --suite macos-native --workers 2
     shell: bash
-  - name: Preserve Example test diagnostics
+  - name: Preserve Example macOS test diagnostics
     if: always()
     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
     with:
-      name: example-test-diagnostics-${{ env.EXAMPLE_SHARD }}
+      name: example-macos-diagnostics
       path: build/ci/example/
       retention-days: 7
   - name: Preserve Example native phase diagnostics
     if: always()
     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
     with:
-      name: example-native-phase-diagnostics-${{ env.EXAMPLE_SHARD }}
+      name: example-native-phase-diagnostics
       path: build/ci/native-phases/
       retention-days: 7

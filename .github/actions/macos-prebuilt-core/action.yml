@@ -1,0 +1,73 @@
+name: Prebuilt macOS core library cache
+description: Restore or build a fingerprinted, SHA-256 verified libianvs_core.dylib that the ianvs_pty build hook reuses in non-release macOS test jobs.
+inputs:
+  toolchain:
+    description: Rust toolchain version for building on cache miss.
+    default: '1.90.0'
+runs:
+  using: composite
+  steps:
+  - name: Compute exact native source and toolchain fingerprint
+    id: fingerprint
+    shell: bash
+    run: |
+      set -euo pipefail
+      xcode_sha="$(xcodebuild -version | shasum -a 256 | awk '{print $1}')"
+      # Must match the hook: git index blobs of the native sources, hashed as text.
+      native_sha="$(git ls-files -s -- native/ packages/ianvs_pty/hook/ tools/build_core.sh | shasum -a 256 | awk '{print $1}')"
+      arch="$(uname -m)"
+      echo "key=macos-prebuilt-core-v2-${arch}-${xcode_sha:0:12}-${{ inputs.toolchain }}-${native_sha}" >> "$GITHUB_OUTPUT"
+      echo "fingerprint=${native_sha}" >> "$GITHUB_OUTPUT"
+      echo "arch=$arch" >> "$GITHUB_OUTPUT"
+  - name: Restore verified prebuilt core dylib
+    id: prebuilt_cache
+    uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    with:
+      path: build/ci/prebuilt-core
+      key: ${{ steps.fingerprint.outputs.key }}
+  - name: Set up Rust (cache miss only)
+    if: steps.prebuilt_cache.outputs.cache-hit != 'true'
+    uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
+    with:
+      toolchain: ${{ inputs.toolchain }}
+  - name: Cache Rust dependencies (cache miss only)
+    if: steps.prebuilt_cache.outputs.cache-hit != 'true'
+    uses: ./.github/actions/cache-rust
+    with:
+      workspaces: |
+        native/core
+  - name: Build macOS core dylib on cache miss
+    if: steps.prebuilt_cache.outputs.cache-hit != 'true'
+    shell: bash
+    run: |
+      set -euo pipefail
+      PROFILE=release ./tools/build_core.sh
+      rm -rf build/ci/prebuilt-core
+      mkdir -p build/ci/prebuilt-core
+      cp native/core/target/release/libianvs_core.dylib build/ci/prebuilt-core/libianvs_core.dylib
+      sha="$(shasum -a 256 build/ci/prebuilt-core/libianvs_core.dylib | awk '{print $1}')"
+      printf '{"schema_version":1,"sha256":"%s","fingerprint":"%s","architecture":"%s"}\n' \
+        "$sha" "${{ steps.fingerprint.outputs.fingerprint }}" "${{ steps.fingerprint.outputs.arch }}" \
+        > build/ci/prebuilt-core/manifest.json
+  - name: Verify prebuilt core dylib and expose it to tests
+    shell: bash
+    run: |
+      set -euo pipefail
+      dir="$PWD/build/ci/prebuilt-core"
+      test -f "$dir/libianvs_core.dylib"
+      test -f "$dir/manifest.json"
+      python3 - "$dir" "${{ steps.fingerprint.outputs.fingerprint }}" "${{ steps.fingerprint.outputs.arch }}" <<'PY'
+      import hashlib, json, sys
+      directory, fingerprint, arch = sys.argv[1:4]
+      manifest = json.load(open(directory + '/manifest.json'))
+      digest = hashlib.sha256(open(directory + '/libianvs_core.dylib', 'rb').read()).hexdigest()
+      assert manifest['schema_version'] == 1, manifest
+      assert manifest['sha256'] == digest, (manifest['sha256'], digest)
+      assert manifest['fingerprint'] == fingerprint, (manifest['fingerprint'], fingerprint)
+      assert manifest['architecture'] == arch, (manifest['architecture'], arch)
+      PY
+      lipo "$dir/libianvs_core.dylib" -verify_arch "${{ steps.fingerprint.outputs.arch }}"
+      # PTY tests that load the library directly use the conventional debug path.
+      mkdir -p native/core/target/debug
+      cp "$dir/libianvs_core.dylib" native/core/target/debug/libianvs_core.dylib
+      echo "IANVS_CORE_LIB=$PWD/native/core/target/debug/libianvs_core.dylib" >> "$GITHUB_ENV"

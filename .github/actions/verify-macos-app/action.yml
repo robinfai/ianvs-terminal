@@ -4,9 +4,6 @@ runs:
   using: composite
   steps:
   - uses: ./.github/actions/cache-pods
-  - name: Validate CI policy
-    run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
-    shell: bash
   - name: Set up Go
     uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
     with:

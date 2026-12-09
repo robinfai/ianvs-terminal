@@ -11,6 +11,26 @@ runs:
     uses: ./.github/actions/cache-rust
     with:
       workspaces: native/core
+  - name: Cache ZMODEM e2e Docker fixture image
+    id: docker_cache
+    uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    with:
+      path: build/ci/docker-zmodem-e2e
+      key: docker-zmodem-e2e-v1-${{ runner.arch }}-${{ hashFiles('tools/zmodem_e2e/**') }}
+  - name: Prepare ZMODEM e2e Docker fixture image
+    shell: bash
+    run: |
+      set -euo pipefail
+      tar_path="build/ci/docker-zmodem-e2e/image.tar"
+      if [[ -f "$tar_path" ]]; then
+        docker load -i "$tar_path"
+      else
+        docker build --provenance=false \
+          --build-arg SOURCE_DATE_EPOCH=1785542400 \
+          -t ianvs-zmodem-e2e tools/zmodem_e2e
+        mkdir -p build/ci/docker-zmodem-e2e
+        docker save -o "$tar_path" ianvs-zmodem-e2e
+      fi
   - name: Build fixture and verify two-file batches in both directions
     shell: bash
     run: |
@@ -23,9 +43,6 @@ runs:
       }
       trap cleanup EXIT
 
-      docker build --provenance=false \
-        --build-arg SOURCE_DATE_EPOCH=1785542400 \
-        -t ianvs-zmodem-e2e tools/zmodem_e2e
       ssh-keygen -q -t ed25519 -N '' -f "$fixture_dir/id_ed25519"
       docker run -d --name "$fixture_name" \
         -p 127.0.0.1::22 ianvs-zmodem-e2e

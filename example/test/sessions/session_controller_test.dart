@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show FileSystemException;
+import 'dart:io' show FileSystemException, Platform;
 
 import 'package:app/features/config/local_terminal_config_models.dart';
 import 'package:app/features/config/local_terminal_config_repository.dart';
@@ -6423,7 +6423,7 @@ void main() {
           'maxImageBytes': terminal.defaultTerminalGraphicMaxImageBytes,
           'maxTotalBytes': terminal.defaultTerminalGraphicMaxTotalBytes,
         },
-        'dragDropEnabled': true,
+        'dragDropEnabled': Platform.isMacOS,
       });
     },
   );

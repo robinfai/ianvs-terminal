@@ -82,14 +82,6 @@ Future<void> _captureTab(
 
 void main() {
   ConfigurationCaptureBinding();
-  if (!Platform.isMacOS) {
-    test(
-      'profile tab visual captures require macOS rendering',
-      () {},
-      skip: true,
-    );
-    return;
-  }
 
   setUpAll(() => loadVisualCaptureFonts(productionIcons: true));
 
@@ -127,6 +119,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ready => notify'), findsOneWidget);
   });
+
+  if (!Platform.isMacOS) {
+    test(
+      'profile tab visual captures require macOS rendering',
+      () {},
+      skip: true,
+    );
+    return;
+  }
 
   testWidgets('captures General profile tab', (tester) async {
     await _captureTab(tester, tabKey: 'general', goldenName: '01-general');

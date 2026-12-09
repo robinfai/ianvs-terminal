@@ -17,9 +17,8 @@ ci_begin_phase() { echo "CI phase: $1"; }
 (
   ci_begin_phase "Repository contract tests"
   cd "$ROOT_DIR"
-  dart test test/docs_contract_test.dart
-  dart test test/runtime_documentation_contract_test.dart
-  dart test \
+  dart test test/docs_contract_test.dart \
+    test/runtime_documentation_contract_test.dart \
     test/backend_makefile_contract_test.dart \
     test/terminal_core_publish_contract_test.dart \
     test/apple_build_environment_contract_test.dart \

@@ -15,35 +15,31 @@ first-run and warm-cache p50/p95 before treating the target as achieved.
 
 ## Existing check mapping
 
-| Original check (12 expanded jobs) | PR behavior | Nightly / release tags |
+| Check | PR behavior | Nightly / release tags |
 | --- | --- | --- |
-| Select affected checks | Always; Ubuntu; complete git diff including deletions/moves | Always; force full scope |
-| Rust and Go checks (macos-26) | `Rust and Go checks (Linux, <check>)`: core, completion, terminal, zmodem, backend; conditional native/backend. `Rust native and bindings (macos-26)` on native Apple/ABI/hook/build/shell changes | All Linux shards plus original full native macOS suite |
-| Dart and Flutter checks (macos-26) | `Dart and Flutter checks (Linux)` always: original formatting/analysis and pure Dart repository contracts. Remaining native work moves under Flutter terminal | Linux static/contract checks plus complete native Flutter coverage |
-| Flutter terminal (macos-26) | One complete terminal-package suite and one independent PTY lane, named `Flutter terminal (macos-26, terminal)` and `Flutter terminal (macos-26, pty)`; 20-minute timeout per lane. Aggregation moves to **PR Gate** | Full native Flutter suite; 90-minute timeout |
+| Select affected checks | Always; Ubuntu (`fetch-depth: 0`); complete git diff including deletions/moves | Always; force full scope |
+| Rust checks (Linux, `<check>`) | Dynamic crate shards (`core`, `completion`, `terminal`, `zmodem`) only when `native/` or package native hooks change | All 4 Rust shards plus macOS `Rust native and bindings (macos-26)` |
+| Go backend checks (Linux) | `backend/` changes only (`gofmt`, `go vet`, `go test -race`); decoupled from Rust | Always |
+| Dart and Flutter checks (Linux) | Always (`ubuntu-latest`, cached Flutter SDK): formatting, analysis, single-invocation repo contract tests | Always |
+| Example widget tests (Linux, shard `0..1`) | Default on `example/`, `packages/`, `native/`, or root `pubspec.*` changes: 2 Linux shards running 305+ portable `example/test/` files + the 4 PR UI interaction contracts (zero macOS runners, zero Rust compilation) | Always (non-blocking off tags, blocking on `v*` tags) |
+| Example native tests (macos-26) | Single `macos-26` runner for the 7 macOS-only FFI/ACP/recording `example/test/` files, triggered only on native/ACP/recording/dependency changes; reuses SHA-256 verified prebuilt `libianvs_core.dylib` and cached ACP dylib | Always (non-blocking off tags, blocking on `v*` tags) |
+| Visual smoke (macos-26) | Only on shared UI/shell/layout/composer/terminal/assets/design changes: runs the 2 macOS 26 golden comparisons using the SHA-256 verified prebuilt `libianvs_core.dylib` cache | Full 53-image golden suite runs in `Flutter terminal (macos-26)` |
+| Flutter terminal (macos-26, `pty` / `terminal`) | Only when `packages/` or `native/` or root `pubspec.*` changes (never triggered by `example/`-only PRs); runs real Cargo Hook + `sccache`, 20-minute timeout | Full native Flutter suite + 53 visual baselines; 90-minute timeout |
+| Rust native and bindings (macos-26) | Native Apple/ABI/hook/build/shell changes | Always |
 | Rust SSH authentication, jumps, and forwarding | SSH/shared Rust runtime and network changes | Always |
 | Go API and store contracts (MySQL) | Backend changes | Always |
-| ZMODEM OpenSSH round trip (amd64) | ZMODEM/PTY/shared runtime changes | Always |
-| Example widget tests (macos-26) | Only full scope; three deterministic file shards, blocking | Three shards; non-blocking off tags, blocking on `v*` tags |
-| ZMODEM OpenSSH round trip (arm64) | Only full scope | Always |
+| ZMODEM OpenSSH round trip (`amd64` / `arm64`) | `amd64` on ZMODEM/PTY/shared runtime changes; `arm64` on full scope | Both `amd64` and `arm64` |
 | ZMODEM fail closed (Windows) | ZMODEM/shared runtime/Windows changes | Always |
-| macOS app integration and release (macos-26) | Packaging/Xcode/release changes or forced label; full Apple scope | Always; full Apple scope |
-| iOS simulator and device (macos-26) | iOS/OAuth/startup/shared support paths or forced label; full Apple scope | Always; full Apple scope |
+| macOS app integration and release (macos-26) | `example/macos/`, `tools/release/`, non-iOS `example/integration_test/`, or `ci:release`; uses PR Debug mode (`VERIFY_APPLE_FULL=0`) unless `ci:full`/`ci:release` | Always with `VERIFY_APPLE_FULL=1` (full universal Release + resealing) |
+| iOS simulator and device (macos-26) | `example/ios/`, `ios/`, iOS integration tests, or `ci:ios`; uses PR Debug mode (`VERIFY_APPLE_FULL=0`) unless `ci:full` | Always with `VERIFY_APPLE_FULL=1` (Device Release + Archive + arm64 export checks) |
 
 Full scope includes `ci:full`, unknown tooling/new-module paths, or unavailable git
-history. `ci:ios` and `ci:release` independently force iOS and macOS integration.
-Label addition/removal reruns the PR workflow. Apple jobs no longer apply a second
-filter internally, so a docs-only labeled PR cannot silently skip its requested
-checks. Ordinary Dart UI changes do not force device/release builds. Goldens
-remain blocking on macOS; only the Example widget matrix is allowed to fail in
-non-tag full runs. No application runtime code or failing tests were disabled.
-
-All complex job steps live in `.github/actions/verify-*/action.yml`; callers own
-routing, runners, timeouts, service containers and matrices. The Example harness
-adds only `--shard 0|1|2`: sorted discovered files are partitioned modulo three,
-with the existing design/captured-benchmark exclusions unchanged. Each runner
-still starts one Flutter process with concurrency two, preserves diagnostics,
-and tears down its process group. Artifact names include the shard number.
+history. `ci:ios` forces iOS verification and `ci:release` forces full macOS Release verification (`apple_full=true`).
+Label addition/removal reruns the PR workflow. All non-routing jobs use shallow checkouts (`fetch-depth: 1`),
+and non-hook macOS test jobs (`ui-contracts`, `example-checks`) reuse a SHA-256 and `lipo`-verified
+prebuilt `libianvs_core.dylib` keyed by exact git tree blob hashes (`git ls-files -s native/ packages/ianvs_pty/hook/ tools/build_core.sh`),
+Xcode version, host architecture, and Rust version. `flutter-checks`, `flutter-full`, `macos-app`, `Nightly Verify`,
+and `native-cache-acceptance` retain real Cargo Hook compilation.
 
 ## Visual verification
 

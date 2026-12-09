@@ -29,16 +29,23 @@ jobs:
       VERIFY_FULL_MATRIX: '1'
     runs-on: ubuntu-latest
     outputs:
-      flutter: ${{ steps.paths.outputs.flutter }}
-      native: ${{ steps.paths.outputs.native }}
+      apple_full: ${{ steps.paths.outputs.apple_full }}
       backend: ${{ steps.paths.outputs.backend }}
-      macos: ${{ steps.paths.outputs.macos }}
-      ios: ${{ steps.paths.outputs.ios }}
-      ssh: ${{ steps.paths.outputs.ssh }}
-      zmodem: ${{ steps.paths.outputs.zmodem }}
-      windows: ${{ steps.paths.outputs.windows }}
-      macos_native: ${{ steps.paths.outputs.macos_native }}
+      example_linux: ${{ steps.paths.outputs.example_linux }}
+      example_macos: ${{ steps.paths.outputs.example_macos }}
       full: ${{ steps.paths.outputs.full }}
+      ios: ${{ steps.paths.outputs.ios }}
+      macos: ${{ steps.paths.outputs.macos }}
+      macos_native: ${{ steps.paths.outputs.macos_native }}
+      native: ${{ steps.paths.outputs.native }}
+      pty_pkg: ${{ steps.paths.outputs.pty_pkg }}
+      ssh: ${{ steps.paths.outputs.ssh }}
+      terminal_pkg: ${{ steps.paths.outputs.terminal_pkg }}
+      visual_smoke: ${{ steps.paths.outputs.visual_smoke }}
+      windows: ${{ steps.paths.outputs.windows }}
+      zmodem: ${{ steps.paths.outputs.zmodem }}
+      rust_checks: ${{ steps.paths.outputs.rust_checks }}
+      terminal_shards: ${{ steps.paths.outputs.terminal_shards }}
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
@@ -50,11 +57,11 @@ jobs:
       run: python3 tools/ci/changed_jobs.py
     timeout-minutes: 5
   native-fast:
-    name: Rust and Go checks (Linux, ${{ matrix.check }})
+    name: Rust checks (Linux, ${{ matrix.check }})
     strategy:
       fail-fast: false
       matrix:
-        check: [core, completion, terminal, zmodem, backend]
+        check: [core, completion, terminal, zmodem]
     env:
       NATIVE_FAST_CHECK: ${{ matrix.check }}
     runs-on: ubuntu-latest
@@ -62,7 +69,22 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/verify-native-fast
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+  backend-fast:
+    name: Go backend checks (Linux)
+    env:
+      NATIVE_FAST_CHECK: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
         persist-credentials: false
     - uses: ./.github/actions/verify-native-fast
     needs:
@@ -77,7 +99,6 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-dart-fast
     needs:
@@ -85,6 +106,49 @@ jobs:
     - release-preflight
     if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
       == 'skipped') }}
+  example-linux:
+    name: Example widget tests (Linux, shard ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        persist-credentials: false
+    - uses: ./.github/actions/verify-example-linux
+      with:
+        shard: ${{ matrix.shard }}
+        shard-count: '2'
+        workers: '3'
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+    continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+  example-checks:
+    name: Example native tests (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      VERIFY_FLUTTER_TERMINAL_SUITE: flutter
+      VERIFY_FLUTTER_TERMINAL_EXAMPLE_MODE: only
+      VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS: '1'
+      VERIFY_FLUTTER_TERMINAL_SKIP_MACOS_INTEGRATION: '1'
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        persist-credentials: false
+    - uses: ./.github/actions/verify-example-checks
+    needs:
+    - changes
+    - release-preflight
+    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
+      == 'skipped') }}
+    continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/v') }}
   flutter-checks:
     name: Flutter terminal (macos-26)
     runs-on: macos-26
@@ -99,7 +163,6 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-flutter-checks
     needs:
@@ -117,7 +180,6 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-native-checks
     needs:
@@ -132,7 +194,6 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-ssh-openssh
     needs:
@@ -156,7 +217,6 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-backend-mysql-contract
     needs:
@@ -179,7 +239,6 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-zmodem-openssh
     needs:
@@ -194,7 +253,6 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-zmodem-unsupported-platform
     needs:
@@ -202,35 +260,6 @@ jobs:
     - release-preflight
     if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
       == 'skipped') }}
-  example-checks:
-    name: Example widget tests (macos-26, shard ${{ matrix.shard }})
-    runs-on: macos-26
-    timeout-minutes: 30
-    env:
-      VERIFY_FLUTTER_TERMINAL_SUITE: flutter
-      VERIFY_FLUTTER_TERMINAL_EXAMPLE_MODE: only
-      VERIFY_FLUTTER_TERMINAL_SKIP_DESIGN_TESTS: '1'
-      VERIFY_FLUTTER_TERMINAL_SKIP_MACOS_INTEGRATION: '1'
-      EXAMPLE_SHARD: ${{ matrix.shard }}
-    steps:
-    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
-      with:
-        fetch-depth: 0
-        persist-credentials: false
-    - uses: ./.github/actions/verify-example-checks
-    strategy:
-      fail-fast: false
-      matrix:
-        shard:
-        - 0
-        - 1
-        - 2
-    needs:
-    - changes
-    - release-preflight
-    if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
-      == 'skipped') }}
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/v') }}
   macos-app:
     name: macOS app integration and release (macos-26)
     runs-on: macos-26
@@ -238,7 +267,6 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-macos-app
     env:
@@ -255,7 +283,6 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
         persist-credentials: false
     - uses: ./.github/actions/verify-ios-terminal
     env:
@@ -265,6 +292,20 @@ jobs:
     - release-preflight
     if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
       == 'skipped') }}
+  warm-prebuilt-core:
+    # Caches are only readable by PRs when saved on the default branch, so the
+    # scheduled run populates the verified prebuilt core used by PR test jobs.
+    name: Warm prebuilt core cache (macos-26)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        persist-credentials: false
+    - uses: ./.github/actions/macos-prebuilt-core
+      with:
+        toolchain: '1.90.0'
   release-preflight:
     name: Release preflight
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release_preflight

@@ -21,21 +21,37 @@ import native_phase_metrics
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = ROOT / "example"
 EXCLUDED = "test/benchmarks/cat_log_benchmark_test.dart"
+MACOS_NATIVE_TESTS = frozenset({
+    "test/ai/acp_runtime_connection_test.dart",
+    "test/ai/codex_acp_backend_connection_test.dart",
+    "test/app/macos_app_identity_test.dart",
+    "test/pty/ios_sandbox_shell_backend_test.dart",
+    "test/recording/installed_shell_recording_test.dart",
+    "test/recording/local_session_recording_repository_test.dart",
+    "test/recording/sampled_native_roundtrip_test.dart",
+})
 
 
-def discover(example: Path) -> list[str]:
+def discover(example: Path, suite: str = "all") -> list[str]:
+    if suite not in ("all", "portable", "macos-native"):
+        raise ValueError(f"Unsupported Example suite: {suite}")
     files = sorted(p.relative_to(example).as_posix()
                    for p in (example / "test").rglob("*_test.dart")
                    if p.is_file() and not p.is_symlink())
-    return [f for f in files if f != EXCLUDED and not f.startswith("test/design/")]
+    discovered = [f for f in files if f != EXCLUDED and not f.startswith("test/design/")]
+    if suite == "portable":
+        return [f for f in discovered if f not in MACOS_NATIVE_TESTS]
+    if suite == "macos-native":
+        return [f for f in discovered if f in MACOS_NATIVE_TESTS]
+    return discovered
 
 
-def shard_tests(tests: list[str], shard: int | None) -> list[str]:
+def shard_tests(tests: list[str], shard: int | None, shard_count: int = 3) -> list[str]:
     if shard is None:
         return tests
-    if shard not in (0, 1, 2):
-        raise ValueError("Expected shard 0, 1 or 2")
-    return tests[shard::3]
+    if shard_count < 1 or not (0 <= shard < shard_count):
+        raise ValueError(f"Expected shard in 0..{shard_count - 1}")
+    return tests[shard::shard_count]
 
 
 def live_group_members(pgid: int) -> list[int]:
@@ -96,8 +112,8 @@ def stop_process_group(proc: subprocess.Popen, grace: float = 5.0,
 
 
 def run_tests(example: Path, tests: list[str], workers: int, output: Path) -> int:
-    if not tests or len(tests) != len(set(tests)) or workers not in (1, 2):
-        raise ValueError("Expected a nonempty unique test list and 1 or 2 workers")
+    if not tests or len(tests) != len(set(tests)) or workers not in (1, 2, 3, 4):
+        raise ValueError("Expected a nonempty unique test list and 1 to 4 workers")
     output.mkdir(parents=True, exist_ok=True)
     command = ["flutter", "test", "--no-pub", "--reporter=expanded", f"--concurrency={workers}", *tests]
     (output / "test-files.json").write_text(json.dumps(tests, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -169,13 +185,15 @@ def run_tests(example: Path, tests: list[str], workers: int, output: Path) -> in
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workers", type=int, choices=(1, 2), default=2)
-    parser.add_argument("--shard", type=int, choices=(0, 1, 2))
+    parser.add_argument("--workers", type=int, choices=(1, 2, 3, 4), default=2)
+    parser.add_argument("--shard", type=int)
+    parser.add_argument("--shard-count", type=int, default=3)
+    parser.add_argument("--suite", choices=("all", "portable", "macos-native"), default="all")
     args = parser.parse_args()
-    tests = shard_tests(discover(EXAMPLE), args.shard)
+    tests = shard_tests(discover(EXAMPLE, suite=args.suite), args.shard, args.shard_count)
     if not tests:
         parser.error("No Example widget tests discovered")
-    print(f"Example: {len(tests)} files; one Flutter invocation, concurrency={args.workers}", flush=True)
+    print(f"Example ({args.suite}): {len(tests)} files; one Flutter invocation, concurrency={args.workers}", flush=True)
     state = None
     if os.environ.get("IANVS_CI_NATIVE_METRICS") == "1":
         try:
