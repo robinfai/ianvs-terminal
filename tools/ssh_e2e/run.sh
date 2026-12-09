@@ -34,10 +34,12 @@ ssh-keygen -q -p -P '' -N 'ianvs-e2e-key-passphrase' \
 ssh-keygen -q -t ed25519 -N '' -f "$fixture_dir/wrong_host_ed25519"
 export IANVS_SSH_E2E_PUBLIC_KEY="$(<"$fixture_dir/id_ed25519.pub")"
 readonly wrong_host_public_key="$(<"$fixture_dir/wrong_host_ed25519.pub")"
-docker build --provenance=false \
-  --build-arg SOURCE_DATE_EPOCH=1785542400 \
-  --tag "$image" \
-  "$script_dir"
+if [[ "${IANVS_SSH_E2E_USE_CACHED_IMAGE:-0}" != "1" ]] || ! docker image inspect "$image" >/dev/null 2>&1; then
+  docker build --provenance=false \
+    --build-arg SOURCE_DATE_EPOCH=1785542400 \
+    --tag "$image" \
+    "$script_dir"
+fi
 docker compose --project-name "$project_name" --file "$compose_file" \
   up --detach --wait --wait-timeout 60
 

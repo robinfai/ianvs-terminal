@@ -160,7 +160,7 @@ jobs:
         fast: 'true'
         fast-shard: ${{ matrix.shard }}
     needs: changes
-    if: needs.changes.outputs.pty_pkg == 'true' || needs.changes.outputs.terminal_pkg == 'true'
+    if: needs.changes.outputs.full != 'true' && (needs.changes.outputs.pty_pkg == 'true' || needs.changes.outputs.terminal_pkg == 'true')
   flutter-full:
     name: Flutter full verification (macos-26)
     runs-on: macos-26
