@@ -33,6 +33,7 @@ import '../ai/terminal_ai_controller.dart';
 import '../ai/terminal_ai_history_binding.dart';
 import '../ai/terminal_ai_history_repository.dart';
 import '../ai/terminal_ai_journal.dart';
+import '../ai/terminal_ai_message.dart';
 import '../ai/terminal_ai_observer.dart';
 import '../ai/terminal_ai_retained_timeline.dart';
 import '../ai/terminal_ai_runtime.dart';

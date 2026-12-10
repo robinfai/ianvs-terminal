@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:app/features/ai/terminal_ai_message.dart';
 import 'package:app/features/config/local_terminal_config_models.dart';
 import 'package:app/features/config/local_terminal_config_repository.dart';
 import 'package:app/features/preferences/app_preferences_models.dart';
@@ -5641,10 +5642,10 @@ void main() {
     expect(fakeBindings.writes, isEmpty);
     expect(
       tester
-          .widget<SelectableText>(
+          .widget<TerminalCodePreview>(
             find.byKey(const Key('paste-confirmation-preview')),
           )
-          .data,
+          .text,
       clipboardText,
     );
     expect(tester.takeException(), isNull);

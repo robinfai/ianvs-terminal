@@ -261,20 +261,12 @@ extension _ShellScreenStateClipboard on _ShellScreenState {
                       MediaQuery.sizeOf(dialogContext).height * 0.4,
                     ),
                   ),
-                  child: Container(
+                  child: SizedBox(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: dialogContext.appTheme.canvas,
-                      border: Border.all(color: dialogContext.appTheme.border),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
                     child: SingleChildScrollView(
-                      child: SelectableText(
-                        decision.text,
-                        style: Theme.of(dialogContext).textTheme.bodySmall
-                            ?.copyWith(fontFamily: 'monospace', height: 1.5),
+                      child: TerminalCodePreview(
                         key: const Key('paste-confirmation-preview'),
+                        text: decision.text,
                       ),
                     ),
                   ),

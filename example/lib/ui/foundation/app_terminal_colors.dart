@@ -36,8 +36,7 @@ AppTerminalColors resolveTerminalColorsForScheme(
     // Preserve explicit program colors for fades while keeping theme-derived
     // text readable on backgrounds selected by terminal applications.
     minimumContrastRatio: 4.5,
-    preserveExplicitForegroundColors:
-        !highContrast && colorScheme.brightness == Brightness.dark,
+    preserveExplicitForegroundColors: !highContrast,
     smartCursorColor: true,
   );
   final overrides = profileAppearance?.colors;
@@ -55,8 +54,6 @@ AppTerminalColors resolveTerminalColorsForScheme(
   return AppTerminalColors(
     viewport: base.copyWith(
       canvasBackground: background,
-      preserveExplicitForegroundColors:
-          !highContrast && terminalScheme.brightness == Brightness.dark,
       foreground: terminalViewportColorFromHex(overrides?.special.foreground),
       cursor: terminalViewportColorFromHex(overrides?.special.cursor),
       selection: terminalViewportColorFromHex(overrides?.special.selection),

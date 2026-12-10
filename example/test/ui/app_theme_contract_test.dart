@@ -339,7 +339,7 @@ void main() {
         Theme.of(lightContext).colorScheme.onSurface.toARGB32(),
       );
       expect(lightDefaults.minimumContrastRatio, 4.5);
-      expect(lightDefaults.preserveExplicitForegroundColors, isFalse);
+      expect(lightDefaults.preserveExplicitForegroundColors, isTrue);
       expect(lightDefaults.smartCursorColor, isTrue);
 
       final overridden = resolveTerminalColors(
