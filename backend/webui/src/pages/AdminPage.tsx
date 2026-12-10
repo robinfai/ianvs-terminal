@@ -1,28 +1,296 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSession } from '../state/SessionContext'
-import { Badge, Button, Card, EmptyState, Notice } from '../components/ui'
-import { GatewayEditor } from '../features/admin/GatewayEditor'
-import { UsersPanel, adminError } from '../features/admin/UsersPanel'
+import { Button, EmptyState, Notice, SegmentedMeter, Spinner } from '../components/ui'
+import { IconRefresh, IconShield } from '../components/Icons'
+import { GatewayEditor, type ProbeResult } from '../features/admin/GatewayEditor'
+import { UsersPanel } from '../features/admin/UsersPanel'
 import { RecordsPanel } from '../features/admin/RecordsPanel'
-import type { Audit, Gateway, Page } from '../features/admin/types'
-import { date } from '../features/admin/types'
+import { AuditPanel } from '../features/admin/AuditPanel'
+import { adminError, number, usdFromPoints, type Gateway } from '../features/admin/types'
 
-type Tab = 'gateway' | 'users' | 'records' | 'audit'
-const tabs: { id: Tab; label: string }[] = [{ id: 'gateway', label: 'Providers 与模型' }, { id: 'users', label: '用户与额度' }, { id: 'records', label: '使用记录' }, { id: 'audit', label: '管理审计' }]
-export function AdminPage() {
+export type AdminTab = 'gateway' | 'users' | 'records' | 'audit'
+
+const TABS: { id: AdminTab; label: string; title: string; subtitle: string }[] = [
+  {
+    id: 'gateway',
+    label: '网关与模型',
+    title: 'AI 网关与模型费率',
+    subtitle: '管理全局免费配额、上游 Providers 与模型路由费率，保存后对新请求即时生效。',
+  },
+  {
+    id: 'users',
+    label: '用户与额度',
+    title: '用户与额度管理',
+    subtitle: '查看用户每日免费配额与长期钱包余额，配置策略覆盖、滚动限流与人工额度调整。',
+  },
+  {
+    id: 'records',
+    label: '使用记录',
+    title: '使用记录与账本',
+    subtitle: '按 UTC 日期范围汇总请求、扣点、待结算预占与 Token 吞吐，不包含对话正文。',
+  },
+  {
+    id: 'audit',
+    label: '管理审计',
+    title: '管理审计日志',
+    subtitle: '持久记录网关配置、用户策略与长期额度变更，凭据与代理密码永不写入审计。',
+  },
+]
+
+export function AdminPage({
+  activeTab,
+  onTabChange,
+}: {
+  activeTab: AdminTab
+  onTabChange: (tab: AdminTab) => void
+}) {
   const { client, isAdmin } = useSession()
-  const [tab, setTab] = useState<Tab>('gateway'); const [gateway, setGateway] = useState<Gateway | null>(null)
-  const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [message, setMessage] = useState('')
-  const [recordUser, setRecordUser] = useState(''); const [audit, setAudit] = useState<Audit[]>([]); const [auditNext, setAuditNext] = useState('')
-  const load = async () => { if (!client || !isAdmin) return; setBusy(true); setError(''); try { setGateway(await client.admin<Gateway>('gateway')) } catch (e) { setError(adminError(e)) } finally { setBusy(false) } }
-  useEffect(() => { void load() }, [client, isAdmin])
-  const loadAudit = async (before = '') => { if (!client) return; setBusy(true); setError(''); try { const page = await client.admin<Page<Audit>>('audit', { query: { before } }); setAudit(old => before ? [...old, ...page.data] : page.data); setAuditNext(page.next_cursor) } catch (e) { setError(adminError(e)) } finally { setBusy(false) } }
-  if (!isAdmin || !client) return <EmptyState title="没有管理权限" description="此页面仅对服务器指定的管理员开放。普通账户不能读取或修改其他用户的额度。" />
-  return <div className="stack page-stack"><div className="page-heading"><p className="eyebrow">AI Gateway</p><h1>AI 网关管理</h1><p className="secondary">管理 provider、模型费率、用户额度和请求结算。配置与额度变更均记录审计。</p></div><div className="row wrap"><Badge tone="success">管理员</Badge><Badge>{gateway ? `配置版本 ${gateway.revision}` : '正在载入'}</Badge><Button disabled={busy} onClick={() => void load()}>刷新配置</Button></div><nav className="preview-tabs row wrap" aria-label="AI 网关管理">{tabs.map(t => <Button key={t.id} variant={tab === t.id ? 'primary' : 'secondary'} aria-pressed={tab === t.id} onClick={() => { setTab(t.id); setMessage(''); if (t.id === 'audit') void loadAudit() }}>{t.label}</Button>)}</nav>{error && <Notice tone="error" role="alert">{error}</Notice>}{message && <Notice role="status">{message}</Notice>}
-    {gateway && tab === 'gateway' && <GatewayEditor key={gateway.revision} initial={gateway} busy={busy} save={async (g, reason) => { setBusy(true); setError(''); setMessage(''); try { setGateway(await client.admin<Gateway>('gateway', { method: 'PUT', body: { gateway: g, reason } })); setMessage('配置已保存，新请求立即使用新配置。') } catch (e) { setError(adminError(e)) } finally { setBusy(false) } }} test={async id => { const result = await client.admin<{ ok: boolean; status: number; latency_ms: number }>(`providers/${encodeURIComponent(id)}/test`, { method: 'POST' }); return `${result.ok ? '连接正常' : '连接未通过'} · HTTP ${result.status || '无响应'} · ${result.latency_ms} ms` }} />}
-    {gateway && tab === 'users' && <UsersPanel client={client} gateway={gateway} viewRecords={id => { setRecordUser(id); setTab('records') }} />}
-    {gateway && tab === 'records' && <RecordsPanel key={recordUser} client={client} gateway={gateway} userID={recordUser} />}
-    {tab === 'audit' && <div className="stack"><Button disabled={busy} onClick={() => void loadAudit()}>刷新审计</Button>{audit.map(a => <Card key={a.id} title={({ 'gateway.update': '网关配置更新', 'user.policy': '用户额度策略更新', 'user.credit': '长期额度调整' } as Record<string, string>)[a.action] ?? a.action}><div className="stack"><p>{date(a.created_at)} · {a.reason}</p><p className="secondary break-word">操作人：{a.actor_id}</p><p className="secondary break-word">对象：{a.target}</p>{a.details != null && <details><summary>变更详情</summary><pre className="admin-json">{JSON.stringify(a.details, null, 2)}</pre></details>}</div></Card>)}{!busy && !audit.length && <EmptyState title="暂无管理操作记录" />}{auditNext && <Button disabled={busy} onClick={() => void loadAudit(auditNext)}>加载更多审计</Button>}</div>}
-    {busy && !gateway && <p role="status">正在加载管理配置…</p>}
-  </div>
+  const [gateway, setGateway] = useState<Gateway | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [recordUser, setRecordUser] = useState('')
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+
+  const loadGateway = useCallback(async () => {
+    if (!client || !isAdmin) return
+    setBusy(true)
+    setError('')
+    try {
+      setGateway(await client.admin<Gateway>('gateway'))
+    } catch (e) {
+      setError(adminError(e))
+    } finally {
+      setBusy(false)
+    }
+  }, [client, isAdmin])
+
+  useEffect(() => {
+    void loadGateway()
+  }, [loadGateway])
+
+  const stats = useMemo(() => {
+    if (!gateway) return null
+    const providers = Object.entries(gateway.providers)
+    const activeProviders = providers.filter(([, p]) => !p.disabled).length
+    const models = Object.values(gateway.models)
+    const activeModels = models.filter(
+      (m) => !m.disabled && !gateway.providers[m.provider_id]?.disabled,
+    ).length
+    return {
+      activeProviders,
+      totalProviders: providers.length,
+      providerNames: providers.map(([id]) => id).join(' · ') || '暂无',
+      activeModels,
+      totalModels: models.length,
+      defaultModel: gateway.default_model || '未设置',
+      dailyQuota: gateway.daily_quota_points,
+      dailyRequests: gateway.daily_requests,
+      revision: gateway.revision,
+    }
+  }, [gateway])
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex = -1
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = TABS.length - 1
+    if (nextIndex !== -1) {
+      event.preventDefault()
+      const target = TABS[nextIndex]
+      onTabChange(target.id)
+      setMessage('')
+      tabRefs.current[target.id]?.focus()
+    }
+  }
+
+  if (!isAdmin || !client) {
+    return (
+      <EmptyState
+        icon={<IconShield size={22} />}
+        title="没有管理员权限"
+        description="此管理端仅对服务器部署配置中指定的管理员开放。普通账户无法读取或修改网关配置及其他用户额度。"
+      />
+    )
+  }
+
+  const currentMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0]
+
+  return (
+    <div className="page">
+      <header className="page__header">
+        <div className="page-heading">
+          <h1 className="page__title">{currentMeta.title}</h1>
+          <p className="page__subtitle">{currentMeta.subtitle}</p>
+        </div>
+        <div className="page__actions">
+          {gateway ? <span className="code-chip">v{gateway.revision}</span> : null}
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<IconRefresh size={13} />}
+            busy={busy}
+            onClick={() => void loadGateway()}
+          >
+            刷新配置
+          </Button>
+        </div>
+      </header>
+
+      {/* Stripe Hairline KPI Strip on Gateway Overview */}
+      {stats && activeTab === 'gateway' ? (
+        <section className="ledger-kpi-strip" aria-label="网关实时概览">
+          <div className="ledger-kpi">
+            <span className="ledger-kpi__label">上游 Providers</span>
+            <strong className="ledger-kpi__value">
+              {stats.activeProviders} / {stats.totalProviders} 正常
+            </strong>
+            <span className="ledger-kpi__sub mono">{stats.providerNames}</span>
+          </div>
+          <div className="ledger-kpi">
+            <span className="ledger-kpi__label">可用路由模型</span>
+            <strong className="ledger-kpi__value">
+              {stats.activeModels} / {stats.totalModels}
+            </strong>
+            <SegmentedMeter
+              segments={[
+                { value: stats.activeModels, tone: 'primary' },
+                { value: Math.max(0, stats.totalModels - stats.activeModels), tone: 'muted' },
+              ]}
+            />
+            <span className="ledger-kpi__sub">默认 {stats.defaultModel}</span>
+          </div>
+          <div className="ledger-kpi">
+            <span className="ledger-kpi__label">全局每日免费</span>
+            <strong className="ledger-kpi__value">{number(stats.dailyQuota)} 点</strong>
+            <span className="ledger-kpi__sub">
+              {usdFromPoints(stats.dailyQuota)} / 日 · 限 {number(stats.dailyRequests)} 次
+            </span>
+          </div>
+          <div className="ledger-kpi">
+            <span className="ledger-kpi__label">配置版本</span>
+            <strong className="ledger-kpi__value">v{stats.revision}</strong>
+            <span className="ledger-kpi__sub">AES-256-GCM 加密持久化</span>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Accessible Sub-module Tabs */}
+      <div className="admin-tabs" role="tablist" aria-label="AI 网关管理模块">
+        {TABS.map((t, index) => {
+          const selected = activeTab === t.id
+          return (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el
+              }}
+              id={`admin-tab-${t.id}`}
+              type="button"
+              role="tab"
+              className="admin-tab"
+              aria-selected={selected}
+              aria-controls={`admin-panel-${t.id}`}
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
+              onClick={() => {
+                onTabChange(t.id)
+                setMessage('')
+              }}
+            >
+              {t.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {error ? (
+        <Notice tone="error" role="alert">
+          {error}
+        </Notice>
+      ) : null}
+
+      {message ? (
+        <Notice tone="success" role="status">
+          {message}
+        </Notice>
+      ) : null}
+
+      {busy && !gateway ? (
+        <div className="empty-state">
+          <Spinner label="正在加载管理配置" />
+          <p className="secondary" role="status">
+            正在加载 AI 网关配置…
+          </p>
+        </div>
+      ) : null}
+
+      {gateway && activeTab === 'gateway' ? (
+        <div id="admin-panel-gateway" role="tabpanel" aria-labelledby="admin-tab-gateway">
+          <GatewayEditor
+            key={gateway.revision}
+            initial={gateway}
+            busy={busy}
+            save={async (g, reason) => {
+              setBusy(true)
+              setError('')
+              setMessage('')
+              try {
+                const updated = await client.admin<Gateway>('gateway', {
+                  method: 'PUT',
+                  body: { gateway: g, reason },
+                })
+                setGateway(updated)
+                setMessage(`配置已保存至版本 v${updated.revision}，新请求将立即使用新配置。`)
+                return true
+              } catch (e) {
+                setError(adminError(e))
+                return false
+              } finally {
+                setBusy(false)
+              }
+            }}
+            test={async (id) =>
+              client.admin<ProbeResult>(`providers/${encodeURIComponent(id)}/test`, {
+                method: 'POST',
+              })
+            }
+          />
+        </div>
+      ) : null}
+
+      {gateway && activeTab === 'users' ? (
+        <div id="admin-panel-users" role="tabpanel" aria-labelledby="admin-tab-users">
+          <UsersPanel
+            client={client}
+            gateway={gateway}
+            onPolicySaved={() => void loadGateway()}
+            viewRecords={(id) => {
+              setRecordUser(id)
+              onTabChange('records')
+            }}
+          />
+        </div>
+      ) : null}
+
+      {gateway && activeTab === 'records' ? (
+        <div id="admin-panel-records" role="tabpanel" aria-labelledby="admin-tab-records">
+          <RecordsPanel
+            key={recordUser}
+            client={client}
+            gateway={gateway}
+            userID={recordUser}
+            onClearUserFilter={() => setRecordUser('')}
+          />
+        </div>
+      ) : null}
+
+      {activeTab === 'audit' ? (
+        <div id="admin-panel-audit" role="tabpanel" aria-labelledby="admin-tab-audit">
+          <AuditPanel client={client} />
+        </div>
+      ) : null}
+    </div>
+  )
 }
