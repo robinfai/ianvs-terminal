@@ -11,7 +11,9 @@ ThemeData withIdePresentation(ThemeData base) {
   final touch = original.density == IanvsDensity.touch;
   final apple = base.platform == TargetPlatform.iOS;
   final t = original.copyWith(
-    canvas: dark ? const Color(0xFF1E1F22) : const Color(0xFFF7F8FA),
+    canvas: dark
+        ? (apple ? const Color(0xFF000000) : const Color(0xFF1E1F22))
+        : const Color(0xFFF7F8FA),
     chrome: dark ? const Color(0xFF2B2D30) : const Color(0xFFF0F1F3),
     field: dark ? const Color(0xFF1E1F22) : const Color(0xFFFFFFFF),
     raised: dark ? const Color(0xFF2B2D30) : const Color(0xFFFFFFFF),
@@ -24,7 +26,7 @@ ThemeData withIdePresentation(ThemeData base) {
         ? (dark
               ? CupertinoColors.systemBlue.darkColor
               : CupertinoColors.systemBlue.color)
-        : const Color(0xFF2457B8),
+        : (dark ? const Color(0xFF5B9BFF) : const Color(0xFF2457B8)),
     focus: dark ? const Color(0xFF8BB4FF) : const Color(0xFF2F65CA),
     selected: dark ? const Color(0xFF25395D) : const Color(0xFFDCE8FC),
     onSelected: dark ? const Color(0xFFDFE1E5) : const Color(0xFF1E1F22),
@@ -39,7 +41,9 @@ ThemeData withIdePresentation(ThemeData base) {
   // Filled actions keep white content. iOS system blue is too light for
   // normal-size white labels at 4.5:1, so use a deeper blue for filled surfaces
   // while retaining the system accent for unfilled controls.
-  final filledAccent = apple ? const Color(0xFF006FE6) : t.accent;
+  final filledAccent = apple
+      ? const Color(0xFF006FE6)
+      : const Color(0xFF2457B8);
   final scheme = base.colorScheme.copyWith(
     primary: filledAccent,
     onPrimary: Colors.white,
@@ -426,7 +430,7 @@ ThemeData withIdePresentation(ThemeData base) {
       selectionHandleColor: t.focus,
     ),
     floatingActionButtonTheme: base.floatingActionButtonTheme.copyWith(
-      backgroundColor: t.accent,
+      backgroundColor: filledAccent,
       foregroundColor: scheme.onPrimary,
       shape: shape,
     ),

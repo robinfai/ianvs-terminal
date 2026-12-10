@@ -80,9 +80,10 @@ class _DirectorySource implements SftpDirectoryDataSource {
       );
 }
 
-Widget _settings(TargetPlatform platform) {
+Widget _settings(TargetPlatform platform, AiSettingsController aiSettings) {
   final profile = defaultTerminalProfile();
   return DefaultsAndAppearanceDialog(
+    aiSettings: aiSettings,
     profiles: [profile],
     configuredDefaultProfileId: profile.id,
     effectiveDefaultProfileId: profile.id,
@@ -190,6 +191,7 @@ void main() {
             addTearDown(files.dispose);
             final replay = terminal.TerminalReplayController(
               driver: _ReplayDriver(),
+              initialTimeMode: terminal.TerminalReplayTimeMode.realTime,
             );
             addTearDown(replay.dispose);
             final aiSettings = AiSettingsController(MemoryAiStore(null));
@@ -344,7 +346,7 @@ void main() {
                   },
                 ),
               ),
-              'settings' => _settings(platform),
+              'settings' => _settings(platform, aiSettings),
               'profile' => ProfileEditorDialog(initialValue: profile),
               _ => const SizedBox.shrink(),
             };

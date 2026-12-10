@@ -485,35 +485,46 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                       key: selected?.id == profile.id ? _selectedRow : null,
                       onDoubleTap: () =>
                           Navigator.of(context).pop(OpenProfileResult(profile)),
-                      child: ListTile(
-                        key: Key('profile-entry-${profile.id}'),
-                        selected: selected?.id == profile.id,
-                        selectedTileColor: colors.primaryContainer,
-                        leading: Icon(
-                          profile.isSsh
-                              ? Icons.dns_outlined
-                              : Icons.terminal_rounded,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 2,
                         ),
-                        title: Text(
-                          profile.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        subtitle: Text(
-                          [
-                            if (profile.isSsh)
-                              '${profile.connection.user}@${profile.connection.host}'
-                            else
-                              profile.shell,
-                            if (profile.id == widget.effectiveDefaultProfileId)
-                              context.l10n.defaultProfile,
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
+                        child: ListTile(
+                          key: Key('profile-entry-${profile.id}'),
+                          selected: selected?.id == profile.id,
+                          selectedTileColor: colors.primaryContainer,
+                          leading: Icon(
+                            profile.isSsh
+                                ? Icons.dns_outlined
+                                : Icons.terminal_rounded,
+                          ),
+                          title: Text(
+                            profile.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            [
+                              if (profile.isSsh)
+                                '${profile.connection.user}@${profile.connection.host}'
+                              else
+                                profile.shell,
+                              if (profile.id ==
+                                  widget.effectiveDefaultProfileId)
+                                context.l10n.defaultProfile,
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          onTap: () =>
+                              setState(() => _selectedProfileId = profile.id),
                         ),
-                        onTap: () =>
-                            setState(() => _selectedProfileId = profile.id),
                       ),
                     );
                   },
@@ -568,7 +579,12 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                     spacing: 8,
                     children: [
                       for (final tag in selected.tags)
-                        Chip(key: Key('profile-tag-$tag'), label: Text(tag)),
+                        Chip(
+                          key: Key('profile-tag-$tag'),
+                          label: Text(tag),
+                          backgroundColor: context.appTheme.chrome,
+                          side: BorderSide.none,
+                        ),
                     ],
                   ),
                 ],
@@ -690,28 +706,8 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
-                    FilledButton.icon(
+                    OutlinedButton.icon(
                       key: const Key('profiles-create'),
-                      style: ButtonStyle(
-                        backgroundColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.disabled)
-                              ? null
-                              : colors.primary,
-                        ),
-                        foregroundColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.disabled)
-                              ? null
-                              : colors.onPrimary,
-                        ),
-                        side: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.focused)
-                              ? BorderSide(
-                                  color: context.appTheme.focusRing,
-                                  width: 2,
-                                )
-                              : BorderSide.none,
-                        ),
-                      ),
                       onPressed: _canCreateProfile ? _createProfile : null,
                       icon: const Icon(Icons.add, size: 18),
                       label: Text(context.l10n.newAction),
@@ -844,9 +840,8 @@ class _ProfileEntrySubtitle extends StatelessWidget {
               DecoratedBox(
                 key: Key('profile-tag-$tag'),
                 decoration: BoxDecoration(
-                  color: palette.panel,
-                  border: Border.all(color: palette.border),
-                  borderRadius: BorderRadius.circular(palette.radius.sm),
+                  color: palette.chrome,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

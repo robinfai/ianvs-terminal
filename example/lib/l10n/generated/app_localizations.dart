@@ -9415,6 +9415,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlimited'**
   String get sshUnlimitedRetries;
+
+  /// No description provided for @findSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Find settings'**
+  String get findSettings;
+
+  /// No description provided for @optionalField.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get optionalField;
+
+  /// No description provided for @cursorShapeBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get cursorShapeBlock;
+
+  /// No description provided for @cursorShapeUnderline.
+  ///
+  /// In en, this message translates to:
+  /// **'Underline'**
+  String get cursorShapeUnderline;
+
+  /// No description provided for @cursorShapeBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Beam'**
+  String get cursorShapeBar;
+
+  /// No description provided for @sshConfigWarningCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 SSH config warning} other{{count} SSH config warnings}}'**
+  String sshConfigWarningCount(int count);
 }
 
 class _AppLocalizationsDelegate

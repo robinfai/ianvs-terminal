@@ -19,6 +19,7 @@ class CommandBlockTerminal extends StatefulWidget {
     this.maxHeight = double.infinity,
     this.previewLines,
     this.scrollOutput = true,
+    this.showScrollbar = true,
     this.scrollHorizontally = true,
     this.requestLiveFocus = true,
     this.selectionController,
@@ -48,6 +49,7 @@ class CommandBlockTerminal extends StatefulWidget {
   final double maxHeight;
   final int? previewLines;
   final bool scrollOutput;
+  final bool showScrollbar;
   final bool scrollHorizontally;
   final bool requestLiveFocus;
   final SelectionController? selectionController;
@@ -422,15 +424,23 @@ class _CommandBlockTerminalState extends State<CommandBlockTerminal>
               },
             ),
             child: Scrollbar(
+              thickness: widget.showScrollbar ? null : 0,
+              thumbVisibility: widget.showScrollbar ? null : false,
+              trackVisibility: widget.showScrollbar ? null : false,
               controller: _scroll,
-              child: SingleChildScrollView(
-                key: ValueKey('block-output-scroll-${widget.block.id}'),
-                controller: _scroll,
-                primary: false,
-                physics: scrollable
-                    ? null
-                    : const NeverScrollableScrollPhysics(),
-                child: output,
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(
+                  context,
+                ).copyWith(scrollbars: false),
+                child: SingleChildScrollView(
+                  key: ValueKey('block-output-scroll-${widget.block.id}'),
+                  controller: _scroll,
+                  primary: false,
+                  physics: scrollable
+                      ? null
+                      : const NeverScrollableScrollPhysics(),
+                  child: output,
+                ),
               ),
             ),
           );

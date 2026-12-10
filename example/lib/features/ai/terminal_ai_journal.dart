@@ -36,13 +36,17 @@ class AiWorkspaceModeSwitch extends StatelessWidget {
       return Semantics(
         selected: selected,
         label: compact ? label : null,
-        child: TextButton.icon(
+        child: TextButton(
           key: ai
               ? (aiButtonKey ?? const Key('ai-mode-ai'))
               : const Key('ai-mode-terminal'),
           onPressed: selected ? () {} : callback,
           style: TextButton.styleFrom(
-            foregroundColor: selected ? palette.focus : palette.textMuted,
+            foregroundColor: selected
+                ? palette.focus
+                : dark
+                ? palette.textPrimary
+                : palette.textMuted,
             backgroundColor: selected ? selectedSurface : Colors.transparent,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             minimumSize: Size(compact ? 30 : 56, 28),
@@ -51,8 +55,17 @@ class AiWorkspaceModeSwitch extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
           ),
-          icon: Icon(icon, size: 16),
-          label: compact ? const SizedBox.shrink() : Text(label, maxLines: 1),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16),
+              if (!compact) ...[
+                const SizedBox(width: 6),
+                Text(label, maxLines: 1),
+              ],
+            ],
+          ),
         ),
       );
     }
@@ -80,7 +93,8 @@ class AiWorkspaceModeSwitch extends StatelessWidget {
 /// Presentation only. Native block identities, selection and scroll anchors
 /// remain owned by the existing timeline.
 class TerminalAiJournal extends StatelessWidget {
-  const TerminalAiJournal({required this.child, super.key});
+  const TerminalAiJournal({required this.child, this.lastItemId, super.key});
+  final String? lastItemId;
   final Widget child;
 
   @override
@@ -104,15 +118,29 @@ class TerminalAiJournal extends StatelessWidget {
           ),
         ],
       ),
-      child: CommandTimelinePresentation(
-        flatBlocks: true,
-        padding: const EdgeInsets.only(top: 16, bottom: 20),
-        decorateBlock: (context, item, block) =>
-            TerminalAiJournalRow(icon: AppIcons.terminal, child: block),
-        child: child,
+      child: _JournalTail(
+        lastItemId: lastItemId,
+        child: CommandTimelinePresentation(
+          flatBlocks: true,
+          padding: const EdgeInsets.only(top: 16, bottom: 20),
+          decorateBlock: (context, item, block) => TerminalAiJournalRow(
+            itemId: item.id,
+            icon: AppIcons.terminal,
+            child: block,
+          ),
+          child: child,
+        ),
       ),
     );
   }
+}
+
+class _JournalTail extends InheritedWidget {
+  const _JournalTail({required this.lastItemId, required super.child});
+  final String? lastItemId;
+  @override
+  bool updateShouldNotify(_JournalTail oldWidget) =>
+      lastItemId != oldWidget.lastItemId;
 }
 
 /// A fixed marker gutter keeps prose, approvals and native output aligned.
@@ -123,17 +151,24 @@ class TerminalAiJournalRow extends StatelessWidget {
     this.icon,
     this.marker,
     this.connected = true,
+    this.itemId,
     super.key,
   });
   final Widget child;
   final IconData? icon;
   final Widget? marker;
   final bool connected;
+  final String? itemId;
 
   @override
   Widget build(BuildContext context) => Stack(
     children: [
-      if (connected)
+      if (connected &&
+          (itemId == null ||
+              itemId !=
+                  context
+                      .dependOnInheritedWidgetOfExactType<_JournalTail>()
+                      ?.lastItemId))
         Positioned(
           left: 11.5,
           top: 32,

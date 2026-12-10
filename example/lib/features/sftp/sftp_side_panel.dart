@@ -379,7 +379,16 @@ class SftpSupportingPaneLayout extends StatelessWidget {
             children: [
               Offstage(
                 offstage: pane != null,
-                child: ExcludeFocus(excluding: pane != null, child: primary),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: ExcludeFocus(
+                      excluding: pane != null,
+                      child: primary,
+                    ),
+                  ),
+                ),
               ),
               if (pane != null) Positioned.fill(child: FocusScope(child: pane)),
             ],
@@ -829,7 +838,17 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
       ),
       items: <PopupMenuEntry<_SftpEntryMenuAction>>[
         if (context.usesMobileNavigation)
-          PopupMenuItem(enabled: false, child: Text(entry.name)),
+          PopupMenuItem(
+            enabled: false,
+            child: Text(
+              entry.name,
+              style: TextStyle(
+                color: context.appTheme.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        if (context.usesMobileNavigation) const PopupMenuDivider(),
         PopupMenuItem<_SftpEntryMenuAction>(
           key: const Key('sftp-context-copy-full-path'),
           value: _SftpEntryMenuAction.copyFullPath,
@@ -1293,7 +1312,19 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
         ),
       ),
     );
-    if (context.usesMobileNavigation || _fileDataSource == null) return panel;
+    if (context.usesMobileNavigation) {
+      return ColoredBox(
+        color: context.groupedBackground,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: panel,
+          ),
+        ),
+      );
+    }
+    if (_fileDataSource == null) return panel;
     return DropTarget(
       onDragDone: (details) async {
         final revision = _locationRevision;
@@ -1607,7 +1638,8 @@ class _DesktopPathFieldState extends State<_DesktopPathField> {
         .toList();
     return Row(
       children: [
-        Expanded(
+        Flexible(
+          fit: FlexFit.loose,
           child: GestureDetector(
             onDoubleTap: () => setState(() => _editing = true),
             child: SingleChildScrollView(
@@ -1874,6 +1906,8 @@ class _SftpDirectoryRow extends StatelessWidget {
     };
     final metadata = <String>[
       if (entry.sizeBytes case final size?) _formatByteSize(size),
+      if (entry.modifiedAt case final modified?)
+        MaterialLocalizations.of(context).formatShortDate(modified.toLocal()),
       ?entry.permissions,
     ].join('  ');
     final row = Semantics(
@@ -1942,7 +1976,12 @@ class _SftpDirectoryRow extends StatelessWidget {
                   size: 18,
                   color: palette.textSubtle,
                 )
-              : null,
+              : IconButton(
+                  key: Key('sftp-entry-actions-${entry.name}'),
+                  tooltip: context.l10n.mobileMore,
+                  onPressed: showMenu,
+                  icon: const Icon(Icons.more_horiz_rounded),
+                ),
           hoverColor: palette.selected.withValues(alpha: 0.56),
           focusColor: palette.selected.withValues(alpha: 0.72),
           onTap: busy

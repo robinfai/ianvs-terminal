@@ -26,6 +26,7 @@ class AppDialogScaffold extends StatelessWidget {
     this.width,
     this.height,
     this.expandBody = false,
+    this.constrainBody = false,
     this.headerPadding,
     this.bodyPadding,
     this.footerPadding,
@@ -49,6 +50,9 @@ class AppDialogScaffold extends StatelessWidget {
   final double? width;
   final double? height;
   final bool expandBody;
+
+  /// Lets naturally sized dialog content scroll within the remaining viewport.
+  final bool constrainBody;
   final EdgeInsetsGeometry? headerPadding;
   final EdgeInsetsGeometry? bodyPadding;
   final EdgeInsetsGeometry? footerPadding;
@@ -197,7 +201,12 @@ class AppDialogScaffold extends StatelessWidget {
           child: header,
         ),
         if (!mobileHeader) const Divider(height: 1),
-        if (expandBody) Expanded(child: paddedBody) else paddedBody,
+        if (expandBody)
+          Expanded(child: paddedBody)
+        else if (constrainBody)
+          Flexible(fit: FlexFit.loose, child: paddedBody)
+        else
+          paddedBody,
         if (paddedFooter != null) ...[
           if (!context.usesAppleGroups) Divider(height: 1, color: theme.border),
           Material(

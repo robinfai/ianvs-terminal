@@ -600,7 +600,7 @@ extension _TerminalAiMobilePresentation on _TerminalAiWorkspaceState {
     final paneRevision = _paneRevision;
     return Padding(
       key: const Key('ai-mobile-task-strip'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
           AiRequestIndicator(controller: c),

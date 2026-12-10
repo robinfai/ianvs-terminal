@@ -100,19 +100,23 @@ class AiComposerModelMenu extends StatelessWidget {
               },
         child: Tooltip(
           message: '${zh ? '选择模型' : 'Choose model'} · $label',
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.expand_more_outlined, size: 16),
-            ],
+                if (constraints.maxWidth >= 20) ...[
+                  const SizedBox(width: 4),
+                  const Icon(Icons.expand_more_outlined, size: 16),
+                ],
+              ],
+            ),
           ),
         ),
       );
@@ -241,6 +245,13 @@ class _ModelChoicesState extends State<_ModelChoices> {
             _zh ? '选择模型' : 'Choose model',
             style: Theme.of(context).textTheme.titleSmall,
           ),
+          Text(
+            source,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.appTheme.textMuted),
+          ),
+          const SizedBox(height: 4),
           if (search) ...[
             const SizedBox(height: 10),
             TextField(
@@ -257,13 +268,6 @@ class _ModelChoicesState extends State<_ModelChoices> {
             ),
           ],
           const Divider(),
-          Text(
-            source,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: context.appTheme.textMuted),
-          ),
-          const SizedBox(height: 4),
           if (_loading || _saving) const LinearProgressIndicator(),
           Flexible(
             child: ListView(
@@ -318,15 +322,16 @@ class _ModelChoicesState extends State<_ModelChoices> {
               ],
             ),
           ),
+          const Divider(),
           if (!_loading)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const Key('ai-model-refresh'),
-                onPressed: _saving || _stale ? null : _load,
-                icon: const Icon(Icons.refresh_outlined, size: 16),
-                label: Text(_zh ? '刷新列表' : 'Refresh models'),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                alignment: AlignmentDirectional.centerStart,
               ),
+              key: const Key('ai-model-refresh'),
+              onPressed: _saving || _stale ? null : _load,
+              icon: const Icon(Icons.refresh_outlined, size: 16),
+              label: Text(_zh ? '刷新列表' : 'Refresh models'),
             ),
         ],
       ),

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../data/configuration/data_api_configuration.dart';
 import '../../data/configuration/data_api_configuration_repository.dart';
@@ -797,8 +796,9 @@ class _DefaultsAndAppearanceDialogState
         _DefaultsSettingsGroup(
           groupKey: const Key('defaults-language-group'),
           decorated: desktopPresentation,
-          title: context.l10n.language,
+          title: context.l10n.configurationLanguage,
           child: AppConfigurationField(
+            showLabel: false,
             labelWidth: 112,
             breakpoint: desktopPresentation ? 420 : 520,
             label: context.l10n.configurationLanguage,
@@ -833,6 +833,7 @@ class _DefaultsAndAppearanceDialogState
           child: AppConfigurationField(
             labelWidth: 112,
             breakpoint: desktopPresentation ? 420 : 520,
+            showLabel: false,
             label: context.l10n.preferredTerminalMode,
             helper: context.l10n.preferredTerminalModeHelp,
             child: AppDropdownFormField<_TerminalModePreference>(
@@ -885,11 +886,13 @@ class _DefaultsAndAppearanceDialogState
       type: MaterialType.transparency,
       child: ListTile(
         key: const Key('defaults-ai-settings'),
+        horizontalTitleGap: 12,
         contentPadding: EdgeInsets.symmetric(
           horizontal: context.usesMobileNavigation
               ? 16
               : context.appTheme.spacing.sm,
         ),
+        leading: const SizedBox(width: 28, child: Icon(AppIcons.aiWorkspace)),
         title: const Text('AI'),
         trailing: const Icon(Icons.chevron_right),
         selected: _selectedSection == _DefaultsSection.ai,
@@ -1012,1567 +1015,1665 @@ class _DefaultsAndAppearanceDialogState
       );
     }
 
-    return Semantics(
-      identifier: 'defaults-dialog',
-      container: true,
-      explicitChildNodes: true,
-      child: AppDialogScaffold(
-        key: const Key('defaults-dialog'),
-        title: showStandaloneShortcutEditor
-            ? (mobileNavigation
-                  ? context.l10n.mobileExternalKeyboard
-                  : context.l10n.keyboardShortcuts)
-            : mobileNavigation && _mobileSectionOpen
-            ? _defaultsSectionTitle(context, _selectedSection)
-            : mobileNavigation
-            ? context.l10n.mobileSettings
-            : context.l10n.defaultsAppearance,
-        subtitle: compactLayout || compactKeyboardLayout
-            ? null
-            : showStandaloneShortcutEditor
-            ? context.l10n.keyboardShortcutsDescription
-            : null,
-        leading: showStandaloneShortcutEditor
-            ? AppActionButton(
-                buttonKey: const Key('defaults-shortcuts-back'),
-                tooltip: context.l10n.backToDefaultsAppearance,
-                tone: AppActionTone.ghost,
-                size: AppActionSize.dense,
-                icon: Icons.arrow_back_rounded,
-                onPressed: () {
-                  _setShortcutEditorVisible(false);
-                  if (context.usesMobileNavigation) {
-                    setState(() => _mobileSectionOpen = false);
-                  }
-                },
-              )
-            : mobileNavigation || compactLayout
-            ? AppActionButton(
-                buttonKey: const Key('defaults-mobile-back'),
-                tooltip: mobileNavigation && _mobileSectionOpen
-                    ? context.l10n.backToDefaultsAppearance
-                    : context.l10n.closeDefaults,
-                tone: AppActionTone.ghost,
-                size: AppActionSize.dense,
-                icon: mobileNavigation && !_mobileSectionOpen
-                    ? Icons.close_rounded
-                    : Icons.arrow_back_rounded,
-                onPressed: () {
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  if (context.usesMobileNavigation && _mobileSectionOpen) {
-                    setState(() => _mobileSectionOpen = false);
-                  } else {
-                    Navigator.of(context).pop();
-                  }
-                },
-              )
-            : null,
-        actions: showStandaloneShortcutEditor && compactLayout
-            ? [
-                PopupMenuButton<bool>(
-                  popUpAnimationStyle: appDialogAnimation(context),
-                  key: const Key('shortcut-editor-mobile-menu'),
-                  tooltip: context.l10n.moreShortcutActions,
-                  icon: Icon(
-                    Icons.more_horiz_outlined,
-                    semanticLabel: context.l10n.moreShortcutActions,
-                  ),
-                  onSelected: (_) {
-                    setState(() {
-                      _selectedKeybindings =
-                          const LocalTerminalKeybindingsConfig();
-                    });
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler:
+            mobileNavigation && MediaQuery.sizeOf(context).shortestSide < 600
+            ? TextScaler.noScaling
+            : MediaQuery.textScalerOf(context),
+      ),
+      child: Semantics(
+        identifier: 'defaults-dialog',
+        container: true,
+        explicitChildNodes: true,
+        child: AppDialogScaffold(
+          key: const Key('defaults-dialog'),
+          title: showStandaloneShortcutEditor
+              ? (mobileNavigation
+                    ? context.l10n.mobileExternalKeyboard
+                    : context.l10n.keyboardShortcuts)
+              : mobileNavigation && _mobileSectionOpen
+              ? _defaultsSectionTitle(context, _selectedSection)
+              : mobileNavigation
+              ? context.l10n.mobileSettings
+              : context.l10n.defaultsAppearance,
+          subtitle: compactLayout || compactKeyboardLayout
+              ? null
+              : showStandaloneShortcutEditor
+              ? context.l10n.keyboardShortcutsDescription
+              : null,
+          leading: showStandaloneShortcutEditor
+              ? AppActionButton(
+                  buttonKey: const Key('defaults-shortcuts-back'),
+                  tooltip: context.l10n.backToDefaultsAppearance,
+                  tone: AppActionTone.ghost,
+                  size: AppActionSize.dense,
+                  icon: Icons.arrow_back_rounded,
+                  onPressed: () {
+                    _setShortcutEditorVisible(false);
+                    if (context.usesMobileNavigation) {
+                      setState(() => _mobileSectionOpen = false);
+                    }
                   },
-                  itemBuilder: (context) => [
-                    PopupMenuItem<bool>(
-                      key: const Key('shortcut-editor-restore-all'),
-                      value: true,
-                      enabled: shortcutHasCustomizations,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.restart_alt_rounded, size: 20),
-                          SizedBox(width: theme.spacing.sm),
-                          Text(context.l10n.restoreAllDefaults),
-                        ],
-                      ),
+                )
+              : mobileNavigation || compactLayout
+              ? AppActionButton(
+                  buttonKey: const Key('defaults-mobile-back'),
+                  tooltip: mobileNavigation && _mobileSectionOpen
+                      ? context.l10n.backToDefaultsAppearance
+                      : context.l10n.closeDefaults,
+                  tone: AppActionTone.ghost,
+                  size: AppActionSize.dense,
+                  icon: mobileNavigation && !_mobileSectionOpen
+                      ? Icons.close_rounded
+                      : Icons.arrow_back_rounded,
+                  onPressed: () {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    if (context.usesMobileNavigation && _mobileSectionOpen) {
+                      setState(() => _mobileSectionOpen = false);
+                    } else {
+                      Navigator.of(context).pop();
+                    }
+                  },
+                )
+              : null,
+          actions: showStandaloneShortcutEditor && compactLayout
+              ? [
+                  PopupMenuButton<bool>(
+                    popUpAnimationStyle: appDialogAnimation(context),
+                    key: const Key('shortcut-editor-mobile-menu'),
+                    tooltip: context.l10n.moreShortcutActions,
+                    icon: Icon(
+                      Icons.more_horiz_outlined,
+                      semanticLabel: context.l10n.moreShortcutActions,
                     ),
-                  ],
-                ),
-              ]
-            : const [],
-        onClose: mobileNavigation || compactLayout
-            ? null
-            : () => Navigator.of(context).pop(),
-        closeTooltip: context.l10n.closeDefaults,
-        insetPadding: EdgeInsets.all(dialogInset),
-        constraints: edgeToEdge
-            ? const BoxConstraints()
-            : const BoxConstraints(maxWidth: 880),
-        width: dialogWidth,
-        height: dialogHeight,
-        expandBody: true,
-        centerInViewport: !edgeToEdge,
-        borderRadius: edgeToEdge ? BorderRadius.zero : null,
-        titleTextStyle: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(color: theme.textPrimary),
-        subtitleTextStyle: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(color: theme.textSubtle),
-        headerPadding: mobileNavigation
-            ? const EdgeInsets.symmetric(horizontal: 4)
-            : EdgeInsets.fromLTRB(
-                compactLayout ? theme.spacing.lg : theme.spacing.xxl,
-                theme.spacing.sm,
-                compactLayout ? theme.spacing.lg : theme.spacing.xxl,
-                theme.spacing.sm,
-              ),
-        bodyPadding: showSectionNavigation && !showStandaloneShortcutEditor
-            ? EdgeInsets.zero
-            : EdgeInsets.fromLTRB(
-                compactLayout ? theme.spacing.lg : theme.spacing.xxl,
-                compactKeyboardLayout ? theme.spacing.sm : theme.spacing.md,
-                compactLayout ? theme.spacing.lg : theme.spacing.xxl,
-                compactKeyboardLayout ? theme.spacing.sm : theme.spacing.md,
-              ),
-        footerPadding: EdgeInsets.fromLTRB(
-          compactLayout ? theme.spacing.lg : theme.spacing.xxl,
-          mobileNavigation ? 8 : theme.spacing.md,
-          compactLayout ? theme.spacing.lg : theme.spacing.xxl,
-          mobileNavigation ? 8 : theme.spacing.md,
-        ),
-        body: showMobileSections
-            ? _DefaultsMobileSections(
-                aiEntry: widget.aiSettings == null
-                    ? null
-                    : _buildAiEntry(context),
-                onSelected: (section) {
-                  setState(() => _mobileSectionOpen = true);
-                  _selectSection(section);
-                },
-              )
-            : _selectedSection == _DefaultsSection.ai &&
-                  widget.aiSettings != null
-            ? _DefaultsBodyLayout(
-                showNavigation: showSectionNavigation,
-                aiEntry: _buildAiEntry(context),
-                selectedSection: _selectedSection,
-                onSectionSelected: _selectSection,
-                child: ListenableBuilder(
-                  listenable: widget.aiSettings!,
-                  builder: (context, _) => AiSettingsDialog(
-                    settings: widget.aiSettings!,
-                    canSave: canConfirmSettings,
-                    onDone: (saved) {
-                      if (saved != null) {
-                        AppNotifications.message(
-                          context,
-                          Localizations.localeOf(context).languageCode == 'zh'
-                              ? 'AI 配置已保存'
-                              : 'AI settings saved',
-                          kind: AppNoticeKind.success,
-                        );
-                      }
-                      if (saved == null) {
-                        Navigator.of(context).pop();
-                      } else {
-                        unawaited(confirmSettings());
-                      }
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedKeybindings =
+                            const LocalTerminalKeybindingsConfig();
+                      });
                     },
-                  ),
-                ),
-              )
-            : showStandaloneShortcutEditor
-            ? ShortcutEditorPanel(
-                config: _selectedKeybindings,
-                expandList: true,
-                showHeader: false,
-                showRestoreAction: !compactLayout,
-                onChanged: (value) {
-                  setState(() {
-                    _selectedKeybindings = value;
-                  });
-                },
-              )
-            : showSectionNavigation &&
-                  _selectedSection == _DefaultsSection.shortcuts
-            ? _DefaultsBodyLayout(
-                showNavigation: showSectionNavigation,
-                aiEntry: widget.aiSettings == null
-                    ? null
-                    : _buildAiEntry(context),
-                selectedSection: _selectedSection,
-                onSectionSelected: _selectSection,
-                child: Padding(
-                  key: const Key('defaults-shortcuts-tab-panel'),
-                  padding: EdgeInsets.all(theme.spacing.xl),
-                  child: ShortcutEditorPanel(
-                    config: _selectedKeybindings,
-                    expandList: true,
-                    header: _DefaultsSectionIntro(
-                      title: context.l10n.keyboardShortcuts,
-                      description: context.l10n.keyboardShortcutsDescription,
-                    ),
-                    onChanged: (value) {
-                      setState(() => _selectedKeybindings = value);
-                    },
-                  ),
-                ),
-              )
-            : _DefaultsBodyLayout(
-                showNavigation: showSectionNavigation,
-                aiEntry: widget.aiSettings == null
-                    ? null
-                    : _buildAiEntry(context),
-                selectedSection: _selectedSection,
-                onSectionSelected: _selectSection,
-                child: SingleChildScrollView(
-                  key: const Key('defaults-appearance-scroll'),
-                  controller: _scrollController,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: showSectionNavigation
-                      ? EdgeInsets.all(theme.spacing.xl)
-                      : EdgeInsets.zero,
-                  child: _DefaultsSectionColumn(
-                    showAll: !showSectionContent,
-                    selectedSection: _selectedSection,
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _DefaultsSectionMarker(_DefaultsSection.general),
-                      if (!showSectionNavigation &&
-                          !mobileNavigation &&
-                          widget.aiSettings != null)
-                        _buildAiEntry(context),
-                      _buildGeneralSettings(
-                        context,
-                        desktopPresentation: showSectionNavigation,
-                        effectiveProfile: effectiveProfile,
-                        selectedDataApiConfiguration:
-                            selectedDataApiConfiguration,
-                      ),
-                      AppPanel(
-                        child: Column(
+                    itemBuilder: (context) => [
+                      PopupMenuItem<bool>(
+                        key: const Key('shortcut-editor-restore-all'),
+                        value: true,
+                        enabled: shortcutHasCustomizations,
+                        child: Row(
                           children: [
-                            if (widget.localSessionsEnabled)
-                              SwitchListTile.adaptive(
-                                activeTrackColor: theme.accent,
-                                key: const Key('defaults-ssh-wrapper'),
-                                title: Text(context.l10n.sshWrapper),
-                                subtitle: Text(
-                                  context.l10n.sshWrapperDescription,
-                                ),
-                                value: _selectedSshWrapper,
-                                onChanged: (value) =>
-                                    setState(() => _selectedSshWrapper = value),
-                              ),
-                            SwitchListTile.adaptive(
-                              activeTrackColor: theme.accent,
-                              key: const Key('defaults-ssh-auto-inject'),
-                              title: Text(context.l10n.sshAutoInject),
-                              subtitle: Text(
-                                context.l10n.sshAutoInjectDescription,
-                              ),
-                              value: _selectedSshAutoInject,
-                              onChanged: (value) => setState(
-                                () => _selectedSshAutoInject = value,
-                              ),
-                            ),
+                            const Icon(Icons.restart_alt_rounded, size: 20),
+                            SizedBox(width: theme.spacing.sm),
+                            Text(context.l10n.restoreAllDefaults),
                           ],
                         ),
                       ),
-                      SizedBox(height: theme.spacing.lg),
-                      const _DefaultsSectionMarker(_DefaultsSection.appearance),
-                      if (showSectionNavigation) ...[
-                        _DefaultsSectionIntro(
-                          title: context.l10n.appearance,
-                          description:
-                              context.l10n.appearanceSettingsDescription,
-                        ),
-                        SizedBox(height: theme.spacing.lg),
-                      ],
-                      if (!showSectionNavigation && !mobileNavigation) ...[
-                        AppSectionHeader(title: context.l10n.appearance),
-                        SizedBox(height: theme.spacing.sm),
-                      ],
-                      _SettingsRadioPanel<TerminalThemeMode>(
-                        panelKey: const Key('defaults-appearance-options'),
-                        compactOptions: showSectionNavigation,
-                        groupValue: _selectedThemeMode,
-                        onChanged: (value) {
-                          if (value == null) {
-                            return;
-                          }
-                          setState(() {
-                            _selectedThemeMode = value;
-                          });
-                        },
-                        options: [
-                          for (final themeMode in TerminalThemeMode.values)
-                            _SettingsRadioOptionData<TerminalThemeMode>(
-                              tileKey: Key(
-                                'default-theme-option-${themeMode.name}',
-                              ),
-                              value: themeMode,
-                              title: context.l10n.themeModeName(themeMode.name),
-                              subtitle: mobileNavigation
-                                  ? context.l10n.mobileThemeModeDescription(
-                                      themeMode.name,
-                                    )
-                                  : context.l10n.themeModeDescription(
-                                      themeMode.name,
-                                    ),
-                            ),
-                        ],
+                    ],
+                  ),
+                ]
+              : const [],
+          onClose: mobileNavigation || compactLayout
+              ? null
+              : () => Navigator.of(context).pop(),
+          closeTooltip: context.l10n.closeDefaults,
+          insetPadding: EdgeInsets.all(dialogInset),
+          constraints: edgeToEdge
+              ? const BoxConstraints()
+              : const BoxConstraints(maxWidth: 880),
+          width: dialogWidth,
+          height: dialogHeight,
+          expandBody: true,
+          centerInViewport: !edgeToEdge,
+          borderRadius: edgeToEdge ? BorderRadius.zero : null,
+          titleTextStyle: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(color: theme.textPrimary),
+          subtitleTextStyle: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: theme.textSubtle),
+          headerPadding: mobileNavigation
+              ? const EdgeInsets.symmetric(horizontal: 4)
+              : EdgeInsets.fromLTRB(
+                  compactLayout ? theme.spacing.lg : theme.spacing.xxl,
+                  theme.spacing.sm,
+                  compactLayout ? theme.spacing.lg : theme.spacing.xxl,
+                  theme.spacing.sm,
+                ),
+          bodyPadding: showSectionNavigation && !showStandaloneShortcutEditor
+              ? EdgeInsets.zero
+              : EdgeInsets.fromLTRB(
+                  mobileNavigation
+                      ? 16
+                      : compactLayout
+                      ? theme.spacing.lg
+                      : theme.spacing.xxl,
+                  compactKeyboardLayout ? theme.spacing.sm : theme.spacing.md,
+                  mobileNavigation
+                      ? 16
+                      : compactLayout
+                      ? theme.spacing.lg
+                      : theme.spacing.xxl,
+                  compactKeyboardLayout ? theme.spacing.sm : theme.spacing.md,
+                ),
+          footerPadding: EdgeInsets.fromLTRB(
+            compactLayout ? theme.spacing.lg : theme.spacing.xxl,
+            mobileNavigation ? 8 : theme.spacing.md,
+            compactLayout ? theme.spacing.lg : theme.spacing.xxl,
+            mobileNavigation ? 8 : theme.spacing.md,
+          ),
+          body: showMobileSections
+              ? _DefaultsMobileSections(
+                  aiEntry: widget.aiSettings == null
+                      ? null
+                      : _buildAiEntry(context),
+                  onSelected: (section) {
+                    setState(() => _mobileSectionOpen = true);
+                    _selectSection(section);
+                  },
+                )
+              : _selectedSection == _DefaultsSection.ai &&
+                    widget.aiSettings != null
+              ? _DefaultsBodyLayout(
+                  showNavigation: showSectionNavigation,
+                  aiEntry: _buildAiEntry(context),
+                  selectedSection: _selectedSection,
+                  onSectionSelected: _selectSection,
+                  child: ListenableBuilder(
+                    listenable: widget.aiSettings!,
+                    builder: (context, _) => AiSettingsDialog(
+                      settings: widget.aiSettings!,
+                      onSignIn: () => _selectSection(_DefaultsSection.data),
+                      canSave: canConfirmSettings,
+                      onDone: (saved) {
+                        if (saved != null) {
+                          AppNotifications.message(
+                            context,
+                            Localizations.localeOf(context).languageCode == 'zh'
+                                ? 'AI 配置已保存'
+                                : 'AI settings saved',
+                            kind: AppNoticeKind.success,
+                          );
+                        }
+                        if (saved == null) {
+                          Navigator.of(context).pop();
+                        } else {
+                          unawaited(confirmSettings());
+                        }
+                      },
+                    ),
+                  ),
+                )
+              : showStandaloneShortcutEditor
+              ? ShortcutEditorPanel(
+                  config: _selectedKeybindings,
+                  expandList: true,
+                  showHeader: false,
+                  showRestoreAction: !compactLayout,
+                  onChanged: (value) {
+                    setState(() {
+                      _selectedKeybindings = value;
+                    });
+                  },
+                )
+              : showSectionNavigation &&
+                    _selectedSection == _DefaultsSection.shortcuts
+              ? _DefaultsBodyLayout(
+                  showNavigation: showSectionNavigation,
+                  aiEntry: widget.aiSettings == null
+                      ? null
+                      : _buildAiEntry(context),
+                  selectedSection: _selectedSection,
+                  onSectionSelected: _selectSection,
+                  child: Padding(
+                    key: const Key('defaults-shortcuts-tab-panel'),
+                    padding: EdgeInsets.all(theme.spacing.xl),
+                    child: ShortcutEditorPanel(
+                      config: _selectedKeybindings,
+                      expandList: true,
+                      header: _DefaultsSectionIntro(
+                        title: context.l10n.keyboardShortcuts,
+                        description: context.l10n.keyboardShortcutsDescription,
                       ),
-                      SizedBox(height: theme.spacing.xxl),
-                      _MobileSettingsDisclosure(
-                        title: context.l10n.terminalPreset,
+                      onChanged: (value) {
+                        setState(() => _selectedKeybindings = value);
+                      },
+                    ),
+                  ),
+                )
+              : _DefaultsBodyLayout(
+                  showNavigation: showSectionNavigation,
+                  aiEntry: widget.aiSettings == null
+                      ? null
+                      : _buildAiEntry(context),
+                  selectedSection: _selectedSection,
+                  onSectionSelected: _selectSection,
+                  child: Scrollbar(
+                    controller: _scrollController,
+                    thumbVisibility: !mobileNavigation,
+                    child: SingleChildScrollView(
+                      key: const Key('defaults-appearance-scroll'),
+                      controller: _scrollController,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: showSectionNavigation
+                          ? EdgeInsets.all(theme.spacing.xl)
+                          : EdgeInsets.zero,
+                      child: _DefaultsSectionColumn(
+                        showAll: !showSectionContent,
+                        selectedSection: _selectedSection,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (context.usesMobileNavigation)
-                            Text(
-                              effectiveProfile == null
-                                  ? context
-                                        .l10n
-                                        .mobileCreateConnectionBeforeColors
-                                  : context.l10n.applyPaletteToProfile(
-                                      effectiveProfile.name,
+                          const _DefaultsSectionMarker(
+                            _DefaultsSection.general,
+                          ),
+                          if (!showSectionNavigation &&
+                              !mobileNavigation &&
+                              widget.aiSettings != null)
+                            _buildAiEntry(context),
+                          _buildGeneralSettings(
+                            context,
+                            desktopPresentation: showSectionNavigation,
+                            effectiveProfile: effectiveProfile,
+                            selectedDataApiConfiguration:
+                                selectedDataApiConfiguration,
+                          ),
+                          AppPanel(
+                            child: Column(
+                              children: [
+                                if (widget.localSessionsEnabled)
+                                  SwitchListTile.adaptive(
+                                    activeTrackColor: theme.accent,
+                                    key: const Key('defaults-ssh-wrapper'),
+                                    title: Text(context.l10n.sshWrapper),
+                                    subtitle: Text(
+                                      context.l10n.sshWrapperDescription,
                                     ),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            )
-                          else
-                            AppSectionHeader(
-                              compactDescription: true,
-                              title: context.l10n.terminalPreset,
-                              description: effectiveProfile == null
-                                  ? context.l10n.createProfileBeforeColors
-                                  : context.l10n.applyPaletteToProfile(
-                                      effectiveProfile.name,
+                                    value: _selectedSshWrapper,
+                                    onChanged: (value) => setState(
+                                      () => _selectedSshWrapper = value,
                                     ),
-                            ),
-                          SizedBox(height: theme.spacing.sm),
-                          if (!mobileNavigation ||
-                              effectiveProfile != null) ...[
-                            Semantics(
-                              label: context.l10n.filterTerminalPresets,
-                              container: true,
-                              explicitChildNodes: true,
-                              child: TextField(
-                                key: const Key(
-                                  'defaults-terminal-preset-filter',
-                                ),
-                                textInputAction: TextInputAction.search,
-                                onTapOutside: (_) => FocusManager
-                                    .instance
-                                    .primaryFocus
-                                    ?.unfocus(),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  filled: true,
-                                  fillColor: theme.panel,
-                                  prefixIcon: const Icon(AppIcons.search),
-                                  labelText: context.l10n.filterTerminalPresets,
-                                ),
-                                onChanged: (value) {
-                                  setState(() {
-                                    _terminalPresetFilter = value;
-                                  });
-                                },
-                              ),
-                            ),
-                            SizedBox(height: theme.spacing.sm),
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                final columnCount = constraints.maxWidth >= 560
-                                    ? 3
-                                    : constraints.maxWidth >= 340
-                                    ? 2
-                                    : 1;
-                                final cardWidth =
-                                    (constraints.maxWidth -
-                                        theme.spacing.lg * (columnCount - 1)) /
-                                    columnCount;
-                                return Wrap(
-                                  key: const Key(
-                                    'defaults-terminal-preset-grid',
                                   ),
-                                  spacing: theme.spacing.lg,
-                                  runSpacing: theme.spacing.lg,
-                                  children: [
-                                    if (showCurrentPreset)
-                                      _TerminalPresetChoice(
-                                        key: const Key(
-                                          'defaults-terminal-preset-current',
-                                        ),
-                                        width: cardWidth,
-                                        label: context.l10n.keepCurrent,
-                                        subtitle: selectedPreset == null
-                                            ? context.l10n.customColors
-                                            : context.l10n.currentlyPreset(
-                                                selectedPreset.name,
-                                              ),
-                                        selected:
-                                            _selectedTerminalPresetId == null,
-                                        enabled: effectiveProfile != null,
-                                        previewColors: effectiveProfile == null
-                                            ? const <String>[]
-                                            : _previewColorsForPalette(
-                                                effectiveProfile
-                                                    .appearance
-                                                    .colors,
-                                              ),
-                                        onPressed: () {
-                                          setState(() {
-                                            _selectedTerminalPresetId = null;
-                                          });
-                                        },
-                                      ),
-                                    for (final preset in visibleTerminalPresets)
-                                      _TerminalPresetChoice(
-                                        key: Key(
-                                          'defaults-terminal-preset-${preset.id}',
-                                        ),
-                                        width: cardWidth,
-                                        label: preset.name,
-                                        subtitle: preset.tone.label,
-                                        selected:
-                                            _selectedTerminalPresetId ==
-                                            preset.id,
-                                        enabled: effectiveProfile != null,
-                                        previewColors: preset.previewColors,
-                                        onPressed: () {
-                                          setState(() {
-                                            _selectedTerminalPresetId =
-                                                preset.id;
-                                          });
-                                        },
-                                      ),
-                                    if (!showCurrentPreset &&
-                                        visibleTerminalPresets.isEmpty)
-                                      SizedBox(
-                                        width: constraints.maxWidth,
-                                        child: AppPanel(
-                                          tone: AppPanelTone.elevated,
-                                          padding: EdgeInsets.all(
-                                            theme.spacing.md,
-                                          ),
-                                          child: Text(
-                                            context.l10n.noTerminalPresetsMatch(
-                                              _terminalPresetFilter,
-                                            ),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  color: theme.textSubtle,
-                                                ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                );
-                              },
+                                SwitchListTile.adaptive(
+                                  activeTrackColor: theme.accent,
+                                  key: const Key('defaults-ssh-auto-inject'),
+                                  title: Text(context.l10n.sshAutoInject),
+                                  subtitle: Text(
+                                    context.l10n.sshAutoInjectDescription,
+                                  ),
+                                  value: _selectedSshAutoInject,
+                                  onChanged: (value) => setState(
+                                    () => _selectedSshAutoInject = value,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(height: theme.spacing.lg),
+                          const _DefaultsSectionMarker(
+                            _DefaultsSection.appearance,
+                          ),
+                          if (showSectionNavigation) ...[
+                            _DefaultsSectionIntro(
+                              title: context.l10n.appearance,
+                              description:
+                                  context.l10n.appearanceSettingsDescription,
                             ),
                             SizedBox(height: theme.spacing.lg),
                           ],
-                        ],
-                      ),
-                      SizedBox(height: theme.spacing.sm),
-                      AppSectionHeader(
-                        compactDescription: true,
-                        title: context.l10n.startup,
-                        description: mobileNavigation
-                            ? null
-                            : context.l10n.startupLayoutDescription,
-                      ),
-                      SizedBox(height: theme.spacing.sm),
-                      AppPanel(
-                        key: const Key('defaults-layout-restore-panel'),
-                        tone: AppPanelTone.panel,
-                        clipBehavior: Clip.antiAlias,
-                        padding: const EdgeInsets.all(1),
-                        child: MergeSemantics(
-                          child: SwitchListTile(
-                            key: const Key('default-restore-layout'),
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: theme.spacing.lg,
-                              vertical: theme.spacing.sm,
-                            ),
-                            title: Text(
-                              mobileNavigation
-                                  ? context.l10n.mobileRestoreSessions
-                                  : context.l10n.restoreTabsAndPanes,
-                              style: Theme.of(context).textTheme.bodyLarge
-                                  ?.copyWith(
-                                    color: theme.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                            subtitle: Text(
-                              mobileNavigation
-                                  ? context.l10n.mobileRestoreSessionsHelp
-                                  : context.l10n.restoreTabsAndPanesDescription,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: theme.textSubtle),
-                            ),
-                            value: _selectedRestoreLayout,
+                          if (!showSectionNavigation && !mobileNavigation) ...[
+                            AppSectionHeader(title: context.l10n.appearance),
+                            SizedBox(height: theme.spacing.sm),
+                          ],
+                          _SettingsRadioPanel<TerminalThemeMode>(
+                            panelKey: const Key('defaults-appearance-options'),
+                            compactOptions: showSectionNavigation,
+                            groupValue: _selectedThemeMode,
                             onChanged: (value) {
+                              if (value == null) {
+                                return;
+                              }
                               setState(() {
-                                _selectedRestoreLayout = value;
+                                _selectedThemeMode = value;
                               });
                             },
+                            options: [
+                              for (final themeMode in TerminalThemeMode.values)
+                                _SettingsRadioOptionData<TerminalThemeMode>(
+                                  tileKey: Key(
+                                    'default-theme-option-${themeMode.name}',
+                                  ),
+                                  value: themeMode,
+                                  title: context.l10n.themeModeName(
+                                    themeMode.name,
+                                  ),
+                                  subtitle: mobileNavigation
+                                      ? context.l10n.mobileThemeModeDescription(
+                                          themeMode.name,
+                                        )
+                                      : context.l10n.themeModeDescription(
+                                          themeMode.name,
+                                        ),
+                                ),
+                            ],
                           ),
-                        ),
-                      ),
-                      SizedBox(height: theme.spacing.lg),
-                      const _DefaultsSectionMarker(_DefaultsSection.shortcuts),
-                      if (!mobileNavigation && !showSectionNavigation) ...[
-                        AppSectionHeader(title: context.l10n.keyboardShortcuts),
-                        SizedBox(height: theme.spacing.sm),
-                        _ShortcutSettingsEntry(
-                          compact: compactLayout,
-                          onPressed: () => _setShortcutEditorVisible(true),
-                        ),
-                        SizedBox(height: theme.spacing.xxl),
-                      ],
-                      const _DefaultsSectionMarker(_DefaultsSection.security),
-                      if (showSectionNavigation) ...[
-                        _DefaultsSectionIntro(
-                          title: context.l10n.securityPermissions,
-                          description:
-                              context.l10n.securityPermissionsDescription,
-                        ),
-                        SizedBox(height: theme.spacing.xl),
-                        AppSectionHeader(
-                          compactDescription: true,
-                          title: context.l10n.sessionInteractionsPermissions,
-                          description: context
-                              .l10n
-                              .sessionInteractionsPermissionsDescription,
-                        ),
-                        SizedBox(height: theme.spacing.sm),
-                        _TerminalPermissionsPanel(
-                          osc52Policy: _selectedOsc52Policy,
-                          openUrlPolicy: _selectedOpenUrlPolicy,
-                          requestAttentionPolicy:
-                              _selectedRequestAttentionPolicy,
-                          selectedDetail: _selectedPermissionDetail,
-                          reportVariableDecisionCount:
-                              _selectedReportVariableDecisions.length,
-                          allowedReportVariableCount: allowedReportVariables,
-                          deniedReportVariableCount: deniedReportVariables,
-                          reportVariableManagementOpen:
-                              _showReportVariableManagement,
-                          onOsc52Changed: (value) {
-                            setState(() {
-                              _selectedOsc52Policy = value;
-                              _selectedPermissionDetail =
-                                  _TerminalPermissionKind.osc52;
-                            });
-                          },
-                          onOpenUrlChanged: (value) {
-                            setState(() {
-                              _selectedOpenUrlPolicy = value;
-                              _selectedPermissionDetail =
-                                  _TerminalPermissionKind.openUrl;
-                            });
-                          },
-                          onRequestAttentionChanged: (value) {
-                            setState(() {
-                              _selectedRequestAttentionPolicy = value;
-                              _selectedPermissionDetail =
-                                  _TerminalPermissionKind.requestAttention;
-                            });
-                          },
-                          onDetailSelected: (value) {
-                            if (_selectedPermissionDetail == value) {
-                              return;
-                            }
-                            setState(() {
-                              _selectedPermissionDetail = value;
-                            });
-                          },
-                          onManageReportVariables: () {
-                            setState(() {
-                              _showReportVariableManagement =
-                                  !_showReportVariableManagement;
-                            });
-                          },
-                        ),
-                      ] else ...[
-                        _PermissionSummary<LocalTerminalOsc52Policy>(
-                          key: const Key('defaults-osc52-options-summary'),
-                          title: context.l10n.osc52Clipboard,
-                          description: context.l10n.osc52ClipboardDescription,
-                          value: _selectedOsc52Policy,
-                          valueLabel:
-                              _selectedOsc52Policy ==
-                                      LocalTerminalOsc52Policy.profile &&
-                                  mobileNavigation
-                              ? context.l10n.mobileUseConnectionPolicy
-                              : context.l10n.osc52PolicyName(
-                                  _selectedOsc52Policy.name,
-                                ),
-                          panelKey: const Key('defaults-osc52-options'),
-                          onChanged: (value) =>
-                              setState(() => _selectedOsc52Policy = value),
-                          options: [
-                            for (final policy
-                                in LocalTerminalOsc52Policy.values)
-                              _SettingsRadioOptionData<
-                                LocalTerminalOsc52Policy
-                              >(
-                                tileKey: Key(
-                                  'default-osc52-policy-${policy.name}',
-                                ),
-                                value: policy,
-                                title: context.l10n.osc52PolicyName(
-                                  policy.name,
-                                ),
-                                subtitle: context.l10n.osc52PolicyDescription(
-                                  policy.name,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        _PermissionSummary<LocalTerminalOpenUrlPolicy>(
-                          key: const Key('defaults-open-url-options-summary'),
-                          title: context.l10n.terminalUrlRequests,
-                          description:
-                              context.l10n.terminalUrlRequestsDescription,
-                          value: _selectedOpenUrlPolicy,
-                          valueLabel: context.l10n.openUrlPolicyName(
-                            _selectedOpenUrlPolicy.name,
-                          ),
-                          panelKey: const Key('defaults-open-url-options'),
-                          onChanged: (value) =>
-                              setState(() => _selectedOpenUrlPolicy = value),
-                          options: [
-                            for (final policy
-                                in LocalTerminalOpenUrlPolicy.values)
-                              _SettingsRadioOptionData<
-                                LocalTerminalOpenUrlPolicy
-                              >(
-                                tileKey: Key(
-                                  'default-osc1337-open-url-policy-${policy.name}',
-                                ),
-                                value: policy,
-                                title: context.l10n.openUrlPolicyName(
-                                  policy.name,
-                                ),
-                                subtitle: context.l10n.openUrlPolicyDescription(
-                                  policy.name,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        _PermissionSummary<LocalTerminalRequestAttentionPolicy>(
-                          key: const Key(
-                            'defaults-request-attention-options-summary',
-                          ),
-                          title: context.l10n.terminalAttentionRequests,
-                          description: context.l10n.mobileAttentionDescription,
-                          value: _selectedRequestAttentionPolicy,
-                          valueLabel: context.l10n.requestAttentionPolicyName(
-                            _selectedRequestAttentionPolicy.name,
-                          ),
-                          panelKey: const Key(
-                            'defaults-request-attention-options',
-                          ),
-                          onChanged: (value) => setState(
-                            () => _selectedRequestAttentionPolicy = value,
-                          ),
-                          options: [
-                            for (final policy
-                                in LocalTerminalRequestAttentionPolicy.values)
-                              _SettingsRadioOptionData<
-                                LocalTerminalRequestAttentionPolicy
-                              >(
-                                tileKey: Key(
-                                  'default-osc1337-request-attention-policy-${policy.name}',
-                                ),
-                                value: policy,
-                                title: context.l10n.requestAttentionPolicyName(
-                                  policy.name,
-                                ),
-                                subtitle: context.l10n
-                                    .mobileAttentionPolicyDescription(
-                                      policy.name,
-                                    ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        AppSectionHeader(
-                          compactDescription: true,
-                          title: context.l10n.terminalVariableReports,
-                          description:
-                              context.l10n.terminalVariableReportsDescription,
-                        ),
-                        SizedBox(height: theme.spacing.sm),
-                      ],
-                      if (showSectionNavigation &&
-                          _showReportVariableManagement)
-                        SizedBox(height: theme.spacing.sm),
-                      if (!showSectionNavigation ||
-                          _showReportVariableManagement)
-                        AppPanel(
-                          key: showSectionNavigation
-                              ? const Key('defaults-report-variable-management')
-                              : const Key('defaults-report-variable-panel'),
-                          tone: AppPanelTone.panel,
-                          padding: EdgeInsets.all(theme.spacing.xl),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          SizedBox(height: theme.spacing.xxl),
+                          _MobileSettingsDisclosure(
+                            title: context.l10n.terminalPreset,
                             children: [
-                              Text(
-                                _selectedReportVariableDecisions.isEmpty
-                                    ? context.l10n.noRememberedDecisions
-                                    : context.l10n.rememberedDecisionSummary(
-                                        _selectedReportVariableDecisions.length,
-                                        allowedReportVariables,
-                                        deniedReportVariables,
-                                      ),
-                                key: showSectionNavigation
-                                    ? const Key(
-                                        'default-osc1337-report-variable-management-summary',
-                                      )
-                                    : const Key(
-                                        'default-osc1337-report-variable-decision-summary',
-                                      ),
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: theme.textPrimary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  effectiveProfile == null
+                                      ? context.l10n.createProfileBeforeColors
+                                      : context.l10n.applyPaletteToProfile(
+                                          effectiveProfile.name,
+                                        ),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                               ),
-                              SizedBox(height: theme.spacing.xs),
-                              Text(
-                                context.l10n.forgettingDecisionsHelp,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: theme.textSubtle),
-                              ),
-                              if (reportVariableDecisionEntries.isNotEmpty) ...[
-                                SizedBox(height: theme.spacing.md),
-                                for (final entry
-                                    in reportVariableDecisionEntries)
-                                  Padding(
-                                    padding: EdgeInsets.only(
-                                      bottom: theme.spacing.xs,
+                              SizedBox(height: theme.spacing.sm),
+                              if (!mobileNavigation ||
+                                  effectiveProfile != null) ...[
+                                Semantics(
+                                  label: context.l10n.filterTerminalPresets,
+                                  container: true,
+                                  explicitChildNodes: true,
+                                  child: TextField(
+                                    key: const Key(
+                                      'defaults-terminal-preset-filter',
                                     ),
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: theme.overlay.withValues(
-                                          alpha: 0.34,
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          theme.radius.md,
-                                        ),
-                                        border: Border.all(color: theme.border),
+                                    textInputAction: TextInputAction.search,
+                                    onTapOutside: (_) => FocusManager
+                                        .instance
+                                        .primaryFocus
+                                        ?.unfocus(),
+                                    decoration: InputDecoration(
+                                      isDense: true,
+                                      filled: true,
+                                      fillColor: theme.panel,
+                                      prefixIcon: const Icon(AppIcons.search),
+                                      labelText:
+                                          context.l10n.filterTerminalPresets,
+                                    ),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _terminalPresetFilter = value;
+                                      });
+                                    },
+                                  ),
+                                ),
+                                SizedBox(height: theme.spacing.sm),
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final columnCount =
+                                        constraints.maxWidth >= 560
+                                        ? 3
+                                        : constraints.maxWidth >= 340
+                                        ? 2
+                                        : 1;
+                                    final cardWidth =
+                                        (constraints.maxWidth -
+                                            theme.spacing.lg *
+                                                (columnCount - 1)) /
+                                        columnCount;
+                                    return Wrap(
+                                      key: const Key(
+                                        'defaults-terminal-preset-grid',
                                       ),
-                                      child: Padding(
-                                        padding: EdgeInsets.fromLTRB(
-                                          theme.spacing.md,
-                                          theme.spacing.xs,
-                                          theme.spacing.xs,
-                                          theme.spacing.xs,
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                entry.key,
-                                                key: ValueKey<String>(
-                                                  'default-osc1337-report-variable-name-${entry.key}',
+                                      spacing: theme.spacing.lg,
+                                      runSpacing: theme.spacing.lg,
+                                      children: [
+                                        if (showCurrentPreset)
+                                          _TerminalPresetChoice(
+                                            key: const Key(
+                                              'defaults-terminal-preset-current',
+                                            ),
+                                            width: cardWidth,
+                                            label: context.l10n.keepCurrent,
+                                            subtitle: selectedPreset == null
+                                                ? context.l10n.customColors
+                                                : context.l10n.currentlyPreset(
+                                                    selectedPreset.name,
+                                                  ),
+                                            selected:
+                                                _selectedTerminalPresetId ==
+                                                null,
+                                            enabled: effectiveProfile != null,
+                                            previewColors:
+                                                effectiveProfile == null
+                                                ? const <String>[]
+                                                : _previewColorsForPalette(
+                                                    effectiveProfile
+                                                        .appearance
+                                                        .colors,
+                                                  ),
+                                            onPressed: () {
+                                              setState(() {
+                                                _selectedTerminalPresetId =
+                                                    null;
+                                              });
+                                            },
+                                          ),
+                                        for (final preset
+                                            in visibleTerminalPresets)
+                                          _TerminalPresetChoice(
+                                            key: Key(
+                                              'defaults-terminal-preset-${preset.id}',
+                                            ),
+                                            width: cardWidth,
+                                            label: preset.name,
+                                            subtitle: context.l10n
+                                                .themeModeName(
+                                                  preset.tone.name,
                                                 ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
+                                            selected:
+                                                _selectedTerminalPresetId ==
+                                                preset.id,
+                                            enabled: effectiveProfile != null,
+                                            previewColors: preset.previewColors,
+                                            onPressed: () {
+                                              setState(() {
+                                                _selectedTerminalPresetId =
+                                                    preset.id;
+                                              });
+                                            },
+                                          ),
+                                        if (!showCurrentPreset &&
+                                            visibleTerminalPresets.isEmpty)
+                                          SizedBox(
+                                            width: constraints.maxWidth,
+                                            child: AppPanel(
+                                              tone: AppPanelTone.elevated,
+                                              padding: EdgeInsets.all(
+                                                theme.spacing.md,
+                                              ),
+                                              child: Text(
+                                                context.l10n
+                                                    .noTerminalPresetsMatch(
+                                                      _terminalPresetFilter,
+                                                    ),
                                                 style: Theme.of(context)
                                                     .textTheme
                                                     .bodySmall
                                                     ?.copyWith(
-                                                      color: theme.textPrimary,
+                                                      color: theme.textSubtle,
                                                     ),
                                               ),
                                             ),
-                                            SizedBox(width: theme.spacing.sm),
-                                            Text(
-                                              entry.value ==
-                                                      LocalTerminalReportVariablePolicy
-                                                          .allow
-                                                  ? context.l10n.allow
-                                                  : context.l10n.deny,
-                                              key: ValueKey<String>(
-                                                'default-osc1337-report-variable-policy-${entry.key}',
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                                SizedBox(height: theme.spacing.lg),
+                              ],
+                            ],
+                          ),
+                          SizedBox(height: theme.spacing.sm),
+                          AppSectionHeader(
+                            compactDescription: true,
+                            title: context.l10n.startup,
+                            description: mobileNavigation
+                                ? null
+                                : context.l10n.startupLayoutDescription,
+                          ),
+                          SizedBox(height: theme.spacing.sm),
+                          AppPanel(
+                            key: const Key('defaults-layout-restore-panel'),
+                            tone: AppPanelTone.panel,
+                            clipBehavior: Clip.antiAlias,
+                            padding: const EdgeInsets.all(1),
+                            child: MergeSemantics(
+                              child: SwitchListTile(
+                                key: const Key('default-restore-layout'),
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: theme.spacing.lg,
+                                  vertical: theme.spacing.sm,
+                                ),
+                                title: Text(
+                                  mobileNavigation
+                                      ? context.l10n.mobileRestoreSessions
+                                      : context.l10n.restoreTabsAndPanes,
+                                  style: Theme.of(context).textTheme.bodyLarge
+                                      ?.copyWith(
+                                        color: theme.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                                subtitle: Text(
+                                  mobileNavigation
+                                      ? context.l10n.mobileRestoreSessionsHelp
+                                      : context
+                                            .l10n
+                                            .restoreTabsAndPanesDescription,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: theme.textSubtle),
+                                ),
+                                value: _selectedRestoreLayout,
+                                onChanged: (value) {
+                                  setState(() {
+                                    _selectedRestoreLayout = value;
+                                  });
+                                },
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: theme.spacing.lg),
+                          const _DefaultsSectionMarker(
+                            _DefaultsSection.shortcuts,
+                          ),
+                          if (!mobileNavigation && !showSectionNavigation) ...[
+                            AppSectionHeader(
+                              title: context.l10n.keyboardShortcuts,
+                            ),
+                            SizedBox(height: theme.spacing.sm),
+                            _ShortcutSettingsEntry(
+                              compact: compactLayout,
+                              onPressed: () => _setShortcutEditorVisible(true),
+                            ),
+                            SizedBox(height: theme.spacing.xxl),
+                          ],
+                          const _DefaultsSectionMarker(
+                            _DefaultsSection.security,
+                          ),
+                          if (showSectionNavigation) ...[
+                            _DefaultsSectionIntro(
+                              title: context.l10n.securityPermissions,
+                              description:
+                                  context.l10n.securityPermissionsDescription,
+                            ),
+                            SizedBox(height: theme.spacing.xl),
+                            AppSectionHeader(
+                              compactDescription: true,
+                              title:
+                                  context.l10n.sessionInteractionsPermissions,
+                            ),
+                            SizedBox(height: theme.spacing.sm),
+                            _TerminalPermissionsPanel(
+                              osc52Policy: _selectedOsc52Policy,
+                              openUrlPolicy: _selectedOpenUrlPolicy,
+                              requestAttentionPolicy:
+                                  _selectedRequestAttentionPolicy,
+                              selectedDetail: _selectedPermissionDetail,
+                              reportVariableDecisionCount:
+                                  _selectedReportVariableDecisions.length,
+                              allowedReportVariableCount:
+                                  allowedReportVariables,
+                              deniedReportVariableCount: deniedReportVariables,
+                              reportVariableManagementOpen:
+                                  _showReportVariableManagement,
+                              onOsc52Changed: (value) {
+                                setState(() {
+                                  _selectedOsc52Policy = value;
+                                  _selectedPermissionDetail =
+                                      _TerminalPermissionKind.osc52;
+                                });
+                              },
+                              onOpenUrlChanged: (value) {
+                                setState(() {
+                                  _selectedOpenUrlPolicy = value;
+                                  _selectedPermissionDetail =
+                                      _TerminalPermissionKind.openUrl;
+                                });
+                              },
+                              onRequestAttentionChanged: (value) {
+                                setState(() {
+                                  _selectedRequestAttentionPolicy = value;
+                                  _selectedPermissionDetail =
+                                      _TerminalPermissionKind.requestAttention;
+                                });
+                              },
+                              onDetailSelected: (value) {
+                                if (_selectedPermissionDetail == value) {
+                                  return;
+                                }
+                                setState(() {
+                                  _selectedPermissionDetail = value;
+                                });
+                              },
+                              onManageReportVariables: () {
+                                setState(() {
+                                  _showReportVariableManagement =
+                                      !_showReportVariableManagement;
+                                });
+                              },
+                            ),
+                          ] else ...[
+                            _PermissionSummary<LocalTerminalOsc52Policy>(
+                              key: const Key('defaults-osc52-options-summary'),
+                              title: context.l10n.osc52Clipboard,
+                              description:
+                                  context.l10n.osc52ClipboardDescription,
+                              value: _selectedOsc52Policy,
+                              valueLabel:
+                                  _selectedOsc52Policy ==
+                                          LocalTerminalOsc52Policy.profile &&
+                                      mobileNavigation
+                                  ? context.l10n.mobileUseConnectionPolicy
+                                  : context.l10n.osc52PolicyName(
+                                      _selectedOsc52Policy.name,
+                                    ),
+                              panelKey: const Key('defaults-osc52-options'),
+                              onChanged: (value) =>
+                                  setState(() => _selectedOsc52Policy = value),
+                              options: [
+                                for (final policy
+                                    in LocalTerminalOsc52Policy.values)
+                                  _SettingsRadioOptionData<
+                                    LocalTerminalOsc52Policy
+                                  >(
+                                    tileKey: Key(
+                                      'default-osc52-policy-${policy.name}',
+                                    ),
+                                    value: policy,
+                                    title: context.l10n.osc52PolicyName(
+                                      policy.name,
+                                    ),
+                                    subtitle: context.l10n
+                                        .osc52PolicyDescription(policy.name),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            _PermissionSummary<LocalTerminalOpenUrlPolicy>(
+                              key: const Key(
+                                'defaults-open-url-options-summary',
+                              ),
+                              title: context.l10n.terminalUrlRequests,
+                              description:
+                                  context.l10n.terminalUrlRequestsDescription,
+                              value: _selectedOpenUrlPolicy,
+                              valueLabel: context.l10n.openUrlPolicyName(
+                                _selectedOpenUrlPolicy.name,
+                              ),
+                              panelKey: const Key('defaults-open-url-options'),
+                              onChanged: (value) => setState(
+                                () => _selectedOpenUrlPolicy = value,
+                              ),
+                              options: [
+                                for (final policy
+                                    in LocalTerminalOpenUrlPolicy.values)
+                                  _SettingsRadioOptionData<
+                                    LocalTerminalOpenUrlPolicy
+                                  >(
+                                    tileKey: Key(
+                                      'default-osc1337-open-url-policy-${policy.name}',
+                                    ),
+                                    value: policy,
+                                    title: context.l10n.openUrlPolicyName(
+                                      policy.name,
+                                    ),
+                                    subtitle: context.l10n
+                                        .openUrlPolicyDescription(policy.name),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            _PermissionSummary<
+                              LocalTerminalRequestAttentionPolicy
+                            >(
+                              key: const Key(
+                                'defaults-request-attention-options-summary',
+                              ),
+                              title: context.l10n.terminalAttentionRequests,
+                              description:
+                                  context.l10n.mobileAttentionDescription,
+                              value: _selectedRequestAttentionPolicy,
+                              valueLabel: context.l10n
+                                  .requestAttentionPolicyName(
+                                    _selectedRequestAttentionPolicy.name,
+                                  ),
+                              panelKey: const Key(
+                                'defaults-request-attention-options',
+                              ),
+                              onChanged: (value) => setState(
+                                () => _selectedRequestAttentionPolicy = value,
+                              ),
+                              options: [
+                                for (final policy
+                                    in LocalTerminalRequestAttentionPolicy
+                                        .values)
+                                  _SettingsRadioOptionData<
+                                    LocalTerminalRequestAttentionPolicy
+                                  >(
+                                    tileKey: Key(
+                                      'default-osc1337-request-attention-policy-${policy.name}',
+                                    ),
+                                    value: policy,
+                                    title: context.l10n
+                                        .requestAttentionPolicyName(
+                                          policy.name,
+                                        ),
+                                    subtitle: context.l10n
+                                        .mobileAttentionPolicyDescription(
+                                          policy.name,
+                                        ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            AppSectionHeader(
+                              compactDescription: true,
+                              title: context.l10n.terminalVariableReports,
+                              description: context
+                                  .l10n
+                                  .terminalVariableReportsDescription,
+                            ),
+                            SizedBox(height: theme.spacing.sm),
+                          ],
+                          if (showSectionNavigation &&
+                              _showReportVariableManagement)
+                            SizedBox(height: theme.spacing.sm),
+                          if (!showSectionNavigation ||
+                              _showReportVariableManagement)
+                            AppPanel(
+                              key: showSectionNavigation
+                                  ? const Key(
+                                      'defaults-report-variable-management',
+                                    )
+                                  : const Key('defaults-report-variable-panel'),
+                              tone: AppPanelTone.panel,
+                              padding: EdgeInsets.all(theme.spacing.xl),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _selectedReportVariableDecisions.isEmpty
+                                        ? context.l10n.noRememberedDecisions
+                                        : context.l10n
+                                              .rememberedDecisionSummary(
+                                                _selectedReportVariableDecisions
+                                                    .length,
+                                                allowedReportVariables,
+                                                deniedReportVariables,
                                               ),
+                                    key: showSectionNavigation
+                                        ? const Key(
+                                            'default-osc1337-report-variable-management-summary',
+                                          )
+                                        : const Key(
+                                            'default-osc1337-report-variable-decision-summary',
+                                          ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: theme.textPrimary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                  SizedBox(height: theme.spacing.xs),
+                                  Text(
+                                    context.l10n.forgettingDecisionsHelp,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: theme.textSubtle),
+                                  ),
+                                  if (reportVariableDecisionEntries
+                                      .isNotEmpty) ...[
+                                    SizedBox(height: theme.spacing.md),
+                                    for (final entry
+                                        in reportVariableDecisionEntries)
+                                      Padding(
+                                        padding: EdgeInsets.only(
+                                          bottom: theme.spacing.xs,
+                                        ),
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: theme.overlay.withValues(
+                                              alpha: 0.34,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              theme.radius.md,
+                                            ),
+                                            border: Border.all(
+                                              color: theme.border,
+                                            ),
+                                          ),
+                                          child: Padding(
+                                            padding: EdgeInsets.fromLTRB(
+                                              theme.spacing.md,
+                                              theme.spacing.xs,
+                                              theme.spacing.xs,
+                                              theme.spacing.xs,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    entry.key,
+                                                    key: ValueKey<String>(
+                                                      'default-osc1337-report-variable-name-${entry.key}',
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .bodySmall
+                                                        ?.copyWith(
+                                                          color:
+                                                              theme.textPrimary,
+                                                        ),
+                                                  ),
+                                                ),
+                                                SizedBox(
+                                                  width: theme.spacing.sm,
+                                                ),
+                                                Text(
+                                                  entry.value ==
+                                                          LocalTerminalReportVariablePolicy
+                                                              .allow
+                                                      ? context.l10n.allow
+                                                      : context.l10n.deny,
+                                                  key: ValueKey<String>(
+                                                    'default-osc1337-report-variable-policy-${entry.key}',
+                                                  ),
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: theme.textSubtle,
+                                                      ),
+                                                ),
+                                                SizedBox(
+                                                  width: theme.spacing.xs,
+                                                ),
+                                                IconButton(
+                                                  key: ValueKey<String>(
+                                                    'default-osc1337-report-variable-forget-${entry.key}',
+                                                  ),
+                                                  tooltip: context.l10n
+                                                      .forgetDecisionFor(
+                                                        entry.key,
+                                                      ),
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  onPressed: () {
+                                                    setState(() {
+                                                      final next =
+                                                          <
+                                                              String,
+                                                              LocalTerminalReportVariablePolicy
+                                                            >{
+                                                              ..._selectedReportVariableDecisions,
+                                                            }
+                                                            ..remove(entry.key);
+                                                      _selectedReportVariableDecisions =
+                                                          Map.unmodifiable(
+                                                            next,
+                                                          );
+                                                    });
+                                                  },
+                                                  icon: const Icon(
+                                                    Icons.close_rounded,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                  SizedBox(height: theme.spacing.sm),
+                                  AppActionButton(
+                                    buttonKey: const Key(
+                                      'default-osc1337-report-variable-forget-all',
+                                    ),
+                                    tone: AppActionTone.secondary,
+                                    size: AppActionSize.compact,
+                                    icon: Icons.restart_alt_rounded,
+                                    label: context.l10n.forgetAllDecisions,
+                                    onPressed:
+                                        _selectedReportVariableDecisions.isEmpty
+                                        ? null
+                                        : () {
+                                            setState(() {
+                                              _selectedReportVariableDecisions =
+                                                  const <
+                                                    String,
+                                                    LocalTerminalReportVariablePolicy
+                                                  >{};
+                                            });
+                                          },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          SizedBox(height: theme.spacing.xxl),
+                          const _DefaultsSectionMarker(_DefaultsSection.data),
+                          if (showSectionNavigation) ...[
+                            _DefaultsSectionIntro(
+                              title: mobileNavigation
+                                  ? context.l10n.mobileSync
+                                  : context.l10n.dataService,
+                              description: mobileNavigation
+                                  ? context.l10n.mobileSyncDescription
+                                  : widget.localDataApiAvailable
+                                  ? context
+                                        .l10n
+                                        .dataServiceDescriptionLocalAvailable
+                                  : context
+                                        .l10n
+                                        .dataServiceDescriptionRemoteOnly,
+                            ),
+                            SizedBox(height: theme.spacing.xl),
+                          ] else if (!mobileNavigation)
+                            AppSectionHeader(
+                              compactDescription: true,
+                              title: mobileNavigation
+                                  ? context.l10n.mobileSync
+                                  : context.l10n.dataService,
+                              description: mobileNavigation
+                                  ? context.l10n.mobileSyncDescription
+                                  : widget.localDataApiAvailable
+                                  ? context
+                                        .l10n
+                                        .dataServiceDescriptionLocalAvailable
+                                  : context
+                                        .l10n
+                                        .dataServiceDescriptionRemoteOnly,
+                            ),
+                          const ApiSyncPanel(),
+                          SizedBox(height: theme.spacing.sm),
+                          if (_account == null)
+                            _DataServiceStatusBanner(
+                              deployment: _sourceDataApiDeployment,
+                              localSessionsEnabled: widget.localSessionsEnabled,
+                            ),
+                          SizedBox(height: theme.spacing.sm),
+                          Theme(
+                            data: appConfigurationFormTheme(context),
+                            child: Container(
+                              key: const Key('defaults-data-api-panel'),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (_account == null)
+                                    AppGroupedSection(
+                                      flat: false,
+                                      title: context.l10n.mobileSync,
+                                      padding: EdgeInsets.zero,
+                                      children: [
+                                        RadioGroup<DataApiDeployment>(
+                                          groupValue:
+                                              _selectedDataApiDeployment,
+                                          onChanged: (deployment) {
+                                            if (deployment == null ||
+                                                _accountBusy ||
+                                                _account != null) {
+                                              return;
+                                            }
+                                            setState(() {
+                                              _selectedDataApiDeployment =
+                                                  deployment;
+                                            });
+                                          },
+                                          child: AppPanel(
+                                            padding: EdgeInsets.zero,
+                                            clipBehavior: Clip.antiAlias,
+                                            child: Column(
+                                              children: [
+                                                _DataServiceModeChoice(
+                                                  tileKey: const Key(
+                                                    'data-api-disabled',
+                                                  ),
+                                                  value: DataApiDeployment
+                                                      .disabled,
+                                                  title: mobileNavigation
+                                                      ? context
+                                                            .l10n
+                                                            .mobileThisDevice
+                                                      : widget
+                                                            .localSessionsEnabled
+                                                      ? context
+                                                            .l10n
+                                                            .localTerminal
+                                                      : context
+                                                            .l10n
+                                                            .noDataService,
+                                                  description: mobileNavigation
+                                                      ? context
+                                                            .l10n
+                                                            .mobileLocalSyncHelp
+                                                      : widget
+                                                            .localSessionsEnabled
+                                                      ? context
+                                                            .l10n
+                                                            .localTerminalNoApiDescription
+                                                      : context
+                                                            .l10n
+                                                            .noDataServiceDescription,
+                                                  selected:
+                                                      _selectedDataApiDeployment ==
+                                                      DataApiDeployment
+                                                          .disabled,
+                                                  active:
+                                                      _sourceDataApiDeployment ==
+                                                      DataApiDeployment
+                                                          .disabled,
+                                                ),
+                                                if (widget
+                                                    .localDataApiAvailable)
+                                                  _DataServiceModeChoice(
+                                                    tileKey: const Key(
+                                                      'data-api-local',
+                                                    ),
+                                                    value:
+                                                        DataApiDeployment.local,
+                                                    title: context
+                                                        .l10n
+                                                        .bundledLocalService,
+                                                    description: context
+                                                        .l10n
+                                                        .bundledLocalServiceDescription,
+                                                    selected:
+                                                        _selectedDataApiDeployment ==
+                                                        DataApiDeployment.local,
+                                                    active:
+                                                        _sourceDataApiDeployment ==
+                                                        DataApiDeployment.local,
+                                                  ),
+                                                _DataServiceModeChoice(
+                                                  tileKey: const Key(
+                                                    'data-api-remote',
+                                                  ),
+                                                  value:
+                                                      DataApiDeployment.remote,
+                                                  title: mobileNavigation
+                                                      ? context
+                                                            .l10n
+                                                            .mobileSyncService
+                                                      : context
+                                                            .l10n
+                                                            .remoteService,
+                                                  description: mobileNavigation
+                                                      ? context
+                                                            .l10n
+                                                            .mobileRemoteSyncHelp
+                                                      : context
+                                                            .l10n
+                                                            .remoteServiceDescription,
+                                                  selected:
+                                                      _selectedDataApiDeployment ==
+                                                      DataApiDeployment.remote,
+                                                  active:
+                                                      _sourceDataApiDeployment ==
+                                                      DataApiDeployment.remote,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  if (_selectedDataApiDeployment ==
+                                      DataApiDeployment.remote) ...[
+                                    const SizedBox(height: 24),
+                                    AppSettingsSection(
+                                      title:
+                                          Localizations.localeOf(
+                                                context,
+                                              ).languageCode ==
+                                              'zh'
+                                          ? (_account == null ? '连接服务' : '账户')
+                                          : (_account == null
+                                                ? 'Service'
+                                                : 'Account'),
+                                      children: [
+                                        if (_accountBusy)
+                                          const LinearProgressIndicator(),
+                                        if (_accountError case final error?)
+                                          Text(
+                                            error,
+                                            key: _accountErrorKey,
+                                            style: TextStyle(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.error,
+                                            ),
+                                          ),
+                                        if (_account case final account?) ...[
+                                          Text(
+                                            account.expiresAt.isAfter(
+                                                  DateTime.now().toUtc(),
+                                                )
+                                                ? context.l10n.accountSignedIn
+                                                : context
+                                                      .l10n
+                                                      .accountSessionExpired,
+                                            key: const Key(
+                                              'data-api-account-status',
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          SelectableText(
+                                            account.username ??
+                                                context
+                                                    .l10n
+                                                    .accountUsernameUnavailable,
+                                            key: const Key(
+                                              'data-api-account-username',
+                                            ),
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.titleLarge,
+                                          ),
+                                          if (account.baseUri.origin !=
+                                              Uri.parse(
+                                                defaultRemoteDataApiBaseUrl,
+                                              ).origin)
+                                            SelectableText(
+                                              account.baseUri.toString(),
                                               style: Theme.of(context)
                                                   .textTheme
-                                                  .labelSmall
+                                                  .bodySmall
                                                   ?.copyWith(
                                                     color: theme.textSubtle,
                                                   ),
                                             ),
-                                            SizedBox(width: theme.spacing.xs),
-                                            IconButton(
-                                              key: ValueKey<String>(
-                                                'default-osc1337-report-variable-forget-${entry.key}',
-                                              ),
-                                              tooltip: context.l10n
-                                                  .forgetDecisionFor(entry.key),
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              onPressed: () {
-                                                setState(() {
-                                                  final next =
-                                                      <
-                                                          String,
-                                                          LocalTerminalReportVariablePolicy
-                                                        >{
-                                                          ..._selectedReportVariableDecisions,
-                                                        }
-                                                        ..remove(entry.key);
-                                                  _selectedReportVariableDecisions =
-                                                      Map.unmodifiable(next);
-                                                });
-                                              },
-                                              icon: const Icon(
-                                                Icons.close_rounded,
-                                              ),
+                                          const Divider(height: 24),
+                                          AppActionButton(
+                                            buttonKey: const Key(
+                                              'data-api-sign-out',
                                             ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                              SizedBox(height: theme.spacing.sm),
-                              AppActionButton(
-                                buttonKey: const Key(
-                                  'default-osc1337-report-variable-forget-all',
-                                ),
-                                tone: AppActionTone.secondary,
-                                size: AppActionSize.compact,
-                                icon: Icons.restart_alt_rounded,
-                                label: context.l10n.forgetAllDecisions,
-                                onPressed:
-                                    _selectedReportVariableDecisions.isEmpty
-                                    ? null
-                                    : () {
-                                        setState(() {
-                                          _selectedReportVariableDecisions =
-                                              const <
-                                                String,
-                                                LocalTerminalReportVariablePolicy
-                                              >{};
-                                        });
-                                      },
-                              ),
-                            ],
-                          ),
-                        ),
-                      SizedBox(height: theme.spacing.xxl),
-                      const _DefaultsSectionMarker(_DefaultsSection.data),
-                      if (showSectionNavigation) ...[
-                        _DefaultsSectionIntro(
-                          title: mobileNavigation
-                              ? context.l10n.mobileSync
-                              : context.l10n.dataService,
-                          description: mobileNavigation
-                              ? context.l10n.mobileSyncDescription
-                              : widget.localDataApiAvailable
-                              ? context
-                                    .l10n
-                                    .dataServiceDescriptionLocalAvailable
-                              : context.l10n.dataServiceDescriptionRemoteOnly,
-                        ),
-                        SizedBox(height: theme.spacing.xl),
-                      ] else if (!mobileNavigation)
-                        AppSectionHeader(
-                          compactDescription: true,
-                          title: mobileNavigation
-                              ? context.l10n.mobileSync
-                              : context.l10n.dataService,
-                          description: mobileNavigation
-                              ? context.l10n.mobileSyncDescription
-                              : widget.localDataApiAvailable
-                              ? context
-                                    .l10n
-                                    .dataServiceDescriptionLocalAvailable
-                              : context.l10n.dataServiceDescriptionRemoteOnly,
-                        ),
-                      const ApiSyncPanel(),
-                      SizedBox(height: theme.spacing.sm),
-                      if (_account == null)
-                        _DataServiceStatusBanner(
-                          deployment: _sourceDataApiDeployment,
-                          localSessionsEnabled: widget.localSessionsEnabled,
-                        ),
-                      SizedBox(height: theme.spacing.sm),
-                      Theme(
-                        data: appConfigurationFormTheme(context),
-                        child: Container(
-                          key: const Key('defaults-data-api-panel'),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (_account == null)
-                                AppGroupedSection(
-                                  flat: true,
-                                  title: context.l10n.mobileSync,
-                                  padding: const EdgeInsets.all(8),
-                                  children: [
-                                    RadioGroup<DataApiDeployment>(
-                                      groupValue: _selectedDataApiDeployment,
-                                      onChanged: (deployment) {
-                                        if (deployment == null ||
-                                            _accountBusy ||
-                                            _account != null) {
-                                          return;
-                                        }
-                                        setState(() {
-                                          _selectedDataApiDeployment =
-                                              deployment;
-                                        });
-                                      },
-                                      child: Column(
-                                        children: [
-                                          _DataServiceModeChoice(
-                                            tileKey: const Key(
-                                              'data-api-disabled',
-                                            ),
-                                            value: DataApiDeployment.disabled,
-                                            title: mobileNavigation
-                                                ? context.l10n.mobileThisDevice
-                                                : widget.localSessionsEnabled
-                                                ? context.l10n.localTerminal
-                                                : context.l10n.noDataService,
-                                            description: mobileNavigation
-                                                ? context
-                                                      .l10n
-                                                      .mobileLocalSyncHelp
-                                                : widget.localSessionsEnabled
-                                                ? context
-                                                      .l10n
-                                                      .localTerminalNoApiDescription
-                                                : context
-                                                      .l10n
-                                                      .noDataServiceDescription,
-                                            selected:
-                                                _selectedDataApiDeployment ==
-                                                DataApiDeployment.disabled,
-                                            active:
-                                                _sourceDataApiDeployment ==
-                                                DataApiDeployment.disabled,
+                                            tone: AppActionTone.ghost,
+                                            label: context.l10n.accountSignOut,
+                                            onPressed: _accountBusy
+                                                ? null
+                                                : () => _authenticate(
+                                                    signOut: true,
+                                                  ),
                                           ),
-                                          if (widget.localDataApiAvailable)
-                                            _DataServiceModeChoice(
-                                              tileKey: const Key(
-                                                'data-api-local',
-                                              ),
-                                              value: DataApiDeployment.local,
-                                              title: context
-                                                  .l10n
-                                                  .bundledLocalService,
-                                              description: context
-                                                  .l10n
-                                                  .bundledLocalServiceDescription,
-                                              selected:
-                                                  _selectedDataApiDeployment ==
-                                                  DataApiDeployment.local,
-                                              active:
-                                                  _sourceDataApiDeployment ==
-                                                  DataApiDeployment.local,
+                                        ] else if (_accountLoadFailed) ...[
+                                          AppActionButton(
+                                            buttonKey: const Key(
+                                              'data-api-sign-out',
                                             ),
-                                          _DataServiceModeChoice(
-                                            tileKey: const Key(
-                                              'data-api-remote',
-                                            ),
-                                            value: DataApiDeployment.remote,
-                                            title: mobileNavigation
-                                                ? context.l10n.mobileSyncService
-                                                : context.l10n.remoteService,
-                                            description: mobileNavigation
-                                                ? context
-                                                      .l10n
-                                                      .mobileRemoteSyncHelp
-                                                : context
-                                                      .l10n
-                                                      .remoteServiceDescription,
-                                            selected:
-                                                _selectedDataApiDeployment ==
-                                                DataApiDeployment.remote,
-                                            active:
-                                                _sourceDataApiDeployment ==
-                                                DataApiDeployment.remote,
+                                            label: context.l10n.accountSignOut,
+                                            onPressed: _accountBusy
+                                                ? null
+                                                : () => _authenticate(
+                                                    signOut: true,
+                                                  ),
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              if (_selectedDataApiDeployment ==
-                                  DataApiDeployment.remote) ...[
-                                const SizedBox(height: 24),
-                                AppSettingsSection(
-                                  title:
-                                      Localizations.localeOf(
-                                            context,
-                                          ).languageCode ==
-                                          'zh'
-                                      ? (_account == null ? '连接服务' : '账户')
-                                      : (_account == null
-                                            ? 'Service'
-                                            : 'Account'),
-                                  children: [
-                                    if (_accountBusy)
-                                      const LinearProgressIndicator(),
-                                    if (_accountError case final error?)
-                                      Text(
-                                        error,
-                                        key: _accountErrorKey,
-                                        style: TextStyle(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.error,
-                                        ),
-                                      ),
-                                    if (_account case final account?) ...[
-                                      Text(
-                                        account.expiresAt.isAfter(
-                                              DateTime.now().toUtc(),
-                                            )
-                                            ? context.l10n.accountSignedIn
-                                            : context
-                                                  .l10n
-                                                  .accountSessionExpired,
-                                        key: const Key(
-                                          'data-api-account-status',
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      SelectableText(
-                                        account.username ??
-                                            context
-                                                .l10n
-                                                .accountUsernameUnavailable,
-                                        key: const Key(
-                                          'data-api-account-username',
-                                        ),
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.titleLarge,
-                                      ),
-                                      if (account.baseUri.origin !=
-                                          Uri.parse(
-                                            defaultRemoteDataApiBaseUrl,
-                                          ).origin)
-                                        SelectableText(
-                                          account.baseUri.toString(),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: theme.textSubtle,
+                                        ] else if (!_accountBusy) ...[
+                                          if (widget.accountManager == null &&
+                                              _selectedDataApiConfiguration ==
+                                                  _savedDataApiConfiguration)
+                                            AppActionButton(
+                                              buttonKey: const Key(
+                                                'data-api-remote-reconnect',
                                               ),
-                                        ),
-                                      const Divider(height: 24),
-                                      AppActionButton(
-                                        buttonKey: const Key(
-                                          'data-api-sign-out',
-                                        ),
-                                        tone: AppActionTone.ghost,
-                                        label: context.l10n.accountSignOut,
-                                        onPressed: _accountBusy
-                                            ? null
-                                            : () =>
-                                                  _authenticate(signOut: true),
-                                      ),
-                                    ] else if (_accountLoadFailed) ...[
-                                      AppActionButton(
-                                        buttonKey: const Key(
-                                          'data-api-sign-out',
-                                        ),
-                                        label: context.l10n.accountSignOut,
-                                        onPressed: _accountBusy
-                                            ? null
-                                            : () =>
-                                                  _authenticate(signOut: true),
-                                      ),
-                                    ] else if (!_accountBusy) ...[
-                                      if (widget.accountManager == null &&
-                                          _selectedDataApiConfiguration ==
-                                              _savedDataApiConfiguration)
-                                        AppActionButton(
-                                          buttonKey: const Key(
-                                            'data-api-remote-reconnect',
+                                              tone: AppActionTone.secondary,
+                                              label: _remoteReconnectRequested
+                                                  ? context
+                                                        .l10n
+                                                        .reconnectRequested
+                                                  : context
+                                                        .l10n
+                                                        .reconnectSignIn,
+                                              onPressed:
+                                                  _remoteReconnectRequested
+                                                  ? null
+                                                  : () => setState(
+                                                      () =>
+                                                          _remoteReconnectRequested =
+                                                              true,
+                                                    ),
+                                            ),
+                                          Text(context.l10n.mobileSyncService),
+                                          const SizedBox(height: 8),
+                                          AppDropdownFormField<bool>(
+                                            key: const Key(
+                                              'sync-service-choice',
+                                            ),
+                                            initialValue: _customSyncService,
+                                            isExpanded: true,
+                                            decoration: const InputDecoration(),
+                                            items: [
+                                              const DropdownMenuItem(
+                                                value: false,
+                                                child: Text('Trail'),
+                                              ),
+                                              DropdownMenuItem(
+                                                value: true,
+                                                child: Text(
+                                                  Localizations.localeOf(
+                                                            context,
+                                                          ).languageCode ==
+                                                          'zh'
+                                                      ? '第三方同步服务'
+                                                      : 'Another sync service',
+                                                ),
+                                              ),
+                                            ],
+                                            onChanged: (value) => setState(() {
+                                              _customSyncService =
+                                                  value ?? false;
+                                              _remoteAuthMethod =
+                                                  _customSyncService
+                                                  ? 'password'
+                                                  : _defaultRemoteAuthMethod;
+                                              _remoteReconnectRequested = true;
+                                              if (_customSyncService &&
+                                                  isDefaultDataService(
+                                                    Uri.parse(
+                                                      _remoteDataApiUrlController
+                                                          .text,
+                                                    ),
+                                                  )) {
+                                                _remoteDataApiUrlController
+                                                    .clear();
+                                              }
+                                              if (!_customSyncService) {
+                                                _remoteDataApiUrlController
+                                                        .text =
+                                                    defaultRemoteDataApiBaseUrl;
+                                              }
+                                            }),
                                           ),
-                                          tone: AppActionTone.secondary,
-                                          label: _remoteReconnectRequested
-                                              ? context.l10n.reconnectRequested
-                                              : context.l10n.reconnectSignIn,
-                                          onPressed: _remoteReconnectRequested
-                                              ? null
-                                              : () => setState(
+                                          if (_customSyncService) ...[
+                                            const SizedBox(height: 16),
+                                            AppConfigurationField(
+                                              subtleLabel: true,
+                                              label:
+                                                  context.l10n.remoteApiBaseUrl,
+                                              stackedOnPhone: true,
+                                              child: TextField(
+                                                key: const Key(
+                                                  'data-api-remote-url',
+                                                ),
+                                                controller:
+                                                    _remoteDataApiUrlController,
+                                                style:
+                                                    dataServiceFieldTextStyle,
+                                                onChanged: (_) => setState(
                                                   () =>
-                                                      _remoteReconnectRequested =
+                                                      _remoteDataApiUrlEdited =
                                                           true,
                                                 ),
-                                        ),
-                                      AppDropdownFormField<bool>(
-                                        key: const Key('sync-service-choice'),
-                                        initialValue: _customSyncService,
-                                        decoration: InputDecoration(
-                                          labelText:
-                                              Localizations.localeOf(
-                                                    context,
-                                                  ).languageCode ==
-                                                  'zh'
-                                              ? '同步服务'
-                                              : 'Sync service',
-                                        ),
-                                        items: [
-                                          const DropdownMenuItem(
-                                            value: false,
-                                            child: Text('Trail'),
-                                          ),
-                                          DropdownMenuItem(
-                                            value: true,
-                                            child: Text(
-                                              Localizations.localeOf(
-                                                        context,
-                                                      ).languageCode ==
-                                                      'zh'
-                                                  ? '第三方同步服务'
-                                                  : 'Another sync service',
+                                                scrollPadding: EdgeInsets.only(
+                                                  bottom: theme.spacing.xxl * 2,
+                                                ),
+                                                keyboardType: TextInputType.url,
+                                                textInputAction:
+                                                    TextInputAction.next,
+                                                autocorrect: false,
+                                                enableSuggestions: false,
+                                                decoration:
+                                                    _dataServiceInputDecoration(
+                                                      context,
+                                                      hintText:
+                                                          'https://sync.example.com',
+                                                      errorText:
+                                                          _remoteDataApiUrlError,
+                                                    ),
+                                              ),
                                             ),
-                                          ),
+                                            SizedBox(height: theme.spacing.lg),
+                                          ],
                                         ],
-                                        onChanged: (value) => setState(() {
-                                          _customSyncService = value ?? false;
-                                          _remoteAuthMethod = _customSyncService
-                                              ? 'password'
-                                              : _defaultRemoteAuthMethod;
-                                          _remoteReconnectRequested = true;
-                                          if (_customSyncService &&
-                                              isDefaultDataService(
-                                                Uri.parse(
-                                                  _remoteDataApiUrlController
-                                                      .text,
-                                                ),
-                                              )) {
-                                            _remoteDataApiUrlController.clear();
-                                          }
-                                          if (!_customSyncService) {
-                                            _remoteDataApiUrlController.text =
-                                                defaultRemoteDataApiBaseUrl;
-                                          }
-                                        }),
-                                      ),
-                                      if (_customSyncService) ...[
-                                        const SizedBox(height: 16),
-                                        AppConfigurationField(
-                                          subtleLabel: true,
-                                          label: context.l10n.remoteApiBaseUrl,
-                                          stackedOnPhone: true,
-                                          child: TextField(
-                                            key: const Key(
-                                              'data-api-remote-url',
-                                            ),
-                                            controller:
-                                                _remoteDataApiUrlController,
-                                            style: dataServiceFieldTextStyle,
-                                            onChanged: (_) => setState(
-                                              () => _remoteDataApiUrlEdited =
-                                                  true,
-                                            ),
-                                            scrollPadding: EdgeInsets.only(
-                                              bottom: theme.spacing.xxl * 2,
-                                            ),
-                                            keyboardType: TextInputType.url,
-                                            textInputAction:
-                                                TextInputAction.next,
-                                            autocorrect: false,
-                                            enableSuggestions: false,
-                                            decoration:
-                                                _dataServiceInputDecoration(
-                                                  context,
-                                                  hintText:
-                                                      'https://sync.example.com',
-                                                  errorText:
-                                                      _remoteDataApiUrlError,
-                                                ),
-                                          ),
-                                        ),
-                                        SizedBox(height: theme.spacing.lg),
                                       ],
-                                    ],
-                                  ],
-                                ),
-                                if (_account != null &&
-                                    widget.accountManager
-                                        is DataApiOAuthAccountManager)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 24),
-                                    child: OAuthSignInPanel(
-                                      key: ValueKey(
-                                        'linked-${_account!.baseUri}-${_account!.username}',
-                                      ),
-                                      baseUri: _account!.baseUri,
-                                      accountManager:
-                                          widget.accountManager!
-                                              as DataApiOAuthAccountManager,
                                     ),
-                                  ),
-                                if (_account == null &&
-                                    !_accountLoadFailed &&
-                                    !_accountBusy &&
-                                    (!_customSyncService ||
-                                        _remoteDataApiUrlController.text
-                                            .trim()
-                                            .isNotEmpty))
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 24),
-                                    child: OAuthSignInPanel(
-                                      key: ValueKey(
-                                        _remoteDataApiUrlController.text.trim(),
+                                    if (_account != null &&
+                                        widget.accountManager
+                                            is DataApiOAuthAccountManager)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 24),
+                                        child: OAuthSignInPanel(
+                                          key: ValueKey(
+                                            'linked-${_account!.baseUri}-${_account!.username}',
+                                          ),
+                                          baseUri: _account!.baseUri,
+                                          accountManager:
+                                              widget.accountManager!
+                                                  as DataApiOAuthAccountManager,
+                                        ),
                                       ),
-                                      baseUri:
-                                          Uri.tryParse(
+                                    if (_account == null &&
+                                        !_accountLoadFailed &&
+                                        !_accountBusy &&
+                                        (!_customSyncService ||
+                                            _remoteDataApiUrlController.text
+                                                .trim()
+                                                .isNotEmpty))
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 24),
+                                        child: OAuthSignInPanel(
+                                          key: ValueKey(
                                             _remoteDataApiUrlController.text
                                                 .trim(),
-                                          ) ??
-                                          Uri.parse(
-                                            defaultRemoteDataApiBaseUrl,
                                           ),
-                                      onAuthenticated: _authenticateOAuth,
-                                    ),
-                                  ),
-                              ],
-                            ],
+                                          baseUri:
+                                              Uri.tryParse(
+                                                _remoteDataApiUrlController.text
+                                                    .trim(),
+                                              ) ??
+                                              Uri.parse(
+                                                defaultRemoteDataApiBaseUrl,
+                                              ),
+                                          onAuthenticated: _authenticateOAuth,
+                                        ),
+                                      ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      SizedBox(height: theme.spacing.xxl),
-                      if (widget.masterKeyRepository
-                          case final repository?) ...[
-                        _MobileSettingsDisclosure(
-                          title: context.l10n.mobileAdvanced,
-                          children: [
-                            MasterKeyManagementPanel(repository: repository),
-                          ],
-                        ),
-                        SizedBox(height: theme.spacing.xxl),
-                      ],
-                      const _DefaultsSectionMarker(_DefaultsSection.appearance),
-                      _MobileSettingsDisclosure(
-                        title: context.l10n.mobileAdvanced,
-                        children: [
-                          AppSectionHeader(
-                            compactDescription: true,
-                            title: context.l10n.terminalCanvasInset,
-                            description:
-                                context.l10n.terminalCanvasInsetDescription,
-                          ),
-                          SizedBox(height: theme.spacing.sm),
-                          AppPanel(
-                            key: const Key('defaults-canvas-inset-panel'),
-                            tone: AppPanelTone.panel,
-                            padding: EdgeInsets.all(theme.spacing.xl),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          SizedBox(height: theme.spacing.xxl),
+                          if (widget.masterKeyRepository
+                              case final repository?) ...[
+                            _MobileSettingsDisclosure(
+                              title: context.l10n.mobileAdvanced,
                               children: [
-                                Row(
+                                MasterKeyManagementPanel(
+                                  repository: repository,
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: theme.spacing.xxl),
+                          ],
+                          const _DefaultsSectionMarker(
+                            _DefaultsSection.appearance,
+                          ),
+                          _MobileSettingsDisclosure(
+                            title: context.l10n.mobileAdvanced,
+                            children: [
+                              AppSectionHeader(
+                                compactDescription: true,
+                                title: context.l10n.terminalCanvasInset,
+                                description:
+                                    context.l10n.terminalCanvasInsetDescription,
+                              ),
+                              SizedBox(height: theme.spacing.sm),
+                              AppPanel(
+                                key: const Key('defaults-canvas-inset-panel'),
+                                tone: AppPanelTone.panel,
+                                padding: EdgeInsets.all(theme.spacing.xl),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            context.l10n.viewportPadding,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  color: theme.textPrimary,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                        Text(
+                                          '${_selectedTerminalViewportPadding.round()} px',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelLarge
+                                              ?.copyWith(
+                                                color: theme.textMuted,
+                                                fontWeight: FontWeight.w600,
+                                                fontFamily: 'monospace',
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                    Semantics(
+                                      container: true,
+                                      label: context.l10n.viewportPadding,
+                                      value: context.l10n.pixelCount(
+                                        _selectedTerminalViewportPadding
+                                            .round(),
+                                      ),
+                                      liveRegion: true,
+                                      child: SliderTheme(
+                                        data: SliderTheme.of(context).copyWith(
+                                          activeTrackColor: theme.accent,
+                                          inactiveTrackColor: theme.border,
+                                          thumbColor: theme.accent,
+                                          overlayColor: theme.focusRing
+                                              .withValues(alpha: 0.14),
+                                          valueIndicatorColor:
+                                              theme.panelElevated,
+                                          valueIndicatorTextStyle:
+                                              Theme.of(
+                                                context,
+                                              ).textTheme.labelMedium?.copyWith(
+                                                color: theme.textPrimary,
+                                              ),
+                                        ),
+                                        // Contain the slider's value-indicator semantics.
+                                        // https://github.com/flutter/flutter/issues/190357
+                                        child: Overlay.wrap(
+                                          alwaysSizeToContent: true,
+                                          clipBehavior: Clip.none,
+                                          child: Slider(
+                                            key: const Key(
+                                              'default-terminal-viewport-padding',
+                                            ),
+                                            value:
+                                                _selectedTerminalViewportPadding,
+                                            min: TerminalAppAppearance
+                                                .minTerminalViewportPadding,
+                                            max: TerminalAppAppearance
+                                                .maxTerminalViewportPadding,
+                                            divisions:
+                                                (TerminalAppAppearance
+                                                            .maxTerminalViewportPadding -
+                                                        TerminalAppAppearance
+                                                            .minTerminalViewportPadding)
+                                                    .round(),
+                                            label: context.l10n.pixelCount(
+                                              _selectedTerminalViewportPadding
+                                                  .round(),
+                                            ),
+                                            semanticFormatterCallback:
+                                                (value) => context.l10n
+                                                    .pixelCount(value.round()),
+                                            onChanged: (value) {
+                                              setState(() {
+                                                _selectedTerminalViewportPadding =
+                                                    value;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Center(
                                       child: Text(
-                                        context.l10n.viewportPadding,
+                                        context.l10n.viewportPaddingRange(
+                                          TerminalAppAppearance
+                                              .minTerminalViewportPadding
+                                              .round(),
+                                          TerminalAppAppearance
+                                              .maxTerminalViewportPadding
+                                              .round(),
+                                        ),
                                         style: Theme.of(context)
                                             .textTheme
-                                            .bodyMedium
+                                            .labelMedium
                                             ?.copyWith(
-                                              color: theme.textPrimary,
+                                              color: theme.textSubtle,
                                               fontWeight: FontWeight.w600,
                                             ),
                                       ),
                                     ),
+                                    SizedBox(height: theme.spacing.sm),
                                     Text(
-                                      '${_selectedTerminalViewportPadding.round()} px',
+                                      context.l10n.viewportPaddingDescription,
                                       style: Theme.of(context)
                                           .textTheme
-                                          .labelLarge
-                                          ?.copyWith(
-                                            color: theme.textMuted,
-                                            fontWeight: FontWeight.w600,
-                                            fontFamily: 'monospace',
-                                          ),
+                                          .bodySmall
+                                          ?.copyWith(color: theme.textSubtle),
                                     ),
                                   ],
                                 ),
-                                Semantics(
-                                  container: true,
-                                  label: context.l10n.viewportPadding,
-                                  value: context.l10n.pixelCount(
-                                    _selectedTerminalViewportPadding.round(),
-                                  ),
-                                  liveRegion: true,
-                                  child: SliderTheme(
-                                    data: SliderTheme.of(context).copyWith(
-                                      activeTrackColor: theme.accent,
-                                      inactiveTrackColor: theme.border,
-                                      thumbColor: theme.accent,
-                                      overlayColor: theme.focusRing.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      valueIndicatorColor: theme.panelElevated,
-                                      valueIndicatorTextStyle: Theme.of(context)
-                                          .textTheme
-                                          .labelMedium
-                                          ?.copyWith(color: theme.textPrimary),
-                                    ),
-                                    // Contain the slider's value-indicator semantics.
-                                    // https://github.com/flutter/flutter/issues/190357
-                                    child: Overlay.wrap(
-                                      alwaysSizeToContent: true,
-                                      clipBehavior: Clip.none,
-                                      child: Slider(
-                                        key: const Key(
-                                          'default-terminal-viewport-padding',
-                                        ),
-                                        value: _selectedTerminalViewportPadding,
-                                        min: TerminalAppAppearance
-                                            .minTerminalViewportPadding,
-                                        max: TerminalAppAppearance
-                                            .maxTerminalViewportPadding,
-                                        divisions:
-                                            (TerminalAppAppearance
-                                                        .maxTerminalViewportPadding -
-                                                    TerminalAppAppearance
-                                                        .minTerminalViewportPadding)
-                                                .round(),
-                                        label: context.l10n.pixelCount(
-                                          _selectedTerminalViewportPadding
-                                              .round(),
-                                        ),
-                                        semanticFormatterCallback: (value) =>
-                                            context.l10n.pixelCount(
-                                              value.round(),
-                                            ),
-                                        onChanged: (value) {
-                                          setState(() {
-                                            _selectedTerminalViewportPadding =
-                                                value;
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Center(
-                                  child: Text(
-                                    context.l10n.viewportPaddingRange(
-                                      TerminalAppAppearance
-                                          .minTerminalViewportPadding
-                                          .round(),
-                                      TerminalAppAppearance
-                                          .maxTerminalViewportPadding
-                                          .round(),
-                                    ),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(
-                                          color: theme.textSubtle,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                ),
-                                SizedBox(height: theme.spacing.sm),
-                                Text(
-                                  context.l10n.viewportPaddingDescription,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: theme.textSubtle),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-        footer:
-            _selectedSection == _DefaultsSection.ai ||
-                (showMobileSections && !hasChanges) ||
-                (_selectedSection == _DefaultsSection.data &&
-                    _account != null &&
-                    !hasChanges &&
-                    !_accountBusy) ||
-                compactKeyboardLayout ||
-                (showStandaloneShortcutEditor && compactLayout)
-            ? null
-            : showStandaloneShortcutEditor
-            ? Align(
-                alignment: Alignment.centerRight,
-                child: AppActionButton(
-                  buttonKey: const Key('defaults-shortcuts-done'),
-                  label: context.l10n.done,
-                  onPressed: () => _setShortcutEditorVisible(false),
-                ),
-              )
-            : LayoutBuilder(
-                builder: (context, _) {
-                  final resetActions = Wrap(
-                    key: const Key('defaults-footer-reset-actions'),
-                    spacing: theme.spacing.sm,
-                    runSpacing: theme.spacing.sm,
-                    children: [
-                      AppActionButton(
-                        tone: AppActionTone.secondary,
-                        size: AppActionSize.compact,
-                        label: context.l10n.resetDefault,
-                        onPressed: _selectedProfileId == null
-                            ? null
-                            : () {
-                                setState(() {
-                                  _selectedProfileId = null;
-                                  _selectedTerminalPresetId =
-                                      _matchingPresetIdFor(
-                                        _effectiveProfileFor(
-                                          configuredProfileId: null,
-                                          effectiveProfileId:
-                                              widget.effectiveDefaultProfileId,
-                                        ),
-                                      );
-                                });
-                              },
-                      ),
-                      AppActionButton(
-                        tone: AppActionTone.secondary,
-                        size: AppActionSize.compact,
-                        label: context.l10n.resetTheme,
-                        onPressed:
-                            _selectedThemeMode == TerminalThemeMode.system &&
-                                _selectedTerminalViewportPadding ==
-                                    TerminalAppAppearance
-                                        .defaultTerminalViewportPadding
-                            ? null
-                            : () {
-                                setState(() {
-                                  _selectedThemeMode = TerminalThemeMode.system;
-                                  _selectedTerminalViewportPadding =
+          footer:
+              _selectedSection == _DefaultsSection.ai ||
+                  (showMobileSections && !hasChanges) ||
+                  compactKeyboardLayout ||
+                  (showStandaloneShortcutEditor && compactLayout)
+              ? null
+              : showStandaloneShortcutEditor
+              ? Align(
+                  alignment: Alignment.centerRight,
+                  child: AppActionButton(
+                    buttonKey: const Key('defaults-shortcuts-done'),
+                    label: context.l10n.done,
+                    onPressed: () => _setShortcutEditorVisible(false),
+                  ),
+                )
+              : LayoutBuilder(
+                  builder: (context, _) {
+                    final resetActions = Wrap(
+                      key: const Key('defaults-footer-reset-actions'),
+                      spacing: theme.spacing.sm,
+                      runSpacing: theme.spacing.sm,
+                      children: [
+                        AppActionButton(
+                          tone: AppActionTone.secondary,
+                          size: AppActionSize.compact,
+                          label: context.l10n.resetDefault,
+                          onPressed: _selectedProfileId == null
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _selectedProfileId = null;
+                                    _selectedTerminalPresetId =
+                                        _matchingPresetIdFor(
+                                          _effectiveProfileFor(
+                                            configuredProfileId: null,
+                                            effectiveProfileId: widget
+                                                .effectiveDefaultProfileId,
+                                          ),
+                                        );
+                                  });
+                                },
+                        ),
+                        AppActionButton(
+                          tone: AppActionTone.secondary,
+                          size: AppActionSize.compact,
+                          label: context.l10n.resetTheme,
+                          onPressed:
+                              _selectedThemeMode == TerminalThemeMode.system &&
+                                  _selectedTerminalViewportPadding ==
                                       TerminalAppAppearance
-                                          .defaultTerminalViewportPadding;
-                                });
-                              },
-                      ),
-                    ],
-                  );
-                  final VoidCallback? saveSelection =
-                      canConfirmSettings && hasChanges ? confirmSettings : null;
-                  final confirmationActions = Wrap(
-                    key: const Key('defaults-footer-confirmation-actions'),
-                    spacing: theme.spacing.sm,
-                    runSpacing: theme.spacing.sm,
-                    children: [
-                      AppActionButton(
-                        buttonKey: const Key('defaults-cancel'),
-                        tone: AppActionTone.secondary,
-                        label: context.l10n.cancel,
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                      if (_requiresRemoteLogin)
-                        const SizedBox.shrink()
-                      else if (_requiresRemoteLogin &&
-                          _remoteAuthMethod != 'password')
-                        SizedBox(
-                          width: 250,
-                          child: SignInWithAppleButton(
-                            onPressed: saveSelection,
-                            text: context.l10n.appleSignIn,
-                            style:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? SignInWithAppleButtonStyle.white
-                                : SignInWithAppleButtonStyle.black,
-                          ),
-                        )
-                      else
+                                          .defaultTerminalViewportPadding
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _selectedThemeMode =
+                                        TerminalThemeMode.system;
+                                    _selectedTerminalViewportPadding =
+                                        TerminalAppAppearance
+                                            .defaultTerminalViewportPadding;
+                                  });
+                                },
+                        ),
+                      ],
+                    );
+                    final VoidCallback? saveSelection =
+                        canConfirmSettings && hasChanges
+                        ? confirmSettings
+                        : null;
+                    final confirmationActions = Wrap(
+                      key: const Key('defaults-footer-confirmation-actions'),
+                      spacing: theme.spacing.sm,
+                      runSpacing: theme.spacing.sm,
+                      children: [
+                        AppActionButton(
+                          buttonKey: const Key('defaults-cancel'),
+                          tone: AppActionTone.secondary,
+                          label: context.l10n.cancel,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
                         AppActionButton(
                           buttonKey: const Key('defaults-save'),
-                          label:
-                              _requiresRemoteLogin &&
-                                  widget.accountManager != null
-                              ? context.l10n.passwordSignIn
+                          label: _requiresRemoteLogin
+                              ? (_remoteAuthMethod != 'password'
+                                    ? context.l10n.appleSignIn
+                                    : context.l10n.passwordSignIn)
                               : context.l10n.saveChanges,
                           onPressed: saveSelection,
                         ),
-                    ],
-                  );
-                  final resets = resetActions.children
-                      .cast<AppActionButton>()
-                      .toList();
-                  final resetMenu = PopupMenuButton<int>(
-                    popUpAnimationStyle: appDialogAnimation(context),
-                    key: Key(
-                      mobileNavigation
-                          ? 'defaults-mobile-reset-menu'
-                          : 'defaults-reset-menu',
-                    ),
-                    tooltip: context.l10n.reset,
-                    icon: Icon(
-                      Icons.more_horiz_rounded,
-                      semanticLabel: context.l10n.reset,
-                    ),
-                    onSelected: (index) => resets[index].onPressed?.call(),
-                    itemBuilder: (context) => [
-                      for (var index = 0; index < resets.length; index++)
-                        PopupMenuItem(
-                          value: index,
-                          enabled: resets[index].onPressed != null,
-                          child: Text(resets[index].label!),
-                        ),
-                    ],
-                  );
-                  if (context.usesMobileNavigation) {
-                    return Row(
-                      children: [
-                        resetMenu,
-                        SizedBox(width: theme.spacing.sm),
-                        Expanded(child: confirmationActions.children.last),
                       ],
                     );
-                  }
-                  return OverflowBar(
-                    alignment: MainAxisAlignment.spaceBetween,
-                    overflowAlignment: OverflowBarAlignment.end,
-                    spacing: theme.spacing.md,
-                    overflowSpacing: theme.spacing.md,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                    final resets = resetActions.children
+                        .cast<AppActionButton>()
+                        .toList();
+                    final resetMenu = PopupMenuButton<int>(
+                      popUpAnimationStyle: appDialogAnimation(context),
+                      key: Key(
+                        mobileNavigation
+                            ? 'defaults-mobile-reset-menu'
+                            : 'defaults-reset-menu',
+                      ),
+                      tooltip: context.l10n.reset,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Text('${context.l10n.reset}…'),
+                      ),
+                      onSelected: (index) => resets[index].onPressed?.call(),
+                      itemBuilder: (context) => [
+                        for (var index = 0; index < resets.length; index++)
+                          PopupMenuItem(
+                            value: index,
+                            enabled: resets[index].onPressed != null,
+                            child: Text(resets[index].label!),
+                          ),
+                      ],
+                    );
+                    if (context.usesMobileNavigation) {
+                      return Row(
                         children: [
                           resetMenu,
                           SizedBox(width: theme.spacing.sm),
-                          Flexible(
-                            child: Text(
-                              hasChanges
-                                  ? context.l10n.settingsUnsavedChanges
-                                  : '',
-                              key: const Key('defaults-change-status'),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: theme.textSubtle),
-                            ),
-                          ),
+                          Expanded(child: confirmationActions.children.last),
                         ],
-                      ),
-                      confirmationActions,
-                    ],
-                  );
-                },
-              ),
+                      );
+                    }
+                    return OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      spacing: theme.spacing.md,
+                      overflowSpacing: theme.spacing.md,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            resetMenu,
+                            SizedBox(width: theme.spacing.sm),
+                            Flexible(
+                              child: Text(
+                                hasChanges
+                                    ? context.l10n.settingsUnsavedChanges
+                                    : '',
+                                key: const Key('defaults-change-status'),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: theme.textSubtle),
+                              ),
+                            ),
+                          ],
+                        ),
+                        confirmationActions,
+                      ],
+                    );
+                  },
+                ),
+        ),
       ),
     );
   }
@@ -2602,34 +2703,53 @@ class _DefaultsMobileSections extends StatelessWidget {
   final ValueChanged<_DefaultsSection> onSelected;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    key: const Key('defaults-mobile-sections'),
-    children: [
-      AppGroupedSection(
-        flat: true,
-        separated: true,
+  Widget build(BuildContext context) {
+    Widget row(_DefaultsSection section, IconData icon) => ListTile(
+      key: Key('defaults-section-${section.name}'),
+      horizontalTitleGap: 12,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      leading: SizedBox(width: 28, child: Icon(icon)),
+      title: Text(_defaultsSectionTitle(context, section)),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => onSelected(section),
+    );
+    Widget group(List<Widget> rows) => Material(
+      color: context.groupedSurface,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
         children: [
-          for (final section in const [
-            _DefaultsSection.general,
-            _DefaultsSection.appearance,
-            _DefaultsSection.security,
-            _DefaultsSection.data,
-            _DefaultsSection.shortcuts,
-          ]) ...[
-            ListTile(
-              key: Key('defaults-section-${section.name}'),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-              title: Text(_defaultsSectionTitle(context, section)),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => onSelected(section),
-            ),
-            if (section == _DefaultsSection.general && aiEntry != null)
-              aiEntry!,
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const Divider(height: .5, thickness: .5, indent: 56),
+            rows[i],
           ],
         ],
       ),
-    ],
-  );
+    );
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(
+          key: const Key('defaults-mobile-sections'),
+          padding: const EdgeInsets.fromLTRB(0, 16, 0, 32),
+          children: [
+            group([
+              row(_DefaultsSection.general, AppIcons.general),
+              ?aiEntry,
+              row(_DefaultsSection.appearance, AppIcons.appearance),
+              row(_DefaultsSection.security, AppIcons.security),
+            ]),
+            const SizedBox(height: 24),
+            group([
+              row(_DefaultsSection.data, AppIcons.data),
+              row(_DefaultsSection.shortcuts, AppIcons.shortcuts),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _DefaultsBodyLayout extends StatelessWidget {
@@ -2702,6 +2822,8 @@ class _DefaultsSectionNavigationState
   final List<FocusNode> _focusNodes = [
     for (final _ in _DefaultsSection.values) FocusNode(),
   ];
+
+  String _query = '';
 
   void _select(_DefaultsSection section) {
     widget.onSectionSelected(section);
@@ -2787,7 +2909,24 @@ class _DefaultsSectionNavigationState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final item in items) ...[
+                  TextField(
+                    key: const Key('defaults-settings-search'),
+                    decoration: InputDecoration(
+                      hintText: context.l10n.findSettings,
+                      prefixIcon: const Icon(Icons.search, size: 18),
+                      isDense: true,
+                    ),
+                    onChanged: (value) =>
+                        setState(() => _query = value.trim().toLowerCase()),
+                  ),
+                  SizedBox(height: theme.spacing.md),
+                  for (final item in items.where(
+                    (item) =>
+                        _query.isEmpty ||
+                        '${item.label} ${_defaultsSectionSearchTerms(context, item.section)}'
+                            .toLowerCase()
+                            .contains(_query),
+                  )) ...[
                     _DefaultsSectionNavigationItem(
                       key: item.key,
                       icon: item.icon,
@@ -3783,24 +3922,57 @@ class _SettingsRadioPanel<T> extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppPanel(
+            Container(
               key: panelKey,
-              padding: EdgeInsets.all(theme.spacing.xs),
-              child: RadioGroup<T>(
-                groupValue: groupValue,
-                onChanged: onChanged,
-                child: Row(
-                  children: [
-                    for (final option in options)
-                      Expanded(
-                        child: AppCompactRadioTile<T>(
-                          tileKey: option.tileKey,
-                          value: option.value,
-                          title: Text(option.title),
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: theme.chrome,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  for (var index = 0; index < options.length; index++) ...[
+                    if (index > 0)
+                      Container(
+                        width: 1,
+                        height: 16,
+                        color:
+                            options[index - 1].value != groupValue &&
+                                options[index].value != groupValue
+                            ? theme.border
+                            : Colors.transparent,
+                      ),
+                    Expanded(
+                      child: Semantics(
+                        selected: options[index].value == groupValue,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: options[index].value == groupValue
+                                ? theme.panel
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(6),
+                            boxShadow: options[index].value == groupValue
+                                ? [
+                                    BoxShadow(
+                                      color: Theme.of(
+                                        context,
+                                      ).shadowColor.withValues(alpha: 0.12),
+                                      blurRadius: 3,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: TextButton(
+                            key: options[index].tileKey,
+                            onPressed: () => onChanged(options[index].value),
+                            child: Center(child: Text(options[index].title)),
+                          ),
                         ),
                       ),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
             SizedBox(height: theme.spacing.sm),
@@ -3839,7 +4011,7 @@ class _DataServiceModeChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.appTheme;
-    final apple = context.usesAppleGroups;
+    final apple = context.usesMobileNavigation;
     if (apple) {
       return AppCompactRadioTile<DataApiDeployment>(
         tileKey: tileKey,
@@ -3913,13 +4085,15 @@ class _DataServiceModeChoice extends StatelessWidget {
           ),
       ],
     );
-    return Padding(
+    return Material(
       key: Key('data-api-${value.name}-surface'),
-      padding: EdgeInsets.symmetric(vertical: theme.spacing.xs / 2),
-      child: AppCompactRadioTile<DataApiDeployment>(
-        tileKey: tileKey,
+      color: selected ? theme.selected.withValues(alpha: 0.5) : theme.panel,
+      child: RadioListTile<DataApiDeployment>(
+        key: tileKey,
+        shape: Border(bottom: BorderSide(color: theme.border, width: 0.5)),
         value: value,
         title: content,
+        controlAffinity: ListTileControlAffinity.leading,
       ),
     );
   }
@@ -4281,3 +4455,19 @@ class _PermissionSummary<T> extends StatelessWidget {
     ],
   );
 }
+
+String _defaultsSectionSearchTerms(
+  BuildContext context,
+  _DefaultsSection section,
+) => switch (section) {
+  _DefaultsSection.general =>
+    '${context.l10n.configurationLanguage} ${context.l10n.preferredTerminalMode} ${context.l10n.defaultProfile}',
+  _DefaultsSection.appearance =>
+    '${context.l10n.terminalPreset} ${context.l10n.terminalCanvasInset}',
+  _DefaultsSection.shortcuts => context.l10n.keyboardShortcutsDescription,
+  _DefaultsSection.security =>
+    '${context.l10n.osc52Clipboard} ${context.l10n.terminalUrlRequests} ${context.l10n.terminalAttentionRequests}',
+  _DefaultsSection.data =>
+    '${context.l10n.mobileSyncService} ${context.l10n.remoteService}',
+  _DefaultsSection.ai => 'AI',
+};

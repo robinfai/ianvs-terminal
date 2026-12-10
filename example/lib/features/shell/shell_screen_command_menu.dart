@@ -523,8 +523,8 @@ class _ShellCommandMenuState extends State<_ShellCommandMenu> {
                             child: Text(
                               Localizations.localeOf(context).languageCode ==
                                       'zh'
-                                  ? '↑↓ 选择　·　↵ 执行　·　Esc 关闭'
-                                  : '↑↓ Select　·　↵ Run　·　Esc Close',
+                                  ? '↑↓ 选择　·　Return 执行　·　Esc 关闭'
+                                  : '↑↓ Select　·　Return Run　·　Esc Close',
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(color: palette.textSubtle),
                             ),
@@ -951,7 +951,9 @@ class _ShellCommandTile extends StatelessWidget {
       leading: Icon(
         icon,
         size: 18,
-        color: enabled ? palette.accent : palette.textSubtle,
+        color: enabled
+            ? (selected ? palette.textPrimary : palette.accent)
+            : palette.textSubtle,
       ),
       title: Text(
         title,

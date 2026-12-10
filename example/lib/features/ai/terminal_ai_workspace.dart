@@ -1082,6 +1082,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
       );
       return _journal
           ? TerminalAiJournalRow(
+              itemId: entry.id,
               icon: content.role == ChatMessageRole.tool
                   ? Icons.terminal_outlined
                   : Icons.auto_awesome_outlined,
@@ -1422,6 +1423,9 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                     children: [
                       TextButton(
                         key: const Key('ai-reject'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: context.appTheme.danger,
+                        ),
                         onPressed: () {
                           if (_canActOn(entry, taskId)) c.reject();
                         },
@@ -1474,7 +1478,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
     final taskId = c.taskId;
     final enabled = _canActOn(entry, taskId);
     return Wrap(
-      alignment: WrapAlignment.end,
+      alignment: _mobile ? WrapAlignment.spaceBetween : WrapAlignment.end,
       spacing: 8,
       runSpacing: 6,
       children: [
@@ -1493,6 +1497,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
           ),
         TextButton(
           key: const Key('ai-reject'),
+          style: TextButton.styleFrom(foregroundColor: context.appTheme.danger),
           onPressed: enabled
               ? () {
                   if (!_canActOn(entry, taskId)) return;
@@ -1631,19 +1636,18 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
             backgroundColor: routeContext.usesAppleGroups
                 ? routeContext.groupedBackground
                 : null,
-            appBar: AppBar(
-              backgroundColor: routeContext.usesAppleGroups
-                  ? routeContext.groupedBackground
-                  : null,
-              surfaceTintColor: routeContext.usesAppleGroups
-                  ? Colors.transparent
-                  : null,
-              title: Text(t('Review command', '审阅命令')),
-              leading: IconButton(
-                key: const Key('ai-review-back'),
-                tooltip: t('Return to task', '返回任务'),
-                onPressed: () => Navigator.pop(routeContext),
-                icon: const Icon(Icons.arrow_back),
+            appBar: PreferredSize(
+              preferredSize: const Size.fromHeight(56),
+              child: SafeArea(
+                child: AppMobileHeader(
+                  title: t('Review command', '审阅命令'),
+                  leading: IconButton(
+                    key: const Key('ai-review-back'),
+                    tooltip: t('Return to task', '返回任务'),
+                    onPressed: () => Navigator.pop(routeContext),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                ),
               ),
             ),
             body: SafeArea(
@@ -1722,7 +1726,10 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
         const Divider(height: 1),
         Padding(
           padding: const EdgeInsets.all(12),
-          child: _proposalActions(current, close: close, onEdited: onEdited),
+          child: SizedBox(
+            width: double.infinity,
+            child: _proposalActions(current, close: close, onEdited: onEdited),
+          ),
         ),
       ],
     );
@@ -1870,6 +1877,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
             container: true,
             child: PopupMenuButton<String>(
               key: const Key('ai-header-more'),
+              position: PopupMenuPosition.under,
               tooltip: t('More task actions', '更多任务操作'),
               popUpAnimationStyle: appDialogAnimation(context),
               icon: Icon(
@@ -1890,6 +1898,14 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                 }
               },
               itemBuilder: (_) => [
+                if (widget.onTakeOver == null)
+                  PopupMenuItem(
+                    value: 'close',
+                    key: const Key('ai-close'),
+                    child: Text(
+                      t('Collapse to read-only terminal', '收起并只读查看终端'),
+                    ),
+                  ),
                 PopupMenuItem(
                   value: 'settings',
                   key: const Key('ai-open-settings'),
@@ -1901,12 +1917,6 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                     key: const Key('ai-open-usage'),
                     child: Text(t('AI quota and usage', 'AI 额度与用量')),
                   ),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: 'close',
-                  key: const Key('ai-close'),
-                  child: Text(t('Switch to terminal', '切换到终端')),
-                ),
               ],
             ),
           ),
@@ -2704,7 +2714,10 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
       maxLines: maxLines,
       hintText:
           hintText ??
-          (!_mobile && c.busy && !_commandIntent
+          (widget.unifiedWorkspace &&
+                  c.inputIntentChoice == InputIntentChoice.automatic
+              ? t('Ask AI or enter a command…', '向 AI 提问，或输入命令…')
+              : !_mobile && c.busy && !_commandIntent
               ? t('Add requirement…', '补充要求…')
               : ios
               ? _mobileDraftHint
@@ -2774,6 +2787,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
         ? _commandPrompt(maxLines: maxLines, hintText: hintText, dense: dense)
         : TextField(
             key: const Key('ai-prompt'),
+            textAlignVertical: TextAlignVertical.center,
             readOnly: c.followUpEnded || !_paneInteractive,
             controller: _input,
             focusNode: _focus,
@@ -2788,7 +2802,8 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
               forceStrutHeight: true,
             ),
             decoration: InputDecoration(
-              filled: _journal ? false : null,
+              filled: false,
+              hoverColor: Colors.transparent,
               hintText:
                   hintText ??
                   (widget.unifiedWorkspace
@@ -2801,7 +2816,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
               isDense: dense ? false : null,
               hintMaxLines: dense ? 1 : null,
               contentPadding: dense
-                  ? EdgeInsets.zero
+                  ? const EdgeInsets.symmetric(vertical: 8)
                   : _journal
                   ? const EdgeInsets.symmetric(vertical: 8)
                   : null,
@@ -3081,7 +3096,10 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                         borderRadius: BorderRadius.circular(8),
                       )
                     : null,
-                padding: EdgeInsets.symmetric(horizontal: iconOnly ? 10 : 12),
+                padding: EdgeInsets.symmetric(
+                  horizontal: iconOnly ? 10 : 12,
+                  vertical: 8,
+                ),
               ),
         child: iconOnly
             ? Icon(
@@ -3427,6 +3445,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                       children: [
                         if (_journal) _attachContextMenu(),
                         Flexible(child: _inputIntentMenu()),
+                        if (short) Flexible(child: _composerModelMenu()),
                       ],
                     ),
                   ),
@@ -3478,7 +3497,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
       _reportOutputWidth(bounds.maxWidth);
-      final compact = bounds.maxHeight < 360 || bounds.maxWidth < 600;
+      final compact = bounds.maxHeight <= 360 || bounds.maxWidth < 600;
       // Phone landscape keyboards can leave barely two control rows. Keep the
       // draft and primary action on one row without resizing the underlying PTY.
       // Reserve enough reading space for one full-sized timeline action too.
@@ -3486,7 +3505,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
       final singleRow = _mobile && bounds.maxHeight < 320;
       final tiny = _mobile && bounds.maxHeight < 100;
       final short =
-          bounds.maxHeight <
+          bounds.maxHeight <=
           360 * (_mobile ? 1 : MediaQuery.textScalerOf(context).scale(1));
       final narrow = _mobile || bounds.maxWidth < 600;
       final composer = _composer(
@@ -3531,6 +3550,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                 'approval-${entry.id}',
                 (_) => _journal
                     ? TerminalAiJournalRow(
+                        itemId: 'approval-${entry.id}',
                         icon: Icons.check_circle_outline,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
@@ -3581,7 +3601,12 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
           ),
         );
       }
-      if (c.transcript.isEmpty && c.attachments.isEmpty && !_inlineActivity) {
+      final empty =
+          c.transcript.isEmpty &&
+          c.attachments.isEmpty &&
+          !_inlineActivity &&
+          (widget.commandSession?.blocks.blocks.isEmpty ?? true);
+      if (empty && _useCompactMobile) {
         items.add(
           CommandBlockTimelineItem.content('empty', (_) => _emptyState()),
         );
@@ -3629,7 +3654,10 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                 items[index].builder?.call(context) ?? const SizedBox.shrink(),
           );
       final timeline = _journal
-          ? TerminalAiJournal(child: rawTimeline)
+          ? TerminalAiJournal(
+              lastItemId: items.lastOrNull?.id,
+              child: rawTimeline,
+            )
           : context.usesAppleGroups
           ? Theme(
               data: Theme.of(context).copyWith(
@@ -3719,7 +3747,17 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                                     _replyFocusAllowed = false,
                                 child: KeyedSubtree(
                                   key: ValueKey(_taskId),
-                                  child: _readingColumn(timeline),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      _readingColumn(timeline),
+                                      if (empty && !_useCompactMobile)
+                                        Align(
+                                          alignment: Alignment.bottomCenter,
+                                          child: _readingColumn(_emptyState()),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -3727,7 +3765,10 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                           if (c.historyError != null)
                             _readingColumn(_historyNotice()),
                           if (!compact) _readingColumn(_statusBar(false)),
-                          if (compact && !singleRow && !c.restoredHistory)
+                          if (compact &&
+                              !short &&
+                              !singleRow &&
+                              !c.restoredHistory)
                             _readingColumn(
                               Row(
                                 children: [

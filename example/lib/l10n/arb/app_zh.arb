@@ -117,7 +117,7 @@
   "remoteFallbackFailed": "无法切换到本地快照：{error}",
   "repairTerminalSettings": "修复设置",
   "repairTerminalSettingsTitle": "修复终端设置？",
-  "repairTerminalSettingsDescription": "Trail会先将原始远端文档保存为恢复副本，再补齐当前格式要求的字段并重试启动。Profile 和会话数据不会更改。",
+  "repairTerminalSettingsDescription": "Trail 会先将原始远端文档保存为恢复副本，再补齐当前格式要求的字段并重试启动。Profile 和会话数据不会更改。",
   "repairAndRetry": "修复并重试",
   "terminalSettingsRepairFailed": "无法修复终端设置：{error}",
   "shellLayoutIdle": "Shell 布局当前空闲",
@@ -259,7 +259,7 @@
   "masterKey": "主密钥",
   "appleEncryptionManagedAutomatically": "此 Apple 设备会自动管理加密。",
   "portableMasterKeyDescription": "一个可移植密钥即可在支持的平台上解锁本地、远程和 SSH Profile 加密。",
-  "appleMasterKeyStorageDescription": "Trail会将主密钥存储在 iCloud 钥匙串中并自动请求同步，无需手动输入密钥。",
+  "appleMasterKeyStorageDescription": "Trail 会将主密钥存储在 iCloud 钥匙串中并自动请求同步，无需手动输入密钥。",
   "copyForAnotherDevice": "复制到其他设备",
   "pasteFromAnotherDevice": "从其他设备粘贴",
   "closeSftpPanel": "关闭 SFTP 面板",
@@ -1619,5 +1619,18 @@
   "syncTerminalRepairRequired": "远端终端设置缺少标准字段或包含非标准值。可备份原始版本后修复，再重新同步。",
   "syncRepairTerminal": "备份并修复终端设置",
   "sshPersistentConnection": "客户端不超时",
-  "sshUnlimitedRetries": "不限制"
+  "sshUnlimitedRetries": "不限制",
+  "findSettings": "查找设置",
+  "optionalField": "选填",
+  "cursorShapeBlock": "方块",
+  "cursorShapeUnderline": "下划线",
+  "cursorShapeBar": "竖线",
+  "sshConfigWarningCount": "{count} 条 SSH 配置警告",
+  "@sshConfigWarningCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

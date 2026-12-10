@@ -24,7 +24,7 @@ abstract final class ComposerIcons {
   static const IconData redo = Icons.redo_outlined;
   static const IconData useTerminal = Icons.input_outlined;
   static const IconData accept = Icons.keyboard_return_outlined;
-  static const IconData run = Icons.play_arrow_outlined;
+  static const IconData run = Icons.arrow_upward_outlined;
   static const IconData ready = Icons.check_circle_outline;
   static const IconData sending = Icons.sync_outlined;
   static const IconData running = Icons.hourglass_top_outlined;

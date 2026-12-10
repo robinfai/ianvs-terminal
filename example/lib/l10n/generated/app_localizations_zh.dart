@@ -408,7 +408,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get repairTerminalSettingsDescription =>
-      'Trail会先将原始远端文档保存为恢复副本，再补齐当前格式要求的字段并重试启动。Profile 和会话数据不会更改。';
+      'Trail 会先将原始远端文档保存为恢复副本，再补齐当前格式要求的字段并重试启动。Profile 和会话数据不会更改。';
 
   @override
   String get repairAndRetry => '修复并重试';
@@ -926,7 +926,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appleMasterKeyStorageDescription =>
-      'Trail会将主密钥存储在 iCloud 钥匙串中并自动请求同步，无需手动输入密钥。';
+      'Trail 会将主密钥存储在 iCloud 钥匙串中并自动请求同步，无需手动输入密钥。';
 
   @override
   String get copyForAnotherDevice => '复制到其他设备';
@@ -5561,4 +5561,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sshUnlimitedRetries => '不限制';
+
+  @override
+  String get findSettings => '查找设置';
+
+  @override
+  String get optionalField => '选填';
+
+  @override
+  String get cursorShapeBlock => '方块';
+
+  @override
+  String get cursorShapeUnderline => '下划线';
+
+  @override
+  String get cursorShapeBar => '竖线';
+
+  @override
+  String sshConfigWarningCount(int count) {
+    return '$count 条 SSH 配置警告';
+  }
 }

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:app/features/ai/terminal_ai_message.dart';
 import 'package:app/features/config/local_terminal_config_models.dart';
 import 'package:app/features/config/local_terminal_config_repository.dart';
 import 'package:app/features/preferences/app_preferences_models.dart';
@@ -1881,8 +1880,16 @@ void main() {
       expect(find.byKey(const Key('shell-runtime-error')), findsOneWidget);
       expect(
         find.textContaining('8 bytes in 2 queued writes were not confirmed'),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const Key('shell-runtime-error-details')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('8 bytes in 2 queued writes were not confirmed'),
         findsOneWidget,
       );
+      Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+      await tester.pumpAndSettle();
       expect(find.text('ZMODEM receive completed'), findsNothing);
       expect(
         container.read(sessionControllerProvider).lastError,
@@ -5634,10 +5641,10 @@ void main() {
     expect(fakeBindings.writes, isEmpty);
     expect(
       tester
-          .widget<TerminalCodePreview>(
+          .widget<SelectableText>(
             find.byKey(const Key('paste-confirmation-preview')),
           )
-          .text,
+          .data,
       clipboardText,
     );
     expect(tester.takeException(), isNull);

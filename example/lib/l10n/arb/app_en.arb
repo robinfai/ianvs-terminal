@@ -4399,5 +4399,18 @@
   "syncTerminalRepairRequired": "Remote terminal settings contain missing or nonstandard fields. Back up and repair the original version, then retry sync.",
   "syncRepairTerminal": "Back up and repair terminal settings",
   "sshPersistentConnection": "No client timeout",
-  "sshUnlimitedRetries": "Unlimited"
+  "sshUnlimitedRetries": "Unlimited",
+  "findSettings": "Find settings",
+  "optionalField": "Optional",
+  "cursorShapeBlock": "Block",
+  "cursorShapeUnderline": "Underline",
+  "cursorShapeBar": "Beam",
+  "sshConfigWarningCount": "{count, plural, =1{1 SSH config warning} other{{count} SSH config warnings}}",
+  "@sshConfigWarningCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

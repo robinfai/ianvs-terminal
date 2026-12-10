@@ -92,6 +92,21 @@ void main() {
             find.byKey(const Key('ai-model-search')),
             count > 10 ? findsOneWidget : findsNothing,
           );
+          final dividers = find.byType(Divider);
+          expect(dividers, findsNWidgets(2));
+          final source = find.textContaining(
+            backend == AiBackendKind.acp ? 'ACP ·' : 'LLM API ·',
+          );
+          expect(
+            tester.getBottomLeft(source).dy,
+            lessThan(tester.getTopLeft(dividers.first).dy),
+          );
+          expect(
+            tester.getBottomLeft(dividers.last).dy,
+            lessThanOrEqualTo(
+              tester.getTopLeft(find.byKey(const Key('ai-model-refresh'))).dy,
+            ),
+          );
           if (count > 10) {
             await tester.enterText(
               find.byKey(const Key('ai-model-search')),

@@ -62,13 +62,14 @@ ThemeData buildIanvsTerminalTheme(
     focusRing: design.focus,
     selected: design.selected,
     danger: design.danger,
-    warning: design.warning,
+    warning: brightness == Brightness.light
+        ? const Color(0xFF9A5B00)
+        : design.warning,
     success: design.success,
     dangerContainer: shared.colorScheme.errorContainer,
-    warningContainer: Color.alphaBlend(
-      design.warning.withValues(alpha: .12),
-      design.field,
-    ),
+    warningContainer: brightness == Brightness.light
+        ? const Color(0xFFFFF2D8)
+        : Color.alphaBlend(design.warning.withValues(alpha: .12), design.field),
     successContainer: Color.alphaBlend(
       design.success.withValues(alpha: .12),
       design.field,

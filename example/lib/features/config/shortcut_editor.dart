@@ -388,7 +388,7 @@ class _ShortcutEditorPanelState extends State<ShortcutEditorPanel> {
           buttonKey: const Key('shortcut-editor-restore-all'),
           tone: AppActionTone.ghost,
           size: AppActionSize.compact,
-          icon: Icons.restart_alt_rounded,
+          icon: AppIcons.reset,
           tooltip: context.l10n.restoreAllDefaults,
           onPressed: hasCustomizations
               ? () => widget.onChanged(const LocalTerminalKeybindingsConfig())
@@ -674,7 +674,7 @@ class _ShortcutListHeader extends StatelessWidget {
       color: theme.textSubtle,
       fontWeight: FontWeight.w700,
     );
-    final controlsWidth = 132 + (theme.controls.dense + theme.spacing.xs) * 2;
+    const controlsWidth = 200.0;
     return ColoredBox(
       key: const Key('shortcut-editor-list-header'),
       color: theme.chrome.withValues(alpha: 0.72),
@@ -869,10 +869,11 @@ class _ShortcutActionRow extends StatelessWidget {
                       SizedBox(height: theme.spacing.xs),
                       Text(
                         <String>[
-                          LocalTerminalShortcutFormatter.categoryLabel(
-                            context.l10n,
-                            descriptor.category,
-                          ),
+                          if (binding == null)
+                            LocalTerminalShortcutFormatter.categoryLabel(
+                              context.l10n,
+                              descriptor.category,
+                            ),
                           if (conflicted || customized || binding == null)
                             stateLabel,
                           if (binding != null)
@@ -892,8 +893,7 @@ class _ShortcutActionRow extends StatelessWidget {
                 ),
               ],
             );
-            final controlsWidth =
-                132 + (theme.controls.dense + theme.spacing.xs) * 2;
+            const controlsWidth = 200.0;
             final controls = SizedBox(
               width: controlsWidth,
               child: Row(
@@ -916,9 +916,9 @@ class _ShortcutActionRow extends StatelessWidget {
                       onPressed: onEdit,
                     ),
                   ),
-                  SizedBox(width: theme.spacing.xs),
+                  const SizedBox(width: 4),
                   SizedBox(
-                    width: theme.controls.dense,
+                    width: 30,
                     child: binding == null
                         ? null
                         : AppActionButton(
@@ -927,16 +927,16 @@ class _ShortcutActionRow extends StatelessWidget {
                             ),
                             tone: AppActionTone.ghost,
                             size: AppActionSize.compact,
-                            icon: Icons.link_off_rounded,
+                            icon: Icons.close_rounded,
                             tooltip: context.l10n.disableShortcutFor(
                               actionLabel,
                             ),
                             onPressed: onDisable,
                           ),
                   ),
-                  SizedBox(width: theme.spacing.xs),
+                  const SizedBox(width: 4),
                   SizedBox(
-                    width: theme.controls.dense,
+                    width: 30,
                     child: customized
                         ? AppActionButton(
                             buttonKey: Key(
@@ -944,7 +944,7 @@ class _ShortcutActionRow extends StatelessWidget {
                             ),
                             tone: AppActionTone.ghost,
                             size: AppActionSize.compact,
-                            icon: Icons.restart_alt_rounded,
+                            icon: AppIcons.reset,
                             tooltip: context.l10n.restoreShortcutFor(
                               actionLabel,
                             ),

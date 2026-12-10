@@ -169,22 +169,39 @@ extension _ShellScreenStateProfileActions on _ShellScreenState {
     final animationsEnabled = _useAnimations(
       ref.read(shellAnimationsEnabledProvider),
     );
-    final result = await showModalBottomSheet<NewSessionSelection>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      sheetAnimationStyle: animationsEnabled
-          ? null
-          : AnimationStyle.noAnimation,
-      builder: (context) => NewSessionLauncher(
-        profiles: ref.read(sessionControllerProvider).profiles,
-        localSessionsEnabled: _localSessionsEnabled,
-        customSshProfilesEnabled: _customSshProfilesEnabled,
-        initialConnectionType: initialConnectionType,
-        importOpenSshProfiles: () =>
-            ref.read(sshProfileImportServiceProvider).load(),
-      ),
+    Widget launcher(BuildContext context) => NewSessionLauncher(
+      desktopDialog: !context.usesMobileNavigation,
+      profiles: ref.read(sessionControllerProvider).profiles,
+      localSessionsEnabled: _localSessionsEnabled,
+      customSshProfilesEnabled: _customSshProfilesEnabled,
+      initialConnectionType: initialConnectionType,
+      importOpenSshProfiles: () =>
+          ref.read(sshProfileImportServiceProvider).load(),
     );
+    final result = context.usesMobileNavigation
+        ? await showModalBottomSheet<NewSessionSelection>(
+            context: context,
+            backgroundColor: Colors.transparent,
+            isScrollControlled: true,
+            sheetAnimationStyle: animationsEnabled
+                ? null
+                : AnimationStyle.noAnimation,
+            builder: launcher,
+          )
+        : await showDialog<NewSessionSelection>(
+            context: context,
+            animationStyle: animationsEnabled
+                ? null
+                : AnimationStyle.noAnimation,
+            builder: (context) => Dialog(
+              constraints: const BoxConstraints(maxWidth: 560),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: launcher(context),
+            ),
+          );
     if (!mounted) {
       return;
     }
