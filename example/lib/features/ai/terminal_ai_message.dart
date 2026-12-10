@@ -71,27 +71,38 @@ class TerminalAiMessageFrame extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(isUser ? 30 : 6, 8, 6, 8),
         child: Semantics(
           label: isUser ? (zh ? '你' : 'You') : 'AI',
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isUser
-                  ? Color.alphaBlend(
-                      context.appTheme.accent.withValues(
-                        alpha: Theme.of(context).brightness == Brightness.dark
-                            ? .24
-                            : .08,
-                      ),
-                      context.groupedBackground,
-                    )
-                  : context.groupedSurface,
-              borderRadius: BorderRadius.circular(16),
-              border: isUser
-                  ? Border.all(
-                      color: context.appTheme.accent.withValues(alpha: .35),
-                    )
-                  : null,
+          child: Align(
+            alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: isUser
+                    ? (MediaQuery.sizeOf(context).width * .72).clamp(0.0, 520.0)
+                    : double.infinity,
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isUser
+                      ? Color.alphaBlend(
+                          context.appTheme.accent.withValues(
+                            alpha:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? .24
+                                : .08,
+                          ),
+                          context.groupedBackground,
+                        )
+                      : context.groupedSurface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: isUser
+                      ? Border.all(
+                          color: context.appTheme.accent.withValues(alpha: .35),
+                        )
+                      : null,
+                ),
+                child: child,
+              ),
             ),
-            child: child,
           ),
         ),
       );

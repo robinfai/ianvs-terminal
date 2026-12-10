@@ -51,11 +51,13 @@ class ReplayViewportFit extends StatelessWidget {
     required this.recordedViewportSize,
     required this.child,
     this.contentKey,
+    this.alignment = Alignment.topCenter,
   });
 
   final Size? recordedViewportSize;
   final Widget child;
   final Key? contentKey;
+  final Alignment alignment;
 
   static double scaleFor({
     required Size availableSize,
@@ -104,7 +106,7 @@ class ReplayViewportFit extends StatelessWidget {
           container: true,
           label: 'Replay viewport fit $percentage percent',
           child: Align(
-            alignment: Alignment.topCenter,
+            alignment: alignment,
             child: SizedBox(
               width: displayedSize.width,
               height: displayedSize.height,

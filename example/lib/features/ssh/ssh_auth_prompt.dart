@@ -503,10 +503,11 @@ class _SshAuthenticationPromptDialogState
         ),
       ),
       actions: [
-        TextButton(
+        AppActionButton(
           key: const Key('ssh-auth-cancel'),
+          tone: AppActionTone.secondary,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.cancel),
+          label: context.l10n.cancel,
         ),
         FilledButton(
           key: const Key('ssh-auth-submit'),

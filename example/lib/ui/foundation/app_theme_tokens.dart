@@ -389,6 +389,14 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
   final Color focusRing;
   final Color selected;
   final Color inactiveScrim;
+
+  /// Saturated destructive fill with an AA white foreground in dark themes.
+  Color get destructiveFill => const Color(0xFFC62828);
+  Color get destructiveForeground => const Color(0xFFFFFFFF);
+  Color get disabledActionFill =>
+      Color.alphaBlend(textPrimary.withValues(alpha: .12), panelElevated);
+  Color get disabledActionForeground => textMuted;
+
   final Color danger;
   final Color warning;
   final Color success;

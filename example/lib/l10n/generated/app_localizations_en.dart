@@ -4780,7 +4780,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mobileConnectionHelp =>
-      'Select a server to connect, or add a new connection.';
+      'Add an SSH connection to start using the terminal.';
 
   @override
   String get mobileFontSize => 'Text size';

@@ -129,6 +129,7 @@ class _SavedRecordingsShelf extends StatelessWidget {
         ),
       },
       child: FocusScope(
+        autofocus: !context.usesMobileNavigation,
         child: Semantics(
           container: true,
           explicitChildNodes: true,
@@ -160,7 +161,7 @@ class _SavedRecordingsShelf extends StatelessWidget {
     final mobile = context.usesMobileNavigation;
     final close = IconButton(
       key: const Key('recording-library-close'),
-      autofocus: !mobile,
+      autofocus: false,
       tooltip: mobile ? context.l10n.mobileBack : context.l10n.close,
       onPressed: onClose,
       icon: Icon(
@@ -302,7 +303,10 @@ class _SavedRecordingsShelf extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!mobile && onRecent != null) _recordingButton(context),
+        if (!mobile && onRecent != null) ...[
+          _recordingButton(context),
+          SizedBox(height: palette.spacing.lg),
+        ],
         if (mobile) search,
         Row(
           children: [
@@ -335,7 +339,9 @@ class _SavedRecordingsShelf extends StatelessWidget {
           ? Icons.stop_circle_outlined
           : pendingSave
           ? Icons.save_outlined
-          : Icons.fiber_manual_record_outlined,
+          : Icons.circle,
+      color: !recording && !pendingSave ? palette.danger : null,
+      size: !recording && !pendingSave ? 14 : null,
     ),
     label: Text(
       recording

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../ui/app_ui.dart';
+import '../../ui/components/app_scroll_edge_fade.dart';
 import '../terminal/terminal_viewport_colors.dart';
 import 'profile_models.dart';
 import 'utils/hex_color_utils.dart';
@@ -1870,10 +1871,12 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
                 dirtySummary,
                 if (matchingSections.isNotEmpty) ...[
                   SizedBox(height: theme.spacing.sm),
-                  SingleChildScrollView(
-                    key: const Key('profile-editor-section-nav-scroll'),
-                    scrollDirection: Axis.horizontal,
-                    child: Row(children: children),
+                  AppScrollEdgeFade(
+                    child: SingleChildScrollView(
+                      key: const Key('profile-editor-section-nav-scroll'),
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: children),
+                    ),
                   ),
                 ] else
                   emptyState,
@@ -2374,11 +2377,16 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
                                                         _lineHeightController,
                                                     focusNode:
                                                         _lineHeightFocusNode,
-                                                    decoration:
-                                                        _profileFieldDecoration()
-                                                            .copyWith(
-                                                              suffixText: '×',
-                                                            ),
+                                                    decoration: _profileFieldDecoration()
+                                                        .copyWith(
+                                                          suffixText:
+                                                              Localizations.localeOf(
+                                                                    context,
+                                                                  ).languageCode ==
+                                                                  'zh'
+                                                              ? '倍'
+                                                              : 'x height',
+                                                        ),
                                                     keyboardType:
                                                         const TextInputType.numberWithOptions(
                                                           decimal: true,
@@ -2404,6 +2412,8 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
                                         _fallbackFontsExpanded,
                                       )),
                                       child: ExpansionTile(
+                                        shape: const Border(),
+                                        collapsedShape: const Border(),
                                         key: const Key(
                                           'profile-editor-fallback-fonts-expansion',
                                         ),
@@ -2617,11 +2627,11 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
                                     key: const Key(
                                       'profile-editor-group-selection',
                                     ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
+                                    child: AppGroupedSection(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
                                       children: [
-                                        Divider(height: 1, color: theme.border),
                                         Padding(
                                           padding: EdgeInsets.symmetric(
                                             vertical: theme.spacing.xl,

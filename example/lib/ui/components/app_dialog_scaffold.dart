@@ -193,6 +193,7 @@ class AppDialogScaffold extends StatelessWidget {
 
     Widget contents = Column(
       mainAxisSize: height == null ? MainAxisSize.min : MainAxisSize.max,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Material(
           color: context.usesAppleGroups

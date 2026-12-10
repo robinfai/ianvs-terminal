@@ -122,7 +122,7 @@ class _ConnectedApiSyncPanelState
                 const SizedBox(height: 8),
                 for (final entry in sync.conflicts.entries)
                   Text(
-                    '${_resourceLabel(context, entry.key)}${entry.value.take(6).map((path) => path == '/defaultProfileId' ? l10n.defaultProfile : path).join(', ')}',
+                    '${_resourceLabel(context, entry.key)}${entry.value.take(6).map((path) => _conflictFieldLabel(context, path)).join(', ')}',
                   ),
                 Wrap(
                   spacing: 8,
@@ -152,6 +152,7 @@ class _ConnectedApiSyncPanelState
               SizedBox(height: spacing.md),
               AppActionButton(
                 buttonKey: const Key('api-sync-now'),
+                padding: EdgeInsets.zero,
                 tone: AppActionTone.ghost,
                 icon: _recentSuccess && phase == LocalFirstSyncPhase.idle
                     ? Icons.check_circle_outline
@@ -161,9 +162,7 @@ class _ConnectedApiSyncPanelState
                     : _recentSuccess && phase == LocalFirstSyncPhase.idle
                     ? l10n.syncCompleted
                     : l10n.syncNow,
-                onPressed:
-                    phase == LocalFirstSyncPhase.syncing ||
-                        (sync.enabledButUnavailable && restoreTransport == null)
+                onPressed: phase == LocalFirstSyncPhase.syncing
                     ? null
                     : () async {
                         await sync.retry(restoreTransport: restoreTransport);
@@ -211,5 +210,24 @@ String _failureMessage(BuildContext context, SyncFailure failure) {
     LocalFirstSyncFailureReason.revisionConflict => l10n.syncRevisionFailure,
     LocalFirstSyncFailureReason.localStorage => l10n.syncStorageFailure,
     LocalFirstSyncFailureReason.unavailable => l10n.syncUnavailable,
+  };
+}
+
+String _conflictFieldLabel(BuildContext context, String path) {
+  final l10n = context.l10n;
+  final zh = Localizations.localeOf(context).languageCode == 'zh';
+  final field = path
+      .split('/')
+      .last
+      .replaceAll('~1', '/')
+      .replaceAll('~0', '~');
+  return switch (field) {
+    'name' => zh ? '名称' : 'Name',
+    'host' => l10n.host,
+    'user' => l10n.user,
+    'port' => l10n.port,
+    'shell' => 'Shell',
+    'defaultProfileId' => l10n.defaultProfile,
+    _ => path,
   };
 }

@@ -607,6 +607,8 @@ extension _ShellScreenStateTerminalLayout on _ShellScreenState {
             isActive,
           );
         }
+        final inlineSearch =
+            context.usesMobileNavigation || constraints.maxWidth < 600;
         final dropTarget = _dropTargetForPane(sessionId);
         final compactDisconnected =
             pane.isExited &&
@@ -747,8 +749,15 @@ extension _ShellScreenStateTerminalLayout on _ShellScreenState {
                           // Mobile search owns space above the terminal. Its
                           // measured height also participates in PTY resizing,
                           // so even the first row of a short buffer is visible.
-                          if (showSearch && context.usesMobileNavigation)
-                            buildSearchBar(),
+                          if (showSearch && inlineSearch)
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.usesMobileNavigation
+                                    ? 0
+                                    : 14,
+                              ),
+                              child: buildSearchBar(),
+                            ),
                           if (pane.isExited &&
                               (context.usesMobileNavigation ||
                                   pane.profileSnapshot?.isSsh == true))
@@ -1128,8 +1137,7 @@ extension _ShellScreenStateTerminalLayout on _ShellScreenState {
                                         ),
                                       ),
                                     ?attentionBurst,
-                                    if (showSearch &&
-                                        !context.usesMobileNavigation)
+                                    if (showSearch && !inlineSearch)
                                       Positioned(
                                         top: _ShellScreenState
                                             ._terminalOverlayPadding

@@ -569,7 +569,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     AppNotifications.message(context, message, kind: kind);
   }
 
-  void _showShellPathSnackBar({required String message, required String path}) {
+  void _showShellPathSnackBar({
+    required String message,
+    required String path,
+    AppNoticeKind kind = AppNoticeKind.information,
+  }) {
     if (!mounted) {
       return;
     }
@@ -584,6 +588,10 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
         ),
       ),
       replaceCurrent: true,
+      kind: kind,
+      icon: kind == AppNoticeKind.success
+          ? Icons.check_circle_outline
+          : Icons.info_outline,
     );
   }
 

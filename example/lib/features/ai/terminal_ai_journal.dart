@@ -122,7 +122,7 @@ class TerminalAiJournal extends StatelessWidget {
         lastItemId: lastItemId,
         child: CommandTimelinePresentation(
           flatBlocks: true,
-          padding: const EdgeInsets.only(top: 16, bottom: 20),
+          padding: const EdgeInsets.only(top: 16, right: 12, bottom: 20),
           decorateBlock: (context, item, block) => TerminalAiJournalRow(
             itemId: item.id,
             icon: AppIcons.terminal,
@@ -164,7 +164,7 @@ class TerminalAiJournalRow extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     children: [
       if (connected &&
-          (itemId == null ||
+          (itemId != null &&
               itemId !=
                   context
                       .dependOnInheritedWidgetOfExactType<_JournalTail>()

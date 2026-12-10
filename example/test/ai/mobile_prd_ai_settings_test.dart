@@ -204,7 +204,8 @@ void main() {
         expect(fixture.store.saves, 0);
         fixture.expectNoTaskSent();
 
-        await tester.tap(find.text('Cancel'));
+        expect(find.text('Cancel'), findsNothing);
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         expect(fixture.store.value, isNull);
         expect(tester.takeException(), isNull);
@@ -237,7 +238,8 @@ void main() {
           expect(fixture.discoveries, 0);
           fixture.expectNoTaskSent();
 
-          await tester.tap(find.text('Cancel'));
+          expect(find.text('Cancel'), findsNothing);
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           expect(fixture.store.value, same(savedAcp));
           expect(fixture.settings.configuration, same(savedAcp));

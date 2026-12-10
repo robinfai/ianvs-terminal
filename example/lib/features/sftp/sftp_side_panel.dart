@@ -655,13 +655,13 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
             '$remotePath\n${Localizations.localeOf(context).languageCode == 'zh' ? '如果同名文件已存在，将被替换。' : 'An existing file with this name will be replaced.'}',
           ),
           footer: OverflowBar(
+            alignment: MainAxisAlignment.end,
             spacing: 8,
             children: [
-              TextButton(
+              AppActionButton(
+                tone: AppActionTone.secondary,
                 onPressed: () => Navigator.pop(context, false),
-                child: Text(
-                  MaterialLocalizations.of(context).cancelButtonLabel,
-                ),
+                label: MaterialLocalizations.of(context).cancelButtonLabel,
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
@@ -943,10 +943,12 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
             onChanged: (value) => refresh(() => name = value),
           ),
           footer: OverflowBar(
+            alignment: MainAxisAlignment.end,
             children: [
-              TextButton(
+              AppActionButton(
+                tone: AppActionTone.secondary,
                 onPressed: () => Navigator.pop(dialog),
-                child: Text(context.l10n.cancel),
+                label: context.l10n.cancel,
               ),
               FilledButton(
                 onPressed:
@@ -1090,13 +1092,15 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
               ],
             ),
             footer: OverflowBar(
+              alignment: MainAxisAlignment.end,
               spacing: 8,
               children: [
-                TextButton(
+                AppActionButton(
+                  tone: AppActionTone.secondary,
                   onPressed: submitting
                       ? null
                       : () => Navigator.of(dialogContext).pop(),
-                  child: Text(context.l10n.cancel),
+                  label: context.l10n.cancel,
                 ),
                 FilledButton(
                   key: const Key('sftp-create-directory-confirm'),
@@ -1130,11 +1134,13 @@ class _SftpSidePanelState extends State<SftpSidePanel> {
               : dialogContext.l10n.remoteFileDeletedPermanently,
         ),
         footer: OverflowBar(
+          alignment: MainAxisAlignment.end,
           spacing: 8,
           children: [
-            TextButton(
+            AppActionButton(
+              tone: AppActionTone.secondary,
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(dialogContext.l10n.cancel),
+              label: dialogContext.l10n.cancel,
             ),
             AppActionButton(
               tone: AppActionTone.danger,

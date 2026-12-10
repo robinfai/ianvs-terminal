@@ -779,6 +779,7 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
             _showShellPathSnackBar(
               message: l10n.diagnosticsExported,
               path: directory.path,
+              kind: AppNoticeKind.success,
             );
           }
           return ShellActionBindingResult.completed(

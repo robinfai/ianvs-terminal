@@ -1216,7 +1216,7 @@
   "mobileAdvanced": "高级选项",
   "mobileRestoreSessions": "恢复会话",
   "mobileRestoreSessionsHelp": "下次启动 Trail 时恢复上次的连接。",
-  "mobileConnectionHelp": "选择服务器连接，或添加新的连接。",
+  "mobileConnectionHelp": "添加 SSH 连接以开始使用终端。",
   "mobileFontSize": "文字大小",
   "mobileSavedEmpty": "还没有录制。在终端中开始录制，或从“文件”中打开已有录制。",
   "mobileBack": "返回",

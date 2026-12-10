@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../ui/app_ui.dart';
 import 'ai_purchase_page.dart';
@@ -93,8 +95,12 @@ class _AiUsageSummaryState extends State<AiUsageSummary> {
                       liveRegion: true,
                       child: Text(
                         t(
-                          'No credits available. Buy credits or wait for the daily reset.',
-                          '当前可用额度不足，可购买额度或等待每日额度重置。',
+                          !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+                              ? 'No credits available. Buy credits or wait for the daily reset.'
+                              : 'No credits available. Wait for the daily reset.',
+                          !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+                              ? '当前可用额度不足，可购买额度或等待每日额度重置。'
+                              : '当前可用额度不足，请等待每日额度重置。',
                         ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.error,
@@ -167,6 +173,7 @@ class AiUsagePage extends StatefulWidget {
 }
 
 class _AiUsagePageState extends State<AiUsagePage> with WidgetsBindingObserver {
+  final Set<String> _expandedRecords = {};
   @override
   void initState() {
     super.initState();
@@ -308,6 +315,14 @@ class _AiUsagePageState extends State<AiUsagePage> with WidgetsBindingObserver {
       _ => t('Unknown status', '状态未知'),
     };
     return ExpansionTile(
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      onExpansionChanged: (expanded) => setState(() {
+        if (expanded) {
+          _expandedRecords.add(record.id);
+        } else {
+          _expandedRecords.remove(record.id);
+        }
+      }),
       key: ValueKey(record.id),
       tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -324,7 +339,12 @@ class _AiUsagePageState extends State<AiUsagePage> with WidgetsBindingObserver {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(width: 8),
-          const Icon(Icons.expand_more, size: 18),
+          Icon(
+            _expandedRecords.contains(record.id)
+                ? Icons.expand_less
+                : Icons.expand_more,
+            size: 18,
+          ),
         ],
       ),
       children: [
@@ -334,18 +354,48 @@ class _AiUsagePageState extends State<AiUsagePage> with WidgetsBindingObserver {
           value: '${record.input} / ${record.output} token',
         ),
         _UsageMetric(label: t('Cached', '缓存'), value: '${record.cached} token'),
-        if (pending) Text(t('Final usage is not confirmed.', '最终用量尚未确认。')),
+        if (pending)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              t('Final usage is not confirmed.', '最终用量尚未确认。'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.appTheme.textMuted,
+              ),
+            ),
+          ),
         if (record.priceVersion.isNotEmpty)
           _UsageMetric(
             label: t('Price version', '费率版本'),
             value: record.priceVersion,
           ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SelectableText(
-            '${t('Request ID', '请求编号')}\n${record.id}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+        Row(
+          children: [
+            Expanded(child: Text(t('Request ID', '请求编号'))),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: SelectableText(
+                  record.id,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: t('Copy request ID', '复制请求编号'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: record.id));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(t('Request ID copied', '已复制请求编号'))),
+                  );
+                }
+              },
+              icon: const Icon(Icons.copy_outlined, size: 16),
+            ),
+          ],
         ),
       ],
     );

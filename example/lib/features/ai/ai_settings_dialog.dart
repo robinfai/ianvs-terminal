@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 
+import '../../ui/components/app_action_button.dart';
 import '../../ui/components/app_configuration_field.dart';
 import '../../ui/components/app_dialog_scaffold.dart';
 import '../../ui/components/app_dropdown_form_field.dart';
@@ -550,12 +551,6 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                   )
                 else
                   ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                    ),
                     leading: const Icon(Icons.person_outline),
                     trailing: const Icon(Icons.chevron_right),
                     onTap:
@@ -606,10 +601,13 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
             onPressed: _busy ? null : () => setState(() => _customize = true),
             child: Text(t('Custom connection', '自定义连接')),
           ),
-          TextButton(
-            onPressed: _busy ? null : () => _finish(null),
-            child: Text(t('Cancel', '取消')),
-          ),
+          if (Theme.of(context).platform == TargetPlatform.macOS ||
+              widget.onDone != null)
+            AppActionButton(
+              tone: AppActionTone.secondary,
+              onPressed: _busy ? null : () => _finish(null),
+              label: t('Cancel', '取消'),
+            ),
           FilledButton(
             key: const Key('ai-save-official'),
             onPressed: _busy || !widget.canSave
@@ -862,10 +860,13 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
               : () => _save(remove: true),
           child: Text(t('Use official service', '使用官方服务')),
         ),
-      TextButton(
-        onPressed: _busy ? null : () => _finish(null),
-        child: Text(t('Cancel', '取消')),
-      ),
+      if (Theme.of(context).platform == TargetPlatform.macOS ||
+          widget.onDone != null)
+        AppActionButton(
+          tone: AppActionTone.secondary,
+          onPressed: _busy ? null : () => _finish(null),
+          label: t('Cancel', '取消'),
+        ),
       FilledButton(
         key: const Key('ai-save-settings'),
         onPressed: _loaded && !_busy && !_detecting && widget.canSave
@@ -908,7 +909,11 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          fit: widget.onDone != null ? FlexFit.tight : FlexFit.loose,
+          fit:
+              widget.onDone != null ||
+                  Theme.of(context).platform != TargetPlatform.macOS
+              ? FlexFit.tight
+              : FlexFit.loose,
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),

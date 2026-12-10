@@ -24,3 +24,19 @@ class AppSettingHelp extends StatelessWidget {
     );
   }
 }
+
+/// A field's supplemental action appears before its disclosure indicator.
+class AppFieldAccessory extends InheritedWidget {
+  const AppFieldAccessory({
+    required this.accessory,
+    required super.child,
+    super.key,
+  });
+  final Widget accessory;
+  static Widget? of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AppFieldAccessory>()
+      ?.accessory;
+  @override
+  bool updateShouldNotify(AppFieldAccessory oldWidget) =>
+      accessory != oldWidget.accessory;
+}

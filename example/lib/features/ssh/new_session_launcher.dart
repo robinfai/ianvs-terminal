@@ -22,7 +22,7 @@ InputDecoration _iconlessSshInputDecoration(
   Widget? suffixIcon,
 }) {
   final palette = context.appTheme;
-  final groupedMobile = AppGroupedFormScope.of(context);
+  final groupedMobile = context.usesAppleGroups;
   // InputDecoration's minimum constraint sizes the outer widget, not the
   // painted container. A narrow, invisible prefix applies the same adaptive
   // height as real icons without changing the normal text inset.
@@ -371,14 +371,20 @@ class _SshProfileListState extends State<_SshProfileList> {
     return ListView(
       shrinkWrap: true,
       children: [
-        FilledButton.icon(
-          key: const Key('new-custom-ssh-session'),
-          onPressed: widget.onCreateCustom,
-          icon: const Icon(Icons.add_rounded),
-          label: Text(
-            widget.customSshProfilesEnabled
-                ? context.l10n.newSshConnectionLower
-                : context.l10n.newOneTimeSshConnection,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: FilledButton.icon(
+              key: const Key('new-custom-ssh-session'),
+              onPressed: widget.onCreateCustom,
+              icon: const Icon(Icons.add_rounded),
+              label: Text(
+                widget.customSshProfilesEnabled
+                    ? context.l10n.newSshConnectionLower
+                    : context.l10n.newOneTimeSshConnection,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 10),
@@ -1072,20 +1078,17 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                       ),
                                       SizedBox(height: palette.spacing.lg),
                                     ],
-                                    if (!mobile) ...[
-                                      nameField(),
-                                      SizedBox(height: palette.spacing.lg),
-                                    ],
                                     AppFormGroup(
                                       title: mobile
                                           ? context.l10n.connection
                                           : null,
                                       children: [
+                                        if (!mobile) ...[
+                                          nameField(),
+                                          SizedBox(height: palette.spacing.lg),
+                                        ],
                                         LayoutBuilder(
                                           builder: (context, constraints) {
-                                            final stacked =
-                                                mobile ||
-                                                constraints.maxWidth < 560;
                                             Widget hostField() =>
                                                 AppConfigurationField(
                                                   subtleLabel: true,
@@ -1150,10 +1153,30 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                                 validator: _required,
                                               ),
                                             );
-                                            if (stacked) {
-                                              return Column(
-                                                children: [
-                                                  hostField(),
+                                            return Column(
+                                              children: [
+                                                hostField(),
+                                                if (mobile)
+                                                  const Divider(
+                                                    height: .5,
+                                                    thickness: .5,
+                                                  ),
+                                                SizedBox(
+                                                  height: mobile
+                                                      ? 0
+                                                      : palette.spacing.md,
+                                                ),
+                                                AppConfigurationField(
+                                                  subtleLabel: true,
+                                                  label: context.l10n.user,
+                                                  child: userControl(),
+                                                ),
+                                                ...[
+                                                  if (mobile)
+                                                    const Divider(
+                                                      height: .5,
+                                                      thickness: .5,
+                                                    ),
                                                   SizedBox(
                                                     height: mobile
                                                         ? 0
@@ -1161,53 +1184,10 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                                   ),
                                                   AppConfigurationField(
                                                     subtleLabel: true,
-                                                    label: context.l10n.user,
-                                                    child: userControl(),
+                                                    label: context.l10n.port,
+                                                    child: portControl(),
                                                   ),
-                                                  ...[
-                                                    SizedBox(
-                                                      height: mobile
-                                                          ? 0
-                                                          : palette.spacing.md,
-                                                    ),
-                                                    AppConfigurationField(
-                                                      subtleLabel: true,
-                                                      label: context.l10n.port,
-                                                      child: portControl(),
-                                                    ),
-                                                  ],
                                                 ],
-                                              );
-                                            }
-                                            return Column(
-                                              children: [
-                                                hostField(),
-                                                SizedBox(
-                                                  height: palette.spacing.md,
-                                                ),
-                                                AppConfigurationField(
-                                                  subtleLabel: true,
-                                                  label: context.l10n.user,
-                                                  child: Row(
-                                                    children: [
-                                                      Expanded(
-                                                        child: userControl(),
-                                                      ),
-                                                      const SizedBox(width: 20),
-                                                      Text(
-                                                        context.l10n.port,
-                                                        style: Theme.of(
-                                                          context,
-                                                        ).textTheme.bodyMedium,
-                                                      ),
-                                                      const SizedBox(width: 20),
-                                                      SizedBox(
-                                                        width: 110,
-                                                        child: portControl(),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
                                               ],
                                             );
                                           },

@@ -1,20 +1,5 @@
 part of 'shell_screen.dart';
 
-Widget _buildSheetCloseButton({
-  required String tooltip,
-  required VoidCallback onPressed,
-  Key? buttonKey,
-}) {
-  return AppActionButton(
-    buttonKey: buttonKey,
-    tooltip: tooltip,
-    tone: AppActionTone.ghost,
-    size: AppActionSize.dense,
-    onPressed: onPressed,
-    icon: Icons.close_rounded,
-  );
-}
-
 Widget _buildCompactActionButton({
   required Key key,
   required String tooltip,

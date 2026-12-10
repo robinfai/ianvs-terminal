@@ -1,6 +1,7 @@
 import 'package:ianvs_design/ianvs_design.dart';
 
 import '../foundation/app_theme_tokens.dart';
+import 'app_dropdown_form_field.dart';
 import 'app_grouped_section.dart';
 import 'app_setting_help.dart';
 import 'app_text_form_field.dart';
@@ -40,6 +41,11 @@ class AppConfigurationField extends StatelessWidget {
 
   Widget _control(BuildContext context) => helper == null
       ? _labeledChild
+      : context.usesAppleGroups && child is AppDropdownFormField
+      ? AppFieldAccessory(
+          accessory: AppSettingHelp(message: helper!, label: label),
+          child: _labeledChild,
+        )
       : Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -76,7 +82,7 @@ class AppConfigurationField extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      SizedBox(width: 76, child: Text(label, style: style)),
+                      SizedBox(width: 96, child: Text(label, style: style)),
                       const SizedBox(width: 8),
                       Expanded(child: _control(context)),
                     ],

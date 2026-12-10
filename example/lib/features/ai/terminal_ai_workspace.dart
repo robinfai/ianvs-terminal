@@ -1103,6 +1103,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
       entryId: entry.id,
       isUser: entry.role == 'user',
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (entry.role == 'assistant')
@@ -1268,12 +1269,11 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
             children: [
               Row(
                 children: [
-                  if (context.usesAppleGroups &&
-                      entry.state == AiEntryState.proposed) ...[
+                  if (entry.state == AiEntryState.proposed) ...[
                     Icon(
                       Icons.circle,
                       size: 10,
-                      color: context.groupedPendingColor,
+                      color: context.appTheme.warning,
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -1281,10 +1281,8 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                     child: Text(
                       label,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color:
-                            context.usesAppleGroups &&
-                                entry.state == AiEntryState.proposed
-                            ? context.groupedPendingColor
+                        color: entry.state == AiEntryState.proposed
+                            ? context.appTheme.warning
                             : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1350,7 +1348,8 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  color: context.appTheme.canvas,
+                  border: Border.all(color: context.appTheme.borderStrong),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: SelectableText(
@@ -1555,6 +1554,7 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextField(
                     key: const Key('ai-edit-command'),
@@ -1577,9 +1577,10 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
             ),
           ),
           actions: [
-            TextButton(
+            AppActionButton(
+              tone: AppActionTone.secondary,
               onPressed: () => Navigator.pop(dialogContext),
-              child: Text(t('Cancel', '取消')),
+              label: t('Cancel', '取消'),
             ),
             FilledButton(
               key: const Key('ai-save-edit'),
@@ -2102,9 +2103,10 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
               '${t('Requested: ', '历史目录：')}${wanted.isEmpty ? t('Unknown', '未知') : wanted}\n${t('Current directory: ', '当前停留目录：')}${actual.cwd.isEmpty ? t('Unknown', '无法确认') : actual.cwd}\n${t('Continue here?', '是否在当前目录继续恢复任务？')}',
             ),
             actions: [
-              TextButton(
+              AppActionButton(
+                tone: AppActionTone.secondary,
                 onPressed: () => Navigator.pop(context, false),
-                child: Text(t('Cancel', '取消')),
+                label: t('Cancel', '取消'),
               ),
               FilledButton(
                 onPressed: actual.canRunCommand && actual.cwd.isNotEmpty
@@ -2435,8 +2437,13 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
           if (action == 'pause') c.takeOver();
           if (action == 'resume') unawaited(_resume());
           if (action == 'latest') _showLatest();
+          if (action == 'review-policy') unawaited(_openSettings());
         },
         itemBuilder: (_) => [
+          PopupMenuItem(
+            value: 'review-policy',
+            child: Text(t('Review policy', '审核策略')),
+          ),
           if (includeInlineActions)
             PopupMenuItem(
               key: const Key('ai-new-task'),
@@ -2612,98 +2619,102 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
                         48 +
                         labelWidth(latestLabel) +
                         labelWidth(returnLabel);
-            return Row(
-              children: [
-                if (_inlineActivity) const Spacer(),
-                if (!_inlineActivity) AiRequestIndicator(controller: c),
-                if (!compact && !_inlineActivity)
-                  Expanded(
-                    child: Semantics(
-                      container: true,
-                      liveRegion: true,
-                      label: _announcedStatus,
-                      excludeSemantics: true,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          _status,
-                          key: const Key('ai-task-status'),
-                          maxLines: 2,
-                          style: Theme.of(context).textTheme.bodySmall,
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: _mobile ? 16 : 0),
+              child: Row(
+                children: [
+                  if (_inlineActivity) const Spacer(),
+                  if (!_inlineActivity) AiRequestIndicator(controller: c),
+                  if (compact && !_inlineActivity) const Spacer(),
+                  if (!compact && !_inlineActivity)
+                    Expanded(
+                      child: Semantics(
+                        container: true,
+                        liveRegion: true,
+                        label: _announcedStatus,
+                        excludeSemantics: true,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            _status,
+                            key: const Key('ai-task-status'),
+                            maxLines: 2,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                if (c.busy || c.canApprove)
-                  IconButton(
-                    key: const Key('ai-take-over'),
-                    tooltip: t(
-                      'Pause AI; keep command running',
-                      '暂停 AI，命令继续运行',
-                    ),
-                    onPressed: c.takeOver,
-                    icon: Icon(
-                      Icons.pause_circle_outline,
-                      semanticLabel: t(
+                  if (c.busy || c.canApprove)
+                    IconButton(
+                      key: const Key('ai-take-over'),
+                      tooltip: t(
                         'Pause AI; keep command running',
                         '暂停 AI，命令继续运行',
                       ),
+                      onPressed: c.takeOver,
+                      icon: Icon(
+                        Icons.pause_circle_outline,
+                        semanticLabel: t(
+                          'Pause AI; keep command running',
+                          '暂停 AI，命令继续运行',
+                        ),
+                      ),
+                    ),
+                  if (c.canResume)
+                    IconButton(
+                      key: const Key('ai-resume'),
+                      tooltip: _resumeLabel,
+                      onPressed: _resuming ? null : _resume,
+                      icon: Icon(
+                        Icons.play_arrow_outlined,
+                        semanticLabel: _resumeLabel,
+                      ),
+                    ),
+                  if (!compact && c.canInterrupt)
+                    IconButton(
+                      key: const Key('ai-interrupt-command'),
+                      tooltip: t(
+                        'Interrupt ${c.context?.runningCommand} · Ctrl+C',
+                        '中断 ${c.context?.runningCommand} · Ctrl+C',
+                      ),
+                      onPressed: c.interruptCommand,
+                      icon: Icon(
+                        Icons.stop_circle_outlined,
+                        semanticLabel: t('Interrupt command', '中断命令'),
+                      ),
+                    ),
+                  if (compact &&
+                      (c.canInterrupt ||
+                          _returnOffset != null ||
+                          (_mobile && View.of(context).viewInsets.bottom > 0)))
+                    _taskActions(),
+                  if (!compact && _returnOffset != null)
+                    _navigationAction(
+                      key: const Key('ai-return-reading'),
+                      label: returnLabel,
+                      onPressed: _returnToReading,
+                      icon: Icons.undo,
+                      showLabel: labelReturn,
+                    ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _following,
+                    builder: (_, following, child) =>
+                        _journal &&
+                            following &&
+                            !c.canApprove &&
+                            _returnOffset == null
+                        ? const SizedBox.shrink()
+                        : child!,
+                    child: _navigationAction(
+                      key: const Key('ai-show-latest'),
+                      label: latestLabel,
+                      onPressed: _showLatest,
+                      icon: Icons.arrow_downward_outlined,
+                      showLabel: labelLatest,
                     ),
                   ),
-                if (c.canResume)
-                  IconButton(
-                    key: const Key('ai-resume'),
-                    tooltip: _resumeLabel,
-                    onPressed: _resuming ? null : _resume,
-                    icon: Icon(
-                      Icons.play_arrow_outlined,
-                      semanticLabel: _resumeLabel,
-                    ),
-                  ),
-                if (!compact && c.canInterrupt)
-                  IconButton(
-                    key: const Key('ai-interrupt-command'),
-                    tooltip: t(
-                      'Interrupt ${c.context?.runningCommand} · Ctrl+C',
-                      '中断 ${c.context?.runningCommand} · Ctrl+C',
-                    ),
-                    onPressed: c.interruptCommand,
-                    icon: Icon(
-                      Icons.stop_circle_outlined,
-                      semanticLabel: t('Interrupt command', '中断命令'),
-                    ),
-                  ),
-                if (compact &&
-                    (c.canInterrupt ||
-                        _returnOffset != null ||
-                        (_mobile && View.of(context).viewInsets.bottom > 0)))
-                  _taskActions(),
-                if (!compact && _returnOffset != null)
-                  _navigationAction(
-                    key: const Key('ai-return-reading'),
-                    label: returnLabel,
-                    onPressed: _returnToReading,
-                    icon: Icons.undo,
-                    showLabel: labelReturn,
-                  ),
-                ValueListenableBuilder<bool>(
-                  valueListenable: _following,
-                  builder: (_, following, child) =>
-                      _journal &&
-                          following &&
-                          !c.canApprove &&
-                          _returnOffset == null
-                      ? const SizedBox.shrink()
-                      : child!,
-                  child: _navigationAction(
-                    key: const Key('ai-show-latest'),
-                    label: latestLabel,
-                    onPressed: _showLatest,
-                    icon: Icons.arrow_downward_outlined,
-                    showLabel: labelLatest,
-                  ),
-                ),
-              ],
+                ],
+              ),
             );
           },
         );
@@ -2804,6 +2815,25 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
             decoration: InputDecoration(
               filled: false,
               hoverColor: Colors.transparent,
+              prefixIcon:
+                  _useCompactMobile &&
+                      !_focus.hasFocus &&
+                      _input.text.isEmpty &&
+                      Theme.of(context).platform == TargetPlatform.iOS &&
+                      !c.followUpEnded &&
+                      !c.hasUnresolvedSubmission &&
+                      c.terminalError == null &&
+                      !c.targetChanged
+                  ? Icon(
+                      Icons.mic_none_rounded,
+                      size: 16,
+                      color: context.appTheme.textSubtle,
+                    )
+                  : null,
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 22,
+                minHeight: 20,
+              ),
               hintText:
                   hintText ??
                   (widget.unifiedWorkspace
@@ -3090,7 +3120,12 @@ class _TerminalAiWorkspaceState extends State<TerminalAiWorkspace>
               )
             : FilledButton.styleFrom(
                 minimumSize: Size(44, _journal ? 32 : 44),
-                side: _journal ? BorderSide.none : null,
+                disabledBackgroundColor: context.appTheme.disabledActionFill,
+                disabledForegroundColor:
+                    context.appTheme.disabledActionForeground,
+                side: _journal
+                    ? BorderSide(color: context.appTheme.borderStrong)
+                    : null,
                 shape: _journal
                     ? RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),

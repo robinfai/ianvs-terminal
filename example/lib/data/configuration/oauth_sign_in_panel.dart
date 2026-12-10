@@ -297,6 +297,8 @@ class _OAuthSignInPanelState extends State<OAuthSignInPanel> {
             ),
         ] else if (proof == null || !_needsChoice) ...[
           SignInWithAppleButton(
+            height: 44,
+            borderRadius: const BorderRadius.all(Radius.circular(8)),
             onPressed: () {
               if (!_busy) unawaited(_signIn('apple'));
             },
@@ -307,6 +309,13 @@ class _OAuthSignInPanelState extends State<OAuthSignInPanel> {
           ),
           const SizedBox(height: 12),
           OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              textStyle: const TextStyle(fontSize: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
             onPressed: _busy ? null : () => _signIn('google'),
             child: Text(_text('使用 Google 登录', 'Sign in with Google')),
           ),

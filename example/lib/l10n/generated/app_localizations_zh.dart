@@ -4469,7 +4469,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileRestoreSessionsHelp => '下次启动 Trail 时恢复上次的连接。';
 
   @override
-  String get mobileConnectionHelp => '选择服务器连接，或添加新的连接。';
+  String get mobileConnectionHelp => '添加 SSH 连接以开始使用终端。';
 
   @override
   String get mobileFontSize => '文字大小';
