@@ -122,10 +122,7 @@ class _ShellRuntimeErrorBanner extends StatelessWidget {
                 child: Text(
                   onUseCurrentLayout != null
                       ? context.l10n.layoutRestoreIncomplete
-                      : summary ??
-                            (context.usesMobileNavigation
-                                ? context.l10n.mobileOperationFailed
-                                : message),
+                      : summary ?? context.l10n.mobileOperationFailed,
                   style: Theme.of(
                     context,
                   ).textTheme.bodyMedium?.copyWith(color: palette.textPrimary),
@@ -136,33 +133,30 @@ class _ShellRuntimeErrorBanner extends StatelessWidget {
                   onPressed: onUseCurrentLayout,
                   child: Text(context.l10n.useCurrentLayout),
                 ),
-              if (context.usesMobileNavigation ||
-                  onUseCurrentLayout != null ||
-                  summary != null)
-                IconButton(
-                  key: const Key('shell-runtime-error-details'),
-                  tooltip: context.l10n.mobileErrorDetails,
-                  icon: Icon(
-                    Icons.info_outline_rounded,
-                    semanticLabel: context.l10n.mobileErrorDetails,
-                  ),
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    animationStyle: appDialogAnimation(context),
-                    builder: (context) => AlertDialog(
-                      title: Text(context.l10n.terminalRuntimeError),
-                      content: SingleChildScrollView(
-                        child: SelectableText(message),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(context.l10n.closeDialog),
-                        ),
-                      ],
+              IconButton(
+                key: const Key('shell-runtime-error-details'),
+                tooltip: context.l10n.mobileErrorDetails,
+                icon: Icon(
+                  Icons.info_outline_rounded,
+                  semanticLabel: context.l10n.mobileErrorDetails,
+                ),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  animationStyle: appDialogAnimation(context),
+                  builder: (context) => AlertDialog(
+                    title: Text(context.l10n.terminalRuntimeError),
+                    content: SingleChildScrollView(
+                      child: SelectableText(message),
                     ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(context.l10n.closeDialog),
+                      ),
+                    ],
                   ),
                 ),
+              ),
               _buildCompactActionButton(
                 key: const Key('shell-runtime-error-dismiss'),
                 tooltip: context.l10n.dismissRuntimeError,
@@ -543,7 +537,7 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
         : null;
   }
 
-  static const double _desktopMaxTabWidth = 240;
+  static const double _desktopMaxTabWidth = 320;
   static const double _regularMinTabWidth = 180;
   static const double _compactMinTabWidth = 104;
   static const double _compactTabThreshold = 140;
@@ -2120,20 +2114,23 @@ class _ShellTabOverflowBadgeMarker extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: onPressed,
             child: SizedBox.square(
-              dimension: 10,
+              dimension: 20,
               child: Center(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: palette.warningContainer.withValues(alpha: 0.96),
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(5),
                     border: Border.all(
                       color: palette.warning.withValues(alpha: 0.78),
                     ),
                   ),
-                  child: Icon(
-                    Icons.badge_outlined,
-                    size: 7,
-                    color: palette.warning,
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Icon(
+                      Icons.badge_outlined,
+                      size: 12,
+                      color: palette.warning,
+                    ),
                   ),
                 ),
               ),
@@ -2992,14 +2989,33 @@ class _ShellTabButtonState extends State<_ShellTabButton>
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (!usesPersistentTouchClose &&
-                                    widget.isActive &&
-                                    widget.tab.activePane.terminalMode.notice !=
-                                        null)
-                                  TerminalModeIndicator(
-                                    state: widget.tab.activePane.terminalMode,
-                                    color: tone.primaryText,
-                                    onOpenMenu: widget.onShowContextMenu,
+                                if (!usesPersistentTouchClose)
+                                  SizedBox(
+                                    width: 24,
+                                    child: Center(
+                                      child:
+                                          widget.isActive &&
+                                              widget
+                                                      .tab
+                                                      .activePane
+                                                      .terminalMode
+                                                      .notice !=
+                                                  null
+                                          ? TerminalModeIndicator(
+                                              state: widget
+                                                  .tab
+                                                  .activePane
+                                                  .terminalMode,
+                                              color: tone.primaryText,
+                                              onOpenMenu:
+                                                  widget.onShowContextMenu,
+                                            )
+                                          : Icon(
+                                              AppIcons.terminal,
+                                              size: 14,
+                                              color: tone.mutedText,
+                                            ),
+                                    ),
                                   ),
                                 if (indicatorColor != null) ...[
                                   Tooltip(
@@ -3050,20 +3066,65 @@ class _ShellTabButtonState extends State<_ShellTabButton>
                                     paneSignalInfo != null ||
                                     statusText != null)
                                   Flexible(
-                                    child: ClipRect(
-                                      child: Align(
-                                        alignment:
-                                            AlignmentDirectional.centerStart,
-                                        widthFactor: 1,
-                                        child: OverflowBox(
-                                          alignment:
-                                              AlignmentDirectional.centerStart,
-                                          minWidth: 0,
-                                          maxWidth: double.infinity,
-                                          fit: OverflowBoxFit.deferToChild,
-                                          child: details,
-                                        ),
-                                      ),
+                                    flex: badgeInfos.isNotEmpty ? 3 : 1,
+                                    child: LayoutBuilder(
+                                      builder: (context, bounds) {
+                                        if (badgeInfos.isNotEmpty &&
+                                            bounds.maxWidth < 100) {
+                                          final badge = badgeInfos.first;
+                                          return _ShellTabBadgeChip(
+                                            key: Key(
+                                              'shell-tab-badge-${widget.tab.sessionId}',
+                                            ),
+                                            palette: widget.palette,
+                                            text: badge.text,
+                                            tooltip: _shellTabBadgeTooltip(
+                                              context.l10n,
+                                              widget.tab,
+                                              badge,
+                                              badgeInfos,
+                                              badgeNeedsFocus:
+                                                  !(widget.isActive &&
+                                                      badge.isActivePane),
+                                            ),
+                                            semanticsLabel:
+                                                _shellTabBadgeSemanticsLabel(
+                                                  context.l10n,
+                                                  widget.tab,
+                                                  badge,
+                                                  badgeInfos,
+                                                  badgeNeedsFocus:
+                                                      !(widget.isActive &&
+                                                          badge.isActivePane),
+                                                ),
+                                            onPressed: canActivateBadgePane
+                                                ? () => widget
+                                                      .onActivateBadgePane(
+                                                        badge.sessionId,
+                                                      )
+                                                : null,
+                                            foreground: tone.primaryText,
+                                            background: tone.hoverBackground,
+                                            border: tone.border,
+                                            maxWidth: bounds.maxWidth,
+                                          );
+                                        }
+                                        return ClipRect(
+                                          child: Align(
+                                            alignment: AlignmentDirectional
+                                                .centerStart,
+                                            widthFactor: 1,
+                                            child: OverflowBox(
+                                              alignment: AlignmentDirectional
+                                                  .centerStart,
+                                              minWidth: 0,
+                                              maxWidth: double.infinity,
+                                              fit: OverflowBoxFit.deferToChild,
+                                              child: details,
+                                            ),
+                                          ),
+                                        );
+                                      },
                                     ),
                                   )
                                 else

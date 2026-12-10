@@ -417,6 +417,12 @@ class _NotificationCardState extends State<_NotificationCard> {
                           if (action != null)
                             TextButton(
                               key: action.key,
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                alignment: AlignmentDirectional.centerStart,
+                              ),
                               onPressed: () {
                                 widget.onClose(SnackBarClosedReason.action);
                                 action.onPressed();

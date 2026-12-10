@@ -22,16 +22,19 @@ InputDecoration _iconlessSshInputDecoration(
   Widget? suffixIcon,
 }) {
   final palette = context.appTheme;
+  final groupedMobile = AppGroupedFormScope.of(context);
   // InputDecoration's minimum constraint sizes the outer widget, not the
   // painted container. A narrow, invisible prefix applies the same adaptive
   // height as real icons without changing the normal text inset.
   return InputDecoration(
     hintText: hintText,
-    prefixIcon: const SizedBox.shrink(),
-    prefixIconConstraints: BoxConstraints(
-      minWidth: palette.spacing.xs,
-      minHeight: _sshInputHeight(context),
-    ),
+    prefixIcon: groupedMobile ? null : const SizedBox.shrink(),
+    prefixIconConstraints: groupedMobile
+        ? null
+        : BoxConstraints(
+            minWidth: palette.spacing.xs,
+            minHeight: _sshInputHeight(context),
+          ),
     suffixIcon: suffixIcon,
   );
 }
@@ -89,11 +92,13 @@ class NewSessionLauncher extends StatefulWidget {
     super.key,
     required this.profiles,
     required this.importOpenSshProfiles,
+    this.desktopDialog = false,
     this.customSshProfilesEnabled = true,
     this.localSessionsEnabled = true,
     this.initialConnectionType = terminal.TerminalConnectionType.local,
   });
 
+  final bool desktopDialog;
   final List<TerminalProfile> profiles;
   final Future<SshProfileImportSnapshot> Function() importOpenSshProfiles;
   final bool customSshProfilesEnabled;
@@ -126,7 +131,9 @@ class _NewSessionLauncherState extends State<NewSessionLauncher> {
     return AnimatedPadding(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboardInset),
+      padding: !widget.desktopDialog
+          ? EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboardInset)
+          : EdgeInsets.zero,
       child: Material(
         key: const Key('new-session-launcher'),
         color: palette.overlay,
@@ -467,12 +474,21 @@ class _SshProfileListState extends State<_SshProfileList> {
                     canImport: widget.customSshProfilesEnabled,
                   ),
                 if (imported.warnings.isNotEmpty)
-                  ListTile(
-                    leading: const Icon(Icons.warning_amber_rounded),
-                    title: Text(
-                      '${imported.warnings.length} SSH config warning${imported.warnings.length == 1 ? '' : 's'}',
+                  Material(
+                    color: context.appTheme.warningContainer,
+                    borderRadius: BorderRadius.circular(8),
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.warning_amber_rounded,
+                        color: context.appTheme.warning,
+                      ),
+                      title: Text(
+                        context.l10n.sshConfigWarningCount(
+                          imported.warnings.length,
+                        ),
+                      ),
+                      subtitle: Text(imported.warnings.join('\n')),
                     ),
-                    subtitle: Text(imported.warnings.first),
                   ),
               ],
             );
@@ -846,6 +862,7 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
         container: true,
         explicitChildNodes: true,
         child: TextFormField(
+          textAlignVertical: TextAlignVertical.center,
           key: const Key('ssh-profile-name'),
           controller: _name,
           focusNode: _nameFocus,
@@ -862,6 +879,7 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
       container: true,
       explicitChildNodes: true,
       child: TextFormField(
+        textAlignVertical: TextAlignVertical.center,
         key: const Key('ssh-port'),
         controller: _port,
         focusNode: _portFocus,
@@ -921,7 +939,7 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
             ? EdgeInsets.zero
             : EdgeInsets.all(width < 640 ? 12 : 32),
         shape: mobile ? const RoundedRectangleBorder() : null,
-        backgroundColor: mobile ? context.groupedBackground : null,
+        backgroundColor: mobile ? context.groupedBackground : palette.canvas,
         child: SafeArea(
           top: mobile,
           bottom: mobile,
@@ -1034,1097 +1052,1209 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                             keyboardDismissBehavior:
                                 ScrollViewKeyboardDismissBehavior.onDrag,
                             padding: mobile
-                                ? const EdgeInsets.fromLTRB(20, 20, 20, 20)
+                                ? const EdgeInsets.fromLTRB(20, 20, 20, 32)
                                 : EdgeInsets.only(
                                     right: palette.spacing.md,
                                     bottom: palette.spacing.lg,
                                   ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (!mobile) ...[
-                                  AppSectionHeader(
-                                    title: context.l10n.connection,
-                                  ),
-                                  SizedBox(height: palette.spacing.lg),
-                                ],
-                                if (!mobile) ...[
-                                  nameField(),
-                                  SizedBox(height: palette.spacing.lg),
-                                ],
-                                AppFormGroup(
-                                  title: mobile
-                                      ? context.l10n.connection
-                                      : null,
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: mobile ? 640 : double.infinity,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    LayoutBuilder(
-                                      builder: (context, constraints) {
-                                        final stacked =
-                                            mobile ||
-                                            constraints.maxWidth < 560;
-                                        Widget hostField() =>
-                                            AppConfigurationField(
-                                              subtleLabel: true,
-                                              stackedOnPhone:
-                                                  _host.text.length > 24,
-                                              label: context.l10n.host,
-                                              child: Semantics(
-                                                label: context.l10n.host,
-                                                container: true,
-                                                explicitChildNodes: true,
-                                                child: TextFormField(
-                                                  key: const Key('ssh-host'),
-                                                  controller: _host,
-                                                  focusNode: _hostFocus,
-                                                  keyboardType:
-                                                      TextInputType.url,
-                                                  autocorrect: false,
-                                                  enableSuggestions: false,
-                                                  textInputAction:
-                                                      TextInputAction.next,
-                                                  decoration: InputDecoration(
-                                                    hintText: context
-                                                        .l10n
-                                                        .hostnameOrIp,
-                                                    prefixIcon: mobile
-                                                        ? null
-                                                        : const Icon(
-                                                            AppIcons.server,
+                                    if (!mobile) ...[
+                                      AppSectionHeader(
+                                        title: context.l10n.connection,
+                                      ),
+                                      SizedBox(height: palette.spacing.lg),
+                                    ],
+                                    if (!mobile) ...[
+                                      nameField(),
+                                      SizedBox(height: palette.spacing.lg),
+                                    ],
+                                    AppFormGroup(
+                                      title: mobile
+                                          ? context.l10n.connection
+                                          : null,
+                                      children: [
+                                        LayoutBuilder(
+                                          builder: (context, constraints) {
+                                            final stacked =
+                                                mobile ||
+                                                constraints.maxWidth < 560;
+                                            Widget hostField() =>
+                                                AppConfigurationField(
+                                                  subtleLabel: true,
+                                                  stackedOnPhone: false,
+                                                  label: context.l10n.host,
+                                                  child: Semantics(
+                                                    label: context.l10n.host,
+                                                    container: true,
+                                                    explicitChildNodes: true,
+                                                    child: TextFormField(
+                                                      textAlignVertical:
+                                                          TextAlignVertical
+                                                              .center,
+                                                      key: const Key(
+                                                        'ssh-host',
+                                                      ),
+                                                      controller: _host,
+                                                      focusNode: _hostFocus,
+                                                      keyboardType:
+                                                          TextInputType.url,
+                                                      autocorrect: false,
+                                                      enableSuggestions: false,
+                                                      textInputAction:
+                                                          TextInputAction.next,
+                                                      decoration:
+                                                          InputDecoration(
+                                                            hintText: context
+                                                                .l10n
+                                                                .hostnameOrIp,
+                                                            prefixIcon: mobile
+                                                                ? null
+                                                                : const Icon(
+                                                                    AppIcons
+                                                                        .server,
+                                                                  ),
                                                           ),
+                                                      validator: _required,
+                                                    ),
                                                   ),
-                                                  validator: _required,
-                                                ),
+                                                );
+                                            Widget userControl() => Semantics(
+                                              label: context.l10n.user,
+                                              container: true,
+                                              explicitChildNodes: true,
+                                              child: TextFormField(
+                                                textAlignVertical:
+                                                    TextAlignVertical.center,
+                                                key: const Key('ssh-user'),
+                                                controller: _user,
+                                                focusNode: _userFocus,
+                                                autocorrect: false,
+                                                enableSuggestions: false,
+                                                textInputAction:
+                                                    TextInputAction.next,
+                                                decoration:
+                                                    _iconlessSshInputDecoration(
+                                                      context,
+                                                      hintText: context
+                                                          .l10n
+                                                          .remoteUser,
+                                                    ),
+                                                validator: _required,
                                               ),
                                             );
-                                        Widget userControl() => Semantics(
-                                          label: context.l10n.user,
-                                          container: true,
-                                          explicitChildNodes: true,
-                                          child: TextFormField(
-                                            key: const Key('ssh-user'),
-                                            controller: _user,
-                                            focusNode: _userFocus,
-                                            autocorrect: false,
-                                            enableSuggestions: false,
-                                            textInputAction:
-                                                TextInputAction.next,
-                                            decoration:
-                                                _iconlessSshInputDecoration(
-                                                  context,
-                                                  hintText:
-                                                      context.l10n.remoteUser,
-                                                ),
-                                            validator: _required,
-                                          ),
-                                        );
-                                        if (stacked) {
-                                          return Column(
-                                            children: [
-                                              hostField(),
-                                              SizedBox(
-                                                height: mobile
-                                                    ? 0
-                                                    : palette.spacing.md,
-                                              ),
-                                              AppConfigurationField(
-                                                subtleLabel: true,
-                                                label: context.l10n.user,
-                                                child: userControl(),
-                                              ),
-                                              ...[
+                                            if (stacked) {
+                                              return Column(
+                                                children: [
+                                                  hostField(),
+                                                  SizedBox(
+                                                    height: mobile
+                                                        ? 0
+                                                        : palette.spacing.md,
+                                                  ),
+                                                  AppConfigurationField(
+                                                    subtleLabel: true,
+                                                    label: context.l10n.user,
+                                                    child: userControl(),
+                                                  ),
+                                                  ...[
+                                                    SizedBox(
+                                                      height: mobile
+                                                          ? 0
+                                                          : palette.spacing.md,
+                                                    ),
+                                                    AppConfigurationField(
+                                                      subtleLabel: true,
+                                                      label: context.l10n.port,
+                                                      child: portControl(),
+                                                    ),
+                                                  ],
+                                                ],
+                                              );
+                                            }
+                                            return Column(
+                                              children: [
+                                                hostField(),
                                                 SizedBox(
-                                                  height: mobile
-                                                      ? 0
-                                                      : palette.spacing.md,
+                                                  height: palette.spacing.md,
                                                 ),
                                                 AppConfigurationField(
                                                   subtleLabel: true,
-                                                  label: context.l10n.port,
-                                                  child: portControl(),
+                                                  label: context.l10n.user,
+                                                  child: Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child: userControl(),
+                                                      ),
+                                                      const SizedBox(width: 20),
+                                                      Text(
+                                                        context.l10n.port,
+                                                        style: Theme.of(
+                                                          context,
+                                                        ).textTheme.bodyMedium,
+                                                      ),
+                                                      const SizedBox(width: 20),
+                                                      SizedBox(
+                                                        width: 110,
+                                                        child: portControl(),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                               ],
-                                            ],
-                                          );
-                                        }
-                                        return Column(
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    SizedBox(
+                                      height: mobile ? 24 : palette.spacing.xl,
+                                    ),
+                                    if (!mobile) ...[
+                                      AppSectionHeader(
+                                        title: context.l10n.authentication,
+                                      ),
+                                      SizedBox(height: palette.spacing.lg),
+                                    ],
+                                    AppFormGroup(
+                                      title: mobile
+                                          ? context.l10n.authentication
+                                          : null,
+                                      children: [
+                                        AppConfigurationField(
+                                          subtleLabel: true,
+                                          label: context.l10n.method,
+                                          child: Semantics(
+                                            label: context
+                                                .l10n
+                                                .authenticationMethod,
+                                            button: true,
+                                            child:
+                                                AppDropdownFormField<
+                                                  terminal.TerminalSshAuthMethod
+                                                >(
+                                                  key: const Key(
+                                                    'ssh-auth-method',
+                                                  ),
+                                                  isExpanded: true,
+                                                  initialValue: _auth,
+                                                  decoration:
+                                                      _iconlessSshInputDecoration(
+                                                        context,
+                                                      ),
+                                                  items: [
+                                                    DropdownMenuItem(
+                                                      value: terminal
+                                                          .TerminalSshAuthMethod
+                                                          .auto,
+                                                      child: Text(
+                                                        context
+                                                            .l10n
+                                                            .automaticKeysThenPassword,
+                                                      ),
+                                                    ),
+                                                    DropdownMenuItem(
+                                                      value: terminal
+                                                          .TerminalSshAuthMethod
+                                                          .publicKey,
+                                                      child: Text(
+                                                        context.l10n.privateKey,
+                                                      ),
+                                                    ),
+                                                    DropdownMenuItem(
+                                                      value: terminal
+                                                          .TerminalSshAuthMethod
+                                                          .password,
+                                                      child: Text(
+                                                        context.l10n.password,
+                                                      ),
+                                                    ),
+                                                    DropdownMenuItem(
+                                                      value: terminal
+                                                          .TerminalSshAuthMethod
+                                                          .keyboardInteractive,
+                                                      child: Text(
+                                                        context
+                                                            .l10n
+                                                            .keyboardInteractiveOtp,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                  onChanged: (value) => setState(
+                                                    () {
+                                                      _auth =
+                                                          value ??
+                                                          terminal
+                                                              .TerminalSshAuthMethod
+                                                              .auto;
+                                                    },
+                                                  ),
+                                                ),
+                                          ),
+                                        ),
+                                        if (showsPassword) ...[
+                                          SizedBox(height: palette.spacing.lg),
+                                          AppConfigurationField(
+                                            subtleLabel: true,
+                                            label:
+                                                _auth ==
+                                                    terminal
+                                                        .TerminalSshAuthMethod
+                                                        .password
+                                                ? context.l10n.password
+                                                : context.l10n.passwordFallback,
+                                            helper:
+                                                !mobile &&
+                                                    _auth ==
+                                                        terminal
+                                                            .TerminalSshAuthMethod
+                                                            .auto
+                                                ? context
+                                                      .l10n
+                                                      .passwordFallbackHelp
+                                                : null,
+                                            child: Semantics(
+                                              label: context.l10n.password,
+                                              container: true,
+                                              explicitChildNodes: true,
+                                              obscured: _obscurePassword,
+                                              child: TextFormField(
+                                                textAlignVertical:
+                                                    TextAlignVertical.center,
+                                                key: const Key('ssh-password'),
+                                                onChanged: (_) =>
+                                                    setState(() {}),
+                                                controller: _password,
+                                                focusNode: _passwordFocus,
+                                                obscureText: _obscurePassword,
+                                                enableSuggestions: false,
+                                                autocorrect: false,
+                                                decoration: InputDecoration(
+                                                  hintText: context
+                                                      .l10n
+                                                      .optionalField,
+                                                  prefixIcon: mobile
+                                                      ? null
+                                                      : const Icon(
+                                                          Icons
+                                                              .password_rounded,
+                                                        ),
+                                                  suffixIcon: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      _SecretVisibilityButton(
+                                                        key: const Key(
+                                                          'ssh-password-visibility',
+                                                        ),
+                                                        obscured:
+                                                            _obscurePassword,
+                                                        label: context
+                                                            .l10n
+                                                            .password,
+                                                        onPressed: () =>
+                                                            setState(() {
+                                                              _obscurePassword =
+                                                                  !_obscurePassword;
+                                                            }),
+                                                      ),
+                                                      if (_password
+                                                              .text
+                                                              .isNotEmpty ||
+                                                          (!_clearPassword &&
+                                                              (widget
+                                                                      .initialValue
+                                                                      .connection
+                                                                      .password
+                                                                      ?.isNotEmpty ??
+                                                                  false)))
+                                                        IconButton(
+                                                          key: const Key(
+                                                            'ssh-clear-password',
+                                                          ),
+                                                          tooltip: context
+                                                              .l10n
+                                                              .forgetSavedPassword,
+                                                          padding:
+                                                              EdgeInsets.zero,
+                                                          constraints: BoxConstraints(
+                                                            minWidth:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                            minHeight:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                          ),
+                                                          iconSize: 18,
+                                                          onPressed: () =>
+                                                              setState(() {
+                                                                _password
+                                                                    .clear();
+                                                                _clearPassword =
+                                                                    true;
+                                                              }),
+                                                          icon: const Icon(
+                                                            Icons
+                                                                .delete_outline_rounded,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                validator:
+                                                    _auth ==
+                                                        terminal
+                                                            .TerminalSshAuthMethod
+                                                            .password
+                                                    ? _required
+                                                    : null,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        if (showsPrivateKeys) ...[
+                                          SizedBox(height: palette.spacing.lg),
+                                          AppConfigurationField(
+                                            subtleLabel: true,
+                                            stackedOnPhone: true,
+                                            label: context.l10n.privateKey,
+                                            helper: mobile
+                                                ? null
+                                                : context
+                                                      .l10n
+                                                      .privateKeyDescription,
+                                            child: FormField<List<String>>(
+                                              key: _privateKeyFieldKey,
+                                              initialValue: _privateKeyValues,
+                                              validator: (value) =>
+                                                  _auth ==
+                                                          terminal
+                                                              .TerminalSshAuthMethod
+                                                              .publicKey &&
+                                                      (value == null ||
+                                                          value.isEmpty)
+                                                  ? context
+                                                        .l10n
+                                                        .noPrivateKeySelected
+                                                  : null,
+                                              builder: (field) => Semantics(
+                                                label:
+                                                    context.l10n.privateKeyFile,
+                                                value: _privateKeyDisplayValue,
+                                                child: InputDecorator(
+                                                  key: const Key(
+                                                    'ssh-private-keys',
+                                                  ),
+                                                  decoration: InputDecoration(
+                                                    // The row's actions already provide
+                                                    // the adaptive control height.
+                                                    contentPadding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 12,
+                                                        ),
+                                                    prefixIcon: const Icon(
+                                                      Icons.key_rounded,
+                                                    ),
+                                                    errorText:
+                                                        _privateKeySelectionError ??
+                                                        field.errorText,
+                                                  ),
+                                                  child: Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child: Text(
+                                                          _privateKeyDisplayValue,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style:
+                                                              _privateKeyValues
+                                                                  .isEmpty
+                                                              ? Theme.of(
+                                                                      context,
+                                                                    )
+                                                                    .textTheme
+                                                                    .bodyMedium
+                                                                    ?.copyWith(
+                                                                      color: palette
+                                                                          .textSubtle,
+                                                                    )
+                                                              : null,
+                                                        ),
+                                                      ),
+                                                      SizedBox(
+                                                        width:
+                                                            palette.spacing.sm,
+                                                      ),
+                                                      if (compactPrivateKeyAction)
+                                                        IconButton(
+                                                          key: const Key(
+                                                            'ssh-select-private-key',
+                                                          ),
+                                                          focusNode:
+                                                              _privateKeysFocus,
+                                                          tooltip:
+                                                              _privateKeyValues
+                                                                  .isEmpty
+                                                              ? context
+                                                                    .l10n
+                                                                    .select
+                                                              : context
+                                                                    .l10n
+                                                                    .replace,
+                                                          padding:
+                                                              EdgeInsets.zero,
+                                                          constraints: BoxConstraints(
+                                                            minWidth:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                            minHeight:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                          ),
+                                                          iconSize: 18,
+                                                          onPressed:
+                                                              _selectingPrivateKey
+                                                              ? null
+                                                              : _pickPrivateKey,
+                                                          icon:
+                                                              _selectingPrivateKey
+                                                              ? const SizedBox.square(
+                                                                  dimension: 16,
+                                                                  child: CircularProgressIndicator(
+                                                                    strokeWidth:
+                                                                        2,
+                                                                  ),
+                                                                )
+                                                              : const Icon(
+                                                                  Icons
+                                                                      .folder_open_rounded,
+                                                                ),
+                                                        )
+                                                      else
+                                                        TextButton.icon(
+                                                          key: const Key(
+                                                            'ssh-select-private-key',
+                                                          ),
+                                                          focusNode:
+                                                              _privateKeysFocus,
+                                                          style: TextButton.styleFrom(
+                                                            minimumSize: Size(
+                                                              0,
+                                                              _sshInputHeight(
+                                                                context,
+                                                              ),
+                                                            ),
+                                                            padding:
+                                                                const EdgeInsets.symmetric(
+                                                                  horizontal: 8,
+                                                                ),
+                                                            iconSize: 18,
+                                                            tapTargetSize:
+                                                                MaterialTapTargetSize
+                                                                    .shrinkWrap,
+                                                          ),
+                                                          onPressed:
+                                                              _selectingPrivateKey
+                                                              ? null
+                                                              : _pickPrivateKey,
+                                                          icon:
+                                                              _selectingPrivateKey
+                                                              ? const SizedBox.square(
+                                                                  dimension: 16,
+                                                                  child: CircularProgressIndicator(
+                                                                    strokeWidth:
+                                                                        2,
+                                                                  ),
+                                                                )
+                                                              : const Icon(
+                                                                  Icons
+                                                                      .folder_open_rounded,
+                                                                ),
+                                                          label: Text(
+                                                            _privateKeyValues
+                                                                    .isEmpty
+                                                                ? context
+                                                                      .l10n
+                                                                      .select
+                                                                : context
+                                                                      .l10n
+                                                                      .replace,
+                                                          ),
+                                                        ),
+                                                      if (_privateKeyValues
+                                                          .isNotEmpty)
+                                                        IconButton(
+                                                          key: const Key(
+                                                            'ssh-clear-private-key',
+                                                          ),
+                                                          tooltip: context
+                                                              .l10n
+                                                              .forgetSavedPrivateKey,
+                                                          padding:
+                                                              EdgeInsets.zero,
+                                                          constraints: BoxConstraints(
+                                                            minWidth:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                            minHeight:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                          ),
+                                                          iconSize: 18,
+                                                          onPressed:
+                                                              _forgetPrivateKey,
+                                                          icon: const Icon(
+                                                            Icons
+                                                                .delete_outline_rounded,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          SizedBox(height: palette.spacing.lg),
+                                          AppConfigurationField(
+                                            subtleLabel: true,
+                                            label: context
+                                                .l10n
+                                                .privateKeyPassphrase,
+                                            helper: mobile
+                                                ? null
+                                                : context
+                                                      .l10n
+                                                      .privateKeyPassphraseHelp,
+                                            child: Semantics(
+                                              label: context
+                                                  .l10n
+                                                  .privateKeyPassphrase,
+                                              container: true,
+                                              explicitChildNodes: true,
+                                              obscured:
+                                                  _obscurePrivateKeyPassphrase,
+                                              child: TextFormField(
+                                                textAlignVertical:
+                                                    TextAlignVertical.center,
+                                                key: const Key(
+                                                  'ssh-key-passphrase',
+                                                ),
+                                                onChanged: (_) =>
+                                                    setState(() {}),
+                                                controller:
+                                                    _privateKeyPassphrase,
+                                                obscureText:
+                                                    _obscurePrivateKeyPassphrase,
+                                                enableSuggestions: false,
+                                                autocorrect: false,
+                                                decoration: _iconlessSshInputDecoration(
+                                                  context,
+                                                  hintText: context
+                                                      .l10n
+                                                      .optionalField,
+                                                  suffixIcon: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      _SecretVisibilityButton(
+                                                        key: const Key(
+                                                          'ssh-key-passphrase-visibility',
+                                                        ),
+                                                        obscured:
+                                                            _obscurePrivateKeyPassphrase,
+                                                        label: context
+                                                            .l10n
+                                                            .privateKeyPassphrase,
+                                                        onPressed: () => setState(() {
+                                                          _obscurePrivateKeyPassphrase =
+                                                              !_obscurePrivateKeyPassphrase;
+                                                        }),
+                                                      ),
+                                                      if (_privateKeyPassphrase
+                                                              .text
+                                                              .isNotEmpty ||
+                                                          (!_clearPrivateKeyPassphrase &&
+                                                              (widget
+                                                                      .initialValue
+                                                                      .connection
+                                                                      .privateKeyPassphrase
+                                                                      ?.isNotEmpty ??
+                                                                  false)))
+                                                        IconButton(
+                                                          key: const Key(
+                                                            'ssh-clear-key-passphrase',
+                                                          ),
+                                                          tooltip: context
+                                                              .l10n
+                                                              .forgetSavedKeyPassphrase,
+                                                          padding:
+                                                              EdgeInsets.zero,
+                                                          constraints: BoxConstraints(
+                                                            minWidth:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                            minHeight:
+                                                                _sshInputHeight(
+                                                                  context,
+                                                                ),
+                                                          ),
+                                                          iconSize: 18,
+                                                          onPressed: () => setState(() {
+                                                            _privateKeyPassphrase
+                                                                .clear();
+                                                            _clearPrivateKeyPassphrase =
+                                                                true;
+                                                          }),
+                                                          icon: const Icon(
+                                                            Icons
+                                                                .delete_outline_rounded,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        if (_auth ==
+                                            terminal
+                                                .TerminalSshAuthMethod
+                                                .keyboardInteractive) ...[
+                                          SizedBox(height: palette.spacing.lg),
+                                          AppPanel(
+                                            tone: AppPanelTone.selected,
+                                            padding: EdgeInsets.all(
+                                              palette.spacing.lg,
+                                            ),
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Icon(
+                                                  Icons
+                                                      .chat_bubble_outline_outlined,
+                                                  size: 18,
+                                                  color: palette.accent,
+                                                ),
+                                                SizedBox(
+                                                  width: palette.spacing.md,
+                                                ),
+                                                Expanded(
+                                                  child: Text(
+                                                    context
+                                                        .l10n
+                                                        .keyboardInteractiveHelp,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                        SizedBox(height: palette.spacing.lg),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 24),
+                                    ExpansionTile(
+                                      key: const Key('ssh-more-settings'),
+                                      backgroundColor: mobile
+                                          ? context.groupedSurface
+                                          : null,
+                                      collapsedBackgroundColor: mobile
+                                          ? context.groupedSurface
+                                          : null,
+                                      shape: mobile
+                                          ? RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    palette.radius.md,
+                                                  ),
+                                            )
+                                          : null,
+                                      collapsedShape: mobile
+                                          ? RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    palette.radius.md,
+                                                  ),
+                                            )
+                                          : null,
+                                      controller: _advancedController,
+                                      initiallyExpanded: _showAdvanced,
+                                      onExpansionChanged: (value) =>
+                                          _showAdvanced = value,
+                                      title: Wrap(
+                                        key: const Key(
+                                          'ssh-more-settings-toggle',
+                                        ),
+                                        alignment: WrapAlignment.spaceBetween,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        spacing: 12,
+                                        children: [
+                                          Text(
+                                            mobile
+                                                ? context
+                                                      .l10n
+                                                      .mobileMoreConnectionSettings
+                                                : context
+                                                      .l10n
+                                                      .hostVerificationAdvanced,
+                                          ),
+                                        ],
+                                      ),
+                                      subtitle: mobile
+                                          ? null
+                                          : Text(
+                                              context
+                                                  .l10n
+                                                  .hostVerificationAdvancedDescription,
+                                            ),
+                                      tilePadding: mobile
+                                          ? const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                            )
+                                          : EdgeInsets.zero,
+                                      childrenPadding: mobile
+                                          ? const EdgeInsets.all(12)
+                                          : EdgeInsets.zero,
+                                      children: [
+                                        AppFormGroup(
                                           children: [
-                                            hostField(),
+                                            if (mobile) ...[
+                                              nameField(),
+                                              const SizedBox(height: 12),
+
+                                              const SizedBox(height: 20),
+                                            ],
+                                            AppConfigurationField(
+                                              subtleLabel: true,
+                                              label: context.l10n.sshAutoInject,
+                                              child: AppDropdownFormField<String>(
+                                                key: const Key(
+                                                  'ssh-auto-inject',
+                                                ),
+                                                initialValue:
+                                                    _sshAutoInject == null
+                                                    ? 'inherit'
+                                                    : (_sshAutoInject!
+                                                          ? 'on'
+                                                          : 'off'),
+                                                isExpanded: true,
+                                                items: [
+                                                  DropdownMenuItem(
+                                                    value: 'inherit',
+                                                    child: Text(
+                                                      context
+                                                          .l10n
+                                                          .sshInjectionInherit,
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'on',
+                                                    child: Text(
+                                                      context
+                                                          .l10n
+                                                          .sshInjectionOn,
+                                                    ),
+                                                  ),
+                                                  DropdownMenuItem(
+                                                    value: 'off',
+                                                    child: Text(
+                                                      context
+                                                          .l10n
+                                                          .sshInjectionOff,
+                                                    ),
+                                                  ),
+                                                ],
+                                                onChanged: (value) => setState(
+                                                  () => _sshAutoInject =
+                                                      switch (value) {
+                                                        'on' => true,
+                                                        'off' => false,
+                                                        _ => null,
+                                                      },
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 20),
+                                            AppConfigurationField(
+                                              subtleLabel: true,
+                                              label: context.l10n.hostKeyPolicy,
+                                              child:
+                                                  AppDropdownFormField<
+                                                    terminal.TerminalSshHostKeyPolicy
+                                                  >(
+                                                    key: const Key(
+                                                      'ssh-host-key-policy',
+                                                    ),
+                                                    isExpanded: true,
+                                                    initialValue:
+                                                        _hostKeyPolicy,
+                                                    decoration:
+                                                        _iconlessSshInputDecoration(
+                                                          context,
+                                                        ),
+                                                    items: [
+                                                      DropdownMenuItem(
+                                                        value: terminal
+                                                            .TerminalSshHostKeyPolicy
+                                                            .acceptNew,
+                                                        child: Text(
+                                                          context
+                                                              .l10n
+                                                              .acceptNewHostsRecommended,
+                                                        ),
+                                                      ),
+                                                      DropdownMenuItem(
+                                                        value: terminal
+                                                            .TerminalSshHostKeyPolicy
+                                                            .strict,
+                                                        child: Text(
+                                                          context
+                                                              .l10n
+                                                              .askBeforeTrusting,
+                                                        ),
+                                                      ),
+                                                      DropdownMenuItem(
+                                                        value: terminal
+                                                            .TerminalSshHostKeyPolicy
+                                                            .insecure,
+                                                        child: Text(
+                                                          context
+                                                              .l10n
+                                                              .doNotVerifyUnsafe,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                    onChanged: (value) =>
+                                                        setState(() {
+                                                          _hostKeyPolicy =
+                                                              value ??
+                                                              terminal
+                                                                  .TerminalSshHostKeyPolicy
+                                                                  .acceptNew;
+                                                        }),
+                                                  ),
+                                            ),
                                             SizedBox(
                                               height: palette.spacing.md,
                                             ),
                                             AppConfigurationField(
                                               subtleLabel: true,
-                                              label: context.l10n.user,
-                                              child: Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: userControl(),
-                                                  ),
-                                                  const SizedBox(width: 20),
-                                                  Text(
-                                                    context.l10n.port,
-                                                    style: Theme.of(
-                                                      context,
-                                                    ).textTheme.bodyMedium,
-                                                  ),
-                                                  const SizedBox(width: 20),
-                                                  SizedBox(
-                                                    width: 110,
-                                                    child: portControl(),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(
-                                  height: mobile ? 24 : palette.spacing.xl,
-                                ),
-                                if (!mobile) ...[
-                                  AppSectionHeader(
-                                    title: context.l10n.authentication,
-                                  ),
-                                  SizedBox(height: palette.spacing.lg),
-                                ],
-                                AppFormGroup(
-                                  title: mobile
-                                      ? context.l10n.authentication
-                                      : null,
-                                  children: [
-                                    AppConfigurationField(
-                                      subtleLabel: true,
-                                      label: context.l10n.method,
-                                      child: Semantics(
-                                        label:
-                                            context.l10n.authenticationMethod,
-                                        button: true,
-                                        child:
-                                            AppDropdownFormField<
-                                              terminal.TerminalSshAuthMethod
-                                            >(
-                                              key: const Key('ssh-auth-method'),
-                                              isExpanded: true,
-                                              initialValue: _auth,
-                                              decoration:
-                                                  _iconlessSshInputDecoration(
-                                                    context,
-                                                  ),
-                                              items: [
-                                                DropdownMenuItem(
-                                                  value: terminal
-                                                      .TerminalSshAuthMethod
-                                                      .auto,
-                                                  child: Text(
-                                                    context
-                                                        .l10n
-                                                        .automaticKeysThenPassword,
-                                                  ),
-                                                ),
-                                                DropdownMenuItem(
-                                                  value: terminal
-                                                      .TerminalSshAuthMethod
-                                                      .publicKey,
-                                                  child: Text(
-                                                    context.l10n.privateKey,
-                                                  ),
-                                                ),
-                                                DropdownMenuItem(
-                                                  value: terminal
-                                                      .TerminalSshAuthMethod
-                                                      .password,
-                                                  child: Text(
-                                                    context.l10n.password,
-                                                  ),
-                                                ),
-                                                DropdownMenuItem(
-                                                  value: terminal
-                                                      .TerminalSshAuthMethod
-                                                      .keyboardInteractive,
-                                                  child: Text(
-                                                    context
-                                                        .l10n
-                                                        .keyboardInteractiveOtp,
-                                                  ),
-                                                ),
-                                              ],
-                                              onChanged: (value) => setState(
-                                                () {
-                                                  _auth =
-                                                      value ??
-                                                      terminal
-                                                          .TerminalSshAuthMethod
-                                                          .auto;
-                                                },
-                                              ),
-                                            ),
-                                      ),
-                                    ),
-                                    if (showsPassword) ...[
-                                      SizedBox(height: palette.spacing.lg),
-                                      AppConfigurationField(
-                                        subtleLabel: true,
-                                        label:
-                                            _auth ==
-                                                terminal
-                                                    .TerminalSshAuthMethod
-                                                    .password
-                                            ? context.l10n.password
-                                            : context.l10n.passwordFallback,
-                                        helper:
-                                            !mobile &&
-                                                _auth ==
-                                                    terminal
-                                                        .TerminalSshAuthMethod
-                                                        .auto
-                                            ? context.l10n.passwordFallbackHelp
-                                            : null,
-                                        child: Semantics(
-                                          label: context.l10n.password,
-                                          container: true,
-                                          explicitChildNodes: true,
-                                          obscured: _obscurePassword,
-                                          child: TextFormField(
-                                            key: const Key('ssh-password'),
-                                            controller: _password,
-                                            focusNode: _passwordFocus,
-                                            obscureText: _obscurePassword,
-                                            enableSuggestions: false,
-                                            autocorrect: false,
-                                            decoration: InputDecoration(
-                                              prefixIcon: mobile
-                                                  ? null
-                                                  : const Icon(
-                                                      Icons.password_rounded,
-                                                    ),
-                                              suffixIcon: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  _SecretVisibilityButton(
-                                                    key: const Key(
-                                                      'ssh-password-visibility',
-                                                    ),
-                                                    obscured: _obscurePassword,
-                                                    label:
-                                                        context.l10n.password,
-                                                    onPressed: () =>
-                                                        setState(() {
-                                                          _obscurePassword =
-                                                              !_obscurePassword;
-                                                        }),
-                                                  ),
-                                                  if (!mobile ||
-                                                      _password
-                                                          .text
-                                                          .isNotEmpty ||
-                                                      (!_clearPassword &&
-                                                          (widget
-                                                                  .initialValue
-                                                                  .connection
-                                                                  .password
-                                                                  ?.isNotEmpty ??
-                                                              false)))
-                                                    IconButton(
-                                                      key: const Key(
-                                                        'ssh-clear-password',
-                                                      ),
-                                                      tooltip: context
-                                                          .l10n
-                                                          .forgetSavedPassword,
-                                                      padding: EdgeInsets.zero,
-                                                      constraints:
-                                                          BoxConstraints(
-                                                            minWidth:
-                                                                _sshInputHeight(
-                                                                  context,
-                                                                ),
-                                                            minHeight:
-                                                                _sshInputHeight(
-                                                                  context,
-                                                                ),
-                                                          ),
-                                                      iconSize: 18,
-                                                      onPressed: () => setState(
-                                                        () {
-                                                          _password.clear();
-                                                          _clearPassword = true;
-                                                        },
-                                                      ),
-                                                      icon: const Icon(
-                                                        Icons
-                                                            .delete_outline_rounded,
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
-                                            validator:
-                                                _auth ==
-                                                    terminal
-                                                        .TerminalSshAuthMethod
-                                                        .password
-                                                ? _required
-                                                : null,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                    if (showsPrivateKeys) ...[
-                                      SizedBox(height: palette.spacing.lg),
-                                      AppConfigurationField(
-                                        subtleLabel: true,
-                                        stackedOnPhone: true,
-                                        label: context.l10n.privateKey,
-                                        helper: mobile
-                                            ? null
-                                            : context
+                                              label: context
                                                   .l10n
-                                                  .privateKeyDescription,
-                                        child: FormField<List<String>>(
-                                          key: _privateKeyFieldKey,
-                                          initialValue: _privateKeyValues,
-                                          validator: (value) =>
-                                              _auth ==
-                                                      terminal
-                                                          .TerminalSshAuthMethod
-                                                          .publicKey &&
-                                                  (value == null ||
-                                                      value.isEmpty)
-                                              ? context
-                                                    .l10n
-                                                    .noPrivateKeySelected
-                                              : null,
-                                          builder: (field) => Semantics(
-                                            label: context.l10n.privateKeyFile,
-                                            value: _privateKeyDisplayValue,
-                                            child: InputDecorator(
-                                              key: const Key(
-                                                'ssh-private-keys',
-                                              ),
-                                              decoration: InputDecoration(
-                                                // The row's actions already provide
-                                                // the adaptive control height.
-                                                contentPadding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                    ),
-                                                prefixIcon: const Icon(
-                                                  Icons.key_rounded,
-                                                ),
-                                                errorText:
-                                                    _privateKeySelectionError ??
-                                                    field.errorText,
-                                              ),
-                                              child: Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: Text(
-                                                      _privateKeyDisplayValue,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style:
-                                                          _privateKeyValues
-                                                              .isEmpty
-                                                          ? Theme.of(context)
-                                                                .textTheme
-                                                                .bodyMedium
-                                                                ?.copyWith(
-                                                                  color: palette
-                                                                      .textSubtle,
-                                                                )
-                                                          : null,
-                                                    ),
-                                                  ),
-                                                  SizedBox(
-                                                    width: palette.spacing.sm,
-                                                  ),
-                                                  if (compactPrivateKeyAction)
-                                                    IconButton(
-                                                      key: const Key(
-                                                        'ssh-select-private-key',
-                                                      ),
-                                                      focusNode:
-                                                          _privateKeysFocus,
-                                                      tooltip:
-                                                          _privateKeyValues
-                                                              .isEmpty
-                                                          ? context.l10n.select
-                                                          : context
-                                                                .l10n
-                                                                .replace,
-                                                      padding: EdgeInsets.zero,
-                                                      constraints:
-                                                          BoxConstraints(
-                                                            minWidth:
-                                                                _sshInputHeight(
-                                                                  context,
-                                                                ),
-                                                            minHeight:
-                                                                _sshInputHeight(
-                                                                  context,
-                                                                ),
-                                                          ),
-                                                      iconSize: 18,
-                                                      onPressed:
-                                                          _selectingPrivateKey
-                                                          ? null
-                                                          : _pickPrivateKey,
-                                                      icon: _selectingPrivateKey
-                                                          ? const SizedBox.square(
-                                                              dimension: 16,
-                                                              child:
-                                                                  CircularProgressIndicator(
-                                                                    strokeWidth:
-                                                                        2,
-                                                                  ),
-                                                            )
-                                                          : const Icon(
-                                                              Icons
-                                                                  .folder_open_rounded,
-                                                            ),
-                                                    )
-                                                  else
-                                                    TextButton.icon(
-                                                      key: const Key(
-                                                        'ssh-select-private-key',
-                                                      ),
-                                                      focusNode:
-                                                          _privateKeysFocus,
-                                                      style: TextButton.styleFrom(
-                                                        minimumSize: Size(
-                                                          0,
-                                                          _sshInputHeight(
-                                                            context,
-                                                          ),
-                                                        ),
-                                                        padding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 8,
-                                                            ),
-                                                        iconSize: 18,
-                                                        tapTargetSize:
-                                                            MaterialTapTargetSize
-                                                                .shrinkWrap,
-                                                      ),
-                                                      onPressed:
-                                                          _selectingPrivateKey
-                                                          ? null
-                                                          : _pickPrivateKey,
-                                                      icon: _selectingPrivateKey
-                                                          ? const SizedBox.square(
-                                                              dimension: 16,
-                                                              child:
-                                                                  CircularProgressIndicator(
-                                                                    strokeWidth:
-                                                                        2,
-                                                                  ),
-                                                            )
-                                                          : const Icon(
-                                                              Icons
-                                                                  .folder_open_rounded,
-                                                            ),
-                                                      label: Text(
-                                                        _privateKeyValues
-                                                                .isEmpty
-                                                            ? context
-                                                                  .l10n
-                                                                  .select
-                                                            : context
-                                                                  .l10n
-                                                                  .replace,
-                                                      ),
-                                                    ),
-                                                  if (_privateKeyValues
-                                                      .isNotEmpty)
-                                                    IconButton(
-                                                      key: const Key(
-                                                        'ssh-clear-private-key',
-                                                      ),
-                                                      tooltip: context
-                                                          .l10n
-                                                          .forgetSavedPrivateKey,
-                                                      padding: EdgeInsets.zero,
-                                                      constraints:
-                                                          BoxConstraints(
-                                                            minWidth:
-                                                                _sshInputHeight(
-                                                                  context,
-                                                                ),
-                                                            minHeight:
-                                                                _sshInputHeight(
-                                                                  context,
-                                                                ),
-                                                          ),
-                                                      iconSize: 18,
-                                                      onPressed:
-                                                          _forgetPrivateKey,
-                                                      icon: const Icon(
-                                                        Icons
-                                                            .delete_outline_rounded,
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      SizedBox(height: palette.spacing.lg),
-                                      AppConfigurationField(
-                                        subtleLabel: true,
-                                        label:
-                                            context.l10n.privateKeyPassphrase,
-                                        helper: mobile
-                                            ? null
-                                            : context
-                                                  .l10n
-                                                  .privateKeyPassphraseHelp,
-                                        child: Semantics(
-                                          label:
-                                              context.l10n.privateKeyPassphrase,
-                                          container: true,
-                                          explicitChildNodes: true,
-                                          obscured:
-                                              _obscurePrivateKeyPassphrase,
-                                          child: TextFormField(
-                                            key: const Key(
-                                              'ssh-key-passphrase',
-                                            ),
-                                            controller: _privateKeyPassphrase,
-                                            obscureText:
-                                                _obscurePrivateKeyPassphrase,
-                                            enableSuggestions: false,
-                                            autocorrect: false,
-                                            decoration: _iconlessSshInputDecoration(
-                                              context,
-                                              suffixIcon: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  _SecretVisibilityButton(
-                                                    key: const Key(
-                                                      'ssh-key-passphrase-visibility',
-                                                    ),
-                                                    obscured:
-                                                        _obscurePrivateKeyPassphrase,
-                                                    label: context
-                                                        .l10n
-                                                        .privateKeyPassphrase,
-                                                    onPressed: () => setState(() {
-                                                      _obscurePrivateKeyPassphrase =
-                                                          !_obscurePrivateKeyPassphrase;
-                                                    }),
-                                                  ),
-                                                  IconButton(
-                                                    key: const Key(
-                                                      'ssh-clear-key-passphrase',
-                                                    ),
-                                                    tooltip: context
-                                                        .l10n
-                                                        .forgetSavedKeyPassphrase,
-                                                    padding: EdgeInsets.zero,
-                                                    constraints: BoxConstraints(
-                                                      minWidth: _sshInputHeight(
-                                                        context,
-                                                      ),
-                                                      minHeight:
-                                                          _sshInputHeight(
-                                                            context,
-                                                          ),
-                                                    ),
-                                                    iconSize: 18,
-                                                    onPressed: () => setState(() {
-                                                      _privateKeyPassphrase
-                                                          .clear();
-                                                      _clearPrivateKeyPassphrase =
-                                                          true;
-                                                    }),
-                                                    icon: const Icon(
-                                                      Icons
-                                                          .delete_outline_rounded,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                    if (_auth ==
-                                        terminal
-                                            .TerminalSshAuthMethod
-                                            .keyboardInteractive) ...[
-                                      SizedBox(height: palette.spacing.lg),
-                                      AppPanel(
-                                        tone: AppPanelTone.selected,
-                                        padding: EdgeInsets.all(
-                                          palette.spacing.lg,
-                                        ),
-                                        child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Icon(
-                                              Icons
-                                                  .chat_bubble_outline_outlined,
-                                              size: 18,
-                                              color: palette.accent,
-                                            ),
-                                            SizedBox(width: palette.spacing.md),
-                                            Expanded(
-                                              child: Text(
-                                                context
-                                                    .l10n
-                                                    .keyboardInteractiveHelp,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                    SizedBox(height: palette.spacing.lg),
-                                  ],
-                                ),
-                                const SizedBox(height: 24),
-                                ExpansionTile(
-                                  key: const Key('ssh-more-settings'),
-                                  backgroundColor: mobile
-                                      ? context.groupedSurface
-                                      : null,
-                                  collapsedBackgroundColor: mobile
-                                      ? context.groupedSurface
-                                      : null,
-                                  shape: mobile
-                                      ? RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            palette.radius.md,
-                                          ),
-                                        )
-                                      : null,
-                                  collapsedShape: mobile
-                                      ? RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            palette.radius.md,
-                                          ),
-                                        )
-                                      : null,
-                                  controller: _advancedController,
-                                  initiallyExpanded: _showAdvanced,
-                                  onExpansionChanged: (value) =>
-                                      _showAdvanced = value,
-                                  title: Wrap(
-                                    key: const Key('ssh-more-settings-toggle'),
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    spacing: 12,
-                                    children: [
-                                      Text(
-                                        mobile
-                                            ? context
-                                                  .l10n
-                                                  .mobileMoreConnectionSettings
-                                            : context
-                                                  .l10n
-                                                  .hostVerificationAdvanced,
-                                      ),
-                                      if (mobile)
-                                        Text(
-                                          '${context.l10n.port} ${_port.text.trim()}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: palette.textSubtle,
-                                              ),
-                                        ),
-                                    ],
-                                  ),
-                                  subtitle: mobile
-                                      ? null
-                                      : Text(
-                                          context
-                                              .l10n
-                                              .hostVerificationAdvancedDescription,
-                                        ),
-                                  tilePadding: mobile
-                                      ? const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        )
-                                      : EdgeInsets.zero,
-                                  childrenPadding: mobile
-                                      ? const EdgeInsets.all(12)
-                                      : EdgeInsets.zero,
-                                  children: [
-                                    AppFormGroup(
-                                      children: [
-                                        if (mobile) ...[
-                                          nameField(),
-                                          const SizedBox(height: 12),
-
-                                          const SizedBox(height: 20),
-                                        ],
-                                        AppConfigurationField(
-                                          subtleLabel: true,
-                                          label: context.l10n.sshAutoInject,
-                                          child: AppDropdownFormField<String>(
-                                            key: const Key('ssh-auto-inject'),
-                                            initialValue: _sshAutoInject == null
-                                                ? 'inherit'
-                                                : (_sshAutoInject!
-                                                      ? 'on'
-                                                      : 'off'),
-                                            isExpanded: true,
-                                            items: [
-                                              DropdownMenuItem(
-                                                value: 'inherit',
-                                                child: Text(
-                                                  context
-                                                      .l10n
-                                                      .sshInjectionInherit,
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'on',
-                                                child: Text(
-                                                  context.l10n.sshInjectionOn,
-                                                ),
-                                              ),
-                                              DropdownMenuItem(
-                                                value: 'off',
-                                                child: Text(
-                                                  context.l10n.sshInjectionOff,
-                                                ),
-                                              ),
-                                            ],
-                                            onChanged: (value) => setState(
-                                              () => _sshAutoInject =
-                                                  switch (value) {
-                                                    'on' => true,
-                                                    'off' => false,
-                                                    _ => null,
-                                                  },
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 20),
-                                        AppConfigurationField(
-                                          subtleLabel: true,
-                                          label: context.l10n.hostKeyPolicy,
-                                          child:
-                                              AppDropdownFormField<
-                                                terminal.TerminalSshHostKeyPolicy
-                                              >(
+                                                  .knownHostsFileOptional,
+                                              child: TextFormField(
+                                                textAlignVertical:
+                                                    TextAlignVertical.center,
                                                 key: const Key(
-                                                  'ssh-host-key-policy',
+                                                  'ssh-known-hosts-file',
                                                 ),
-                                                isExpanded: true,
-                                                initialValue: _hostKeyPolicy,
+                                                controller: _knownHostsFile,
                                                 decoration:
                                                     _iconlessSshInputDecoration(
                                                       context,
                                                     ),
-                                                items: [
-                                                  DropdownMenuItem(
-                                                    value: terminal
-                                                        .TerminalSshHostKeyPolicy
-                                                        .acceptNew,
-                                                    child: Text(
+                                              ),
+                                            ),
+                                            SizedBox(
+                                              height: palette.spacing.md,
+                                            ),
+                                            _SshConnectionTimingFields(
+                                              connectTimeout: _connectTimeout,
+                                              keepalive: _keepalive,
+                                              keepaliveCount: _keepaliveCount,
+                                              connectTimeoutFocus:
+                                                  _connectTimeoutFocus,
+                                              keepaliveFocus: _keepaliveFocus,
+                                              keepaliveCountFocus:
+                                                  _keepaliveCountFocus,
+                                              validator: _boundedInteger,
+                                            ),
+                                            SizedBox(
+                                              height: palette.spacing.md,
+                                            ),
+                                            AppConfigurationField(
+                                              subtleLabel: true,
+                                              label: context
+                                                  .l10n
+                                                  .proxyCommandOptional,
+                                              child: TextFormField(
+                                                textAlignVertical:
+                                                    TextAlignVertical.center,
+                                                key: const Key(
+                                                  'ssh-proxy-command',
+                                                ),
+                                                controller: _proxyCommand,
+                                                decoration:
+                                                    _iconlessSshInputDecoration(
+                                                      context,
+                                                    ),
+                                              ),
+                                            ),
+                                            SizedBox(
+                                              height: palette.spacing.md,
+                                            ),
+                                            AppConfigurationField(
+                                              subtleLabel: true,
+                                              label: context
+                                                  .l10n
+                                                  .proxyJumpOptional,
+                                              helper:
+                                                  context.l10n.proxyJumpHelp,
+                                              child: TextFormField(
+                                                textAlignVertical:
+                                                    TextAlignVertical.center,
+                                                key: const Key(
+                                                  'ssh-proxy-jump',
+                                                ),
+                                                controller: _proxyJump,
+                                                focusNode: _proxyJumpFocus,
+                                                decoration:
+                                                    _iconlessSshInputDecoration(
+                                                      context,
+                                                    ),
+                                                validator: (value) {
+                                                  if ((value ?? '')
+                                                      .trim()
+                                                      .isEmpty) {
+                                                    return null;
+                                                  }
+                                                  try {
+                                                    parseSshProxyJumpProfiles(
+                                                      value ?? '',
+                                                    );
+                                                    return null;
+                                                  } on FormatException catch (
+                                                    error
+                                                  ) {
+                                                    return error.message;
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                            SizedBox(
+                                              height: palette.spacing.md,
+                                            ),
+                                            AppConfigurationField(
+                                              subtleLabel: true,
+                                              label: context.l10n.portForwards,
+                                              helper:
+                                                  context.l10n.portForwardsHelp,
+                                              child: TextFormField(
+                                                textAlignVertical:
+                                                    TextAlignVertical.center,
+                                                key: const Key(
+                                                  'ssh-port-forwards',
+                                                ),
+                                                controller: _portForwards,
+                                                focusNode: _portForwardsFocus,
+                                                minLines: 2,
+                                                maxLines: 5,
+                                                decoration:
+                                                    _iconlessSshInputDecoration(
+                                                      context,
+                                                    ),
+                                                validator: (value) {
+                                                  try {
+                                                    parseSshPortForwards(
+                                                      value ?? '',
+                                                    );
+                                                    return null;
+                                                  } on FormatException catch (
+                                                    error
+                                                  ) {
+                                                    return error.message;
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                            SwitchListTile(
+                                              key: const Key(
+                                                'ssh-agent-forwarding',
+                                              ),
+                                              contentPadding: EdgeInsets.zero,
+                                              value: _agentForwarding,
+                                              title: Text(
+                                                context.l10n.forwardSshAgent,
+                                              ),
+                                              subtitle:
+                                                  context.usesMobileNavigation &&
+                                                      !_agentForwarding
+                                                  ? null
+                                                  : Text(
                                                       context
                                                           .l10n
-                                                          .acceptNewHostsRecommended,
+                                                          .agentSocketHelp,
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .bodySmall
+                                                          ?.copyWith(
+                                                            color: palette
+                                                                .textSubtle,
+                                                          ),
                                                     ),
+                                              onChanged: (value) => setState(
+                                                () => _agentForwarding = value,
+                                              ),
+                                            ),
+                                            if (_agentForwarding)
+                                              AppConfigurationField(
+                                                subtleLabel: true,
+                                                label: context
+                                                    .l10n
+                                                    .agentSocketOptional,
+                                                child: TextFormField(
+                                                  textAlignVertical:
+                                                      TextAlignVertical.center,
+                                                  key: const Key(
+                                                    'ssh-agent-socket',
                                                   ),
-                                                  DropdownMenuItem(
-                                                    value: terminal
-                                                        .TerminalSshHostKeyPolicy
-                                                        .strict,
-                                                    child: Text(
+                                                  controller: _agentSocket,
+                                                  decoration:
+                                                      _iconlessSshInputDecoration(
+                                                        context,
+                                                      ),
+                                                ),
+                                              ),
+                                            SwitchListTile(
+                                              key: const Key(
+                                                'ssh-x11-forwarding',
+                                              ),
+                                              contentPadding: EdgeInsets.zero,
+                                              value: _x11Forwarding,
+                                              title: Text(
+                                                context.l10n.forwardX11,
+                                              ),
+                                              subtitle:
+                                                  context.usesMobileNavigation &&
+                                                      !_x11Forwarding
+                                                  ? null
+                                                  : Text(
                                                       context
                                                           .l10n
-                                                          .askBeforeTrusting,
+                                                          .x11ForwardingHelp,
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .bodySmall
+                                                          ?.copyWith(
+                                                            color: palette
+                                                                .textSubtle,
+                                                          ),
                                                     ),
+                                              onChanged: (value) => setState(
+                                                () => _x11Forwarding = value,
+                                              ),
+                                            ),
+                                            if (_x11Forwarding) ...[
+                                              AppConfigurationField(
+                                                subtleLabel: true,
+                                                label:
+                                                    context.l10n.localX11Target,
+                                                child: TextFormField(
+                                                  textAlignVertical:
+                                                      TextAlignVertical.center,
+                                                  key: const Key(
+                                                    'ssh-x11-target',
                                                   ),
-                                                  DropdownMenuItem(
-                                                    value: terminal
-                                                        .TerminalSshHostKeyPolicy
-                                                        .insecure,
-                                                    child: Text(
-                                                      context
-                                                          .l10n
-                                                          .doNotVerifyUnsafe,
-                                                    ),
-                                                  ),
-                                                ],
-                                                onChanged: (value) => setState(
-                                                  () {
-                                                    _hostKeyPolicy =
-                                                        value ??
-                                                        terminal
-                                                            .TerminalSshHostKeyPolicy
-                                                            .acceptNew;
+                                                  controller: _x11Target,
+                                                  focusNode: _x11TargetFocus,
+                                                  decoration:
+                                                      _iconlessSshInputDecoration(
+                                                        context,
+                                                      ),
+                                                  validator: (value) {
+                                                    if (!_x11Forwarding) {
+                                                      return null;
+                                                    }
+                                                    if ((value ?? '')
+                                                        .trim()
+                                                        .isEmpty) {
+                                                      return null;
+                                                    }
+                                                    try {
+                                                      parseSshForwardEndpoint(
+                                                        value ?? '',
+                                                      );
+                                                      return null;
+                                                    } on FormatException catch (
+                                                      error
+                                                    ) {
+                                                      return error.message;
+                                                    }
                                                   },
                                                 ),
                                               ),
-                                        ),
-                                        SizedBox(height: palette.spacing.md),
-                                        AppConfigurationField(
-                                          subtleLabel: true,
-                                          label: context
-                                              .l10n
-                                              .knownHostsFileOptional,
-                                          child: TextFormField(
-                                            key: const Key(
-                                              'ssh-known-hosts-file',
-                                            ),
-                                            controller: _knownHostsFile,
-                                            decoration:
-                                                _iconlessSshInputDecoration(
-                                                  context,
-                                                ),
-                                          ),
-                                        ),
-                                        SizedBox(height: palette.spacing.md),
-                                        _SshConnectionTimingFields(
-                                          connectTimeout: _connectTimeout,
-                                          keepalive: _keepalive,
-                                          keepaliveCount: _keepaliveCount,
-                                          connectTimeoutFocus:
-                                              _connectTimeoutFocus,
-                                          keepaliveFocus: _keepaliveFocus,
-                                          keepaliveCountFocus:
-                                              _keepaliveCountFocus,
-                                          validator: _boundedInteger,
-                                        ),
-                                        SizedBox(height: palette.spacing.md),
-                                        AppConfigurationField(
-                                          subtleLabel: true,
-                                          label:
-                                              context.l10n.proxyCommandOptional,
-                                          child: TextFormField(
-                                            key: const Key('ssh-proxy-command'),
-                                            controller: _proxyCommand,
-                                            decoration:
-                                                _iconlessSshInputDecoration(
-                                                  context,
-                                                ),
-                                          ),
-                                        ),
-                                        SizedBox(height: palette.spacing.md),
-                                        AppConfigurationField(
-                                          subtleLabel: true,
-                                          label: context.l10n.proxyJumpOptional,
-                                          helper: context.l10n.proxyJumpHelp,
-                                          child: TextFormField(
-                                            key: const Key('ssh-proxy-jump'),
-                                            controller: _proxyJump,
-                                            focusNode: _proxyJumpFocus,
-                                            decoration:
-                                                _iconlessSshInputDecoration(
-                                                  context,
-                                                ),
-                                            validator: (value) {
-                                              if ((value ?? '')
-                                                  .trim()
-                                                  .isEmpty) {
-                                                return null;
-                                              }
-                                              try {
-                                                parseSshProxyJumpProfiles(
-                                                  value ?? '',
-                                                );
-                                                return null;
-                                              } on FormatException catch (
-                                                error
-                                              ) {
-                                                return error.message;
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                        SizedBox(height: palette.spacing.md),
-                                        AppConfigurationField(
-                                          subtleLabel: true,
-                                          label: context.l10n.portForwards,
-                                          helper: context.l10n.portForwardsHelp,
-                                          child: TextFormField(
-                                            key: const Key('ssh-port-forwards'),
-                                            controller: _portForwards,
-                                            focusNode: _portForwardsFocus,
-                                            minLines: 2,
-                                            maxLines: 5,
-                                            decoration:
-                                                _iconlessSshInputDecoration(
-                                                  context,
-                                                ),
-                                            validator: (value) {
-                                              try {
-                                                parseSshPortForwards(
-                                                  value ?? '',
-                                                );
-                                                return null;
-                                              } on FormatException catch (
-                                                error
-                                              ) {
-                                                return error.message;
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                        SwitchListTile(
-                                          key: const Key(
-                                            'ssh-agent-forwarding',
-                                          ),
-                                          contentPadding: EdgeInsets.zero,
-                                          value: _agentForwarding,
-                                          title: Text(
-                                            context.l10n.forwardSshAgent,
-                                          ),
-                                          subtitle:
-                                              context.usesMobileNavigation &&
-                                                  !_agentForwarding
-                                              ? null
-                                              : Text(
-                                                  context.l10n.agentSocketHelp,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .bodySmall
-                                                      ?.copyWith(
-                                                        color:
-                                                            palette.textSubtle,
-                                                      ),
-                                                ),
-                                          onChanged: (value) => setState(
-                                            () => _agentForwarding = value,
-                                          ),
-                                        ),
-                                        if (_agentForwarding)
-                                          AppConfigurationField(
-                                            subtleLabel: true,
-                                            label: context
-                                                .l10n
-                                                .agentSocketOptional,
-                                            child: TextFormField(
-                                              key: const Key(
-                                                'ssh-agent-socket',
+                                              SizedBox(
+                                                height: palette.spacing.md,
                                               ),
-                                              controller: _agentSocket,
-                                              decoration:
-                                                  _iconlessSshInputDecoration(
-                                                    context,
+                                              AppConfigurationField(
+                                                subtleLabel: true,
+                                                label: context
+                                                    .l10n
+                                                    .x11AuthenticationCookie,
+                                                helper: context
+                                                    .l10n
+                                                    .x11CookieRequired,
+                                                child: TextFormField(
+                                                  textAlignVertical:
+                                                      TextAlignVertical.center,
+                                                  key: const Key(
+                                                    'ssh-x11-cookie',
                                                   ),
-                                            ),
-                                          ),
-                                        SwitchListTile(
-                                          key: const Key('ssh-x11-forwarding'),
-                                          contentPadding: EdgeInsets.zero,
-                                          value: _x11Forwarding,
-                                          title: Text(context.l10n.forwardX11),
-                                          subtitle:
-                                              context.usesMobileNavigation &&
-                                                  !_x11Forwarding
-                                              ? null
-                                              : Text(
-                                                  context
-                                                      .l10n
-                                                      .x11ForwardingHelp,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .bodySmall
-                                                      ?.copyWith(
-                                                        color:
-                                                            palette.textSubtle,
-                                                      ),
-                                                ),
-                                          onChanged: (value) => setState(
-                                            () => _x11Forwarding = value,
-                                          ),
-                                        ),
-                                        if (_x11Forwarding) ...[
-                                          AppConfigurationField(
-                                            subtleLabel: true,
-                                            label: context.l10n.localX11Target,
-                                            child: TextFormField(
-                                              key: const Key('ssh-x11-target'),
-                                              controller: _x11Target,
-                                              focusNode: _x11TargetFocus,
-                                              decoration:
-                                                  _iconlessSshInputDecoration(
+                                                  controller: _x11Cookie,
+                                                  focusNode: _x11CookieFocus,
+                                                  obscureText:
+                                                      _obscureX11Cookie,
+                                                  enableSuggestions: false,
+                                                  autocorrect: false,
+                                                  decoration: _iconlessSshInputDecoration(
                                                     context,
-                                                  ),
-                                              validator: (value) {
-                                                if (!_x11Forwarding) {
-                                                  return null;
-                                                }
-                                                if ((value ?? '')
-                                                    .trim()
-                                                    .isEmpty) {
-                                                  return null;
-                                                }
-                                                try {
-                                                  parseSshForwardEndpoint(
-                                                    value ?? '',
-                                                  );
-                                                  return null;
-                                                } on FormatException catch (
-                                                  error
-                                                ) {
-                                                  return error.message;
-                                                }
-                                              },
-                                            ),
-                                          ),
-                                          SizedBox(height: palette.spacing.md),
-                                          AppConfigurationField(
-                                            subtleLabel: true,
-                                            label: context
-                                                .l10n
-                                                .x11AuthenticationCookie,
-                                            helper:
-                                                context.l10n.x11CookieRequired,
-                                            child: TextFormField(
-                                              key: const Key('ssh-x11-cookie'),
-                                              controller: _x11Cookie,
-                                              focusNode: _x11CookieFocus,
-                                              obscureText: _obscureX11Cookie,
-                                              enableSuggestions: false,
-                                              autocorrect: false,
-                                              decoration: _iconlessSshInputDecoration(
-                                                context,
-                                                suffixIcon: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    _SecretVisibilityButton(
-                                                      key: const Key(
-                                                        'ssh-x11-cookie-visibility',
-                                                      ),
-                                                      obscured:
-                                                          _obscureX11Cookie,
-                                                      label: context
-                                                          .l10n
-                                                          .x11AuthenticationCookie,
-                                                      onPressed: () => setState(
-                                                        () {
-                                                          _obscureX11Cookie =
-                                                              !_obscureX11Cookie;
-                                                        },
-                                                      ),
-                                                    ),
-                                                    IconButton(
-                                                      key: const Key(
-                                                        'ssh-clear-x11-cookie',
-                                                      ),
-                                                      tooltip: context
-                                                          .l10n
-                                                          .forgetSavedX11Cookie,
-                                                      padding: EdgeInsets.zero,
-                                                      constraints:
-                                                          BoxConstraints(
+                                                    suffixIcon: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        _SecretVisibilityButton(
+                                                          key: const Key(
+                                                            'ssh-x11-cookie-visibility',
+                                                          ),
+                                                          obscured:
+                                                              _obscureX11Cookie,
+                                                          label: context
+                                                              .l10n
+                                                              .x11AuthenticationCookie,
+                                                          onPressed: () =>
+                                                              setState(() {
+                                                                _obscureX11Cookie =
+                                                                    !_obscureX11Cookie;
+                                                              }),
+                                                        ),
+                                                        IconButton(
+                                                          key: const Key(
+                                                            'ssh-clear-x11-cookie',
+                                                          ),
+                                                          tooltip: context
+                                                              .l10n
+                                                              .forgetSavedX11Cookie,
+                                                          padding:
+                                                              EdgeInsets.zero,
+                                                          constraints: BoxConstraints(
                                                             minWidth:
                                                                 _sshInputHeight(
                                                                   context,
@@ -2134,67 +2264,71 @@ class _SshProfileEditorDialogState extends State<SshProfileEditorDialog>
                                                                   context,
                                                                 ),
                                                           ),
-                                                      iconSize: 18,
-                                                      onPressed: () => setState(
-                                                        () {
-                                                          _x11Cookie.clear();
-                                                          _clearX11AuthCookie =
-                                                              true;
-                                                        },
-                                                      ),
-                                                      icon: const Icon(
-                                                        Icons
-                                                            .delete_outline_rounded,
-                                                      ),
+                                                          iconSize: 18,
+                                                          onPressed: () =>
+                                                              setState(() {
+                                                                _x11Cookie
+                                                                    .clear();
+                                                                _clearX11AuthCookie =
+                                                                    true;
+                                                              }),
+                                                          icon: const Icon(
+                                                            Icons
+                                                                .delete_outline_rounded,
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
-                                                  ],
+                                                  ),
+                                                  validator: (value) {
+                                                    if (!_x11Forwarding) {
+                                                      return null;
+                                                    }
+                                                    final cookie = (value ?? '')
+                                                        .trim();
+                                                    if (!RegExp(
+                                                      r'^[0-9A-Fa-f]{32}$',
+                                                    ).hasMatch(cookie)) {
+                                                      return 'Enter exactly 32 hexadecimal characters';
+                                                    }
+                                                    return null;
+                                                  },
                                                 ),
                                               ),
-                                              validator: (value) {
-                                                if (!_x11Forwarding) {
-                                                  return null;
-                                                }
-                                                final cookie = (value ?? '')
-                                                    .trim();
-                                                if (!RegExp(
-                                                  r'^[0-9A-Fa-f]{32}$',
-                                                ).hasMatch(cookie)) {
-                                                  return 'Enter exactly 32 hexadecimal characters';
-                                                }
-                                                return null;
-                                              },
-                                            ),
-                                          ),
-                                        ],
+                                            ],
+                                          ],
+                                        ),
                                       ],
                                     ),
+                                    if (!mobile &&
+                                        widget.allowSaveChoice &&
+                                        scrollsSaveChoice) ...[
+                                      SizedBox(height: palette.spacing.lg),
+                                      const Divider(),
+                                      saveChoice(),
+                                    ],
+                                    if (mobile) ...[
+                                      if (widget.allowSaveChoice) ...[
+                                        const SizedBox(height: 24),
+                                        AppGroupedSection(
+                                          children: [saveChoice()],
+                                        ),
+                                      ],
+                                      if (_name.text.trim().isEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          context.l10n.mobileHostAsName,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodySmall,
+                                        ),
+                                      ],
+                                      const SizedBox(height: 24),
+                                      mobileSubmit(),
+                                    ],
                                   ],
                                 ),
-                                if (!mobile &&
-                                    widget.allowSaveChoice &&
-                                    scrollsSaveChoice) ...[
-                                  SizedBox(height: palette.spacing.lg),
-                                  const Divider(),
-                                  saveChoice(),
-                                ],
-                                if (mobile) ...[
-                                  if (widget.allowSaveChoice) ...[
-                                    const SizedBox(height: 24),
-                                    AppGroupedSection(children: [saveChoice()]),
-                                  ],
-                                  if (_name.text.trim().isEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      context.l10n.mobileHostAsName,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  ],
-                                  const SizedBox(height: 24),
-                                  mobileSubmit(),
-                                ],
-                              ],
+                              ),
                             ),
                           ),
                         ),

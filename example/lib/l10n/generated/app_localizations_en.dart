@@ -5954,4 +5954,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sshUnlimitedRetries => 'Unlimited';
+
+  @override
+  String get findSettings => 'Find settings';
+
+  @override
+  String get optionalField => 'Optional';
+
+  @override
+  String get cursorShapeBlock => 'Block';
+
+  @override
+  String get cursorShapeUnderline => 'Underline';
+
+  @override
+  String get cursorShapeBar => 'Beam';
+
+  @override
+  String sshConfigWarningCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count SSH config warnings',
+      one: '1 SSH config warning',
+    );
+    return '$_temp0';
+  }
 }

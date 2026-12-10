@@ -140,16 +140,19 @@ class _MobileSessionListState extends State<MobileSessionList> {
               ),
               SizedBox(width: spacing.xs),
               Flexible(
-                child: Tooltip(
-                  message: canClear
-                      ? context.l10n.mobileSessionsClearDisconnected
-                      : context.l10n.mobileSessionReferencedByAi,
-                  child: TextButton(
-                    key: const Key('mobile-sessions-clear-disconnected'),
-                    onPressed: canClear ? widget.onClearDisconnected : null,
-                    child: Text(
-                      context.l10n.mobileSessionsClearDisconnected,
-                      textAlign: TextAlign.center,
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Tooltip(
+                    message: canClear
+                        ? context.l10n.mobileSessionsClearDisconnected
+                        : context.l10n.mobileSessionReferencedByAi,
+                    child: TextButton(
+                      key: const Key('mobile-sessions-clear-disconnected'),
+                      onPressed: canClear ? widget.onClearDisconnected : null,
+                      child: Text(
+                        context.l10n.mobileSessionsClearDisconnected,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                 ),
@@ -327,6 +330,9 @@ class _SessionRow extends StatelessWidget {
                       TextButton.icon(
                         key: Key('mobile-session-disconnect-${pane.sessionId}'),
                         onPressed: protected ? null : onDisconnect,
+                        style: TextButton.styleFrom(
+                          foregroundColor: tokens.danger,
+                        ),
                         icon: const Icon(Icons.link_off_rounded),
                         label: Text(context.l10n.mobileSessionDisconnect),
                       ),

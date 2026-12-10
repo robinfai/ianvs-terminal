@@ -2462,47 +2462,53 @@ class _ProfileEditorDialogState extends State<ProfileEditorDialog> {
                                   children: [
                                     _ProfileLabeledControl(
                                       label: context.l10n.cursorShape,
-                                      child:
-                                          AppDropdownFormField<
-                                            TerminalCursorShape
-                                          >(
-                                            key: const Key(
-                                              'profile-editor-cursor-shape',
-                                            ),
-                                            initialValue: _cursorShape,
-                                            isExpanded: true,
-                                            iconSize: 18,
-                                            menuMaxHeight: 240,
-                                            borderRadius: BorderRadius.circular(
-                                              theme.radius.md,
-                                            ),
-                                            decoration:
-                                                _profileFieldDecoration(),
-                                            items: TerminalCursorShape.values
-                                                .map(
-                                                  (value) =>
-                                                      DropdownMenuItem<
-                                                        TerminalCursorShape
-                                                      >(
-                                                        value: value,
-                                                        child: Text(
-                                                          terminalCursorShapeLabel(
-                                                            value,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                )
-                                                .toList(),
-                                            onChanged: (value) {
-                                              if (value == null) {
-                                                return;
-                                              }
-                                              setState(() {
-                                                _didEdit = true;
-                                                _cursorShape = value;
-                                              });
-                                            },
-                                          ),
+                                      child: AppDropdownFormField<TerminalCursorShape>(
+                                        key: const Key(
+                                          'profile-editor-cursor-shape',
+                                        ),
+                                        initialValue: _cursorShape,
+                                        isExpanded: true,
+                                        iconSize: 18,
+                                        menuMaxHeight: 240,
+                                        borderRadius: BorderRadius.circular(
+                                          theme.radius.md,
+                                        ),
+                                        decoration: _profileFieldDecoration(),
+                                        items: TerminalCursorShape.values
+                                            .map(
+                                              (value) =>
+                                                  DropdownMenuItem<
+                                                    TerminalCursorShape
+                                                  >(
+                                                    value: value,
+                                                    child: Text(switch (value
+                                                        .name) {
+                                                      'block' =>
+                                                        context
+                                                            .l10n
+                                                            .cursorShapeBlock,
+                                                      'underline' =>
+                                                        context
+                                                            .l10n
+                                                            .cursorShapeUnderline,
+                                                      _ =>
+                                                        context
+                                                            .l10n
+                                                            .cursorShapeBar,
+                                                    }),
+                                                  ),
+                                            )
+                                            .toList(),
+                                        onChanged: (value) {
+                                          if (value == null) {
+                                            return;
+                                          }
+                                          setState(() {
+                                            _didEdit = true;
+                                            _cursorShape = value;
+                                          });
+                                        },
+                                      ),
                                     ),
                                     SizedBox(height: theme.spacing.md),
                                     _ProfileSettingsGridRow(
@@ -4550,10 +4556,10 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
           );
         },
       ),
-      footer: Wrap(
-        alignment: WrapAlignment.end,
+      footer: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        overflowAlignment: OverflowBarAlignment.end,
         spacing: theme.spacing.sm,
-        runSpacing: theme.spacing.sm,
         children: [
           AppActionButton(
             buttonKey: const Key('color-picker-reset'),
@@ -4565,32 +4571,38 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
               ).pop(const _ColorPickerResult(applied: true, hexValue: null));
             },
           ),
-          AppActionButton(
-            buttonKey: const Key('color-picker-cancel'),
-            tone: AppActionTone.secondary,
-            label: context.l10n.cancel,
-            onPressed: () {
-              Navigator.of(
-                context,
-              ).pop(const _ColorPickerResult(applied: false));
-            },
-          ),
-          AppActionButton(
-            buttonKey: const Key('color-picker-apply'),
-            icon: Icons.check_rounded,
-            label: context.l10n.apply,
-            onPressed: applyEnabled
-                ? () {
-                    Navigator.of(context).pop(
-                      _ColorPickerResult(
-                        applied: true,
-                        hexValue: _inheritsDefault
-                            ? null
-                            : hsvColorToHex(_workingHsv),
-                      ),
-                    );
-                  }
-                : null,
+          Wrap(
+            spacing: theme.spacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AppActionButton(
+                buttonKey: const Key('color-picker-cancel'),
+                tone: AppActionTone.secondary,
+                label: context.l10n.cancel,
+                onPressed: () {
+                  Navigator.of(
+                    context,
+                  ).pop(const _ColorPickerResult(applied: false));
+                },
+              ),
+              AppActionButton(
+                buttonKey: const Key('color-picker-apply'),
+                icon: Icons.check_rounded,
+                label: context.l10n.apply,
+                onPressed: applyEnabled
+                    ? () {
+                        Navigator.of(context).pop(
+                          _ColorPickerResult(
+                            applied: true,
+                            hexValue: _inheritsDefault
+                                ? null
+                                : hsvColorToHex(_workingHsv),
+                          ),
+                        );
+                      }
+                    : null,
+              ),
+            ],
           ),
         ],
       ),

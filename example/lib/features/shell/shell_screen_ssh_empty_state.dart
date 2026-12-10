@@ -53,71 +53,92 @@ class _SshOnlyShellEmptyState extends StatelessWidget {
           return Material(
             key: const Key('ios-ssh-profile-empty-state'),
             color: context.groupedBackground,
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    key: const Key('ios-ssh-profile-list'),
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      if (sessions.isNotEmpty) ...[
-                        MobileSessionList(
-                          tabs: sessions,
-                          activeSessionId: activeSessionId,
-                          liveReconnections: liveReconnections,
-                          protectedSessionIds: protectedSessionIds,
-                          onSelect: (pane) =>
-                              onResumeSession?.call(pane.sessionId),
-                          onReconnect: (pane) =>
-                              onReconnectSession?.call(pane.sessionId),
-                          onDisconnect: (pane) =>
-                              onCloseSession?.call(pane.sessionId),
-                          onRemove: (pane) =>
-                              onCloseSession?.call(pane.sessionId),
-                          onClearDisconnected: () =>
-                              onClearDisconnected?.call(),
-                        ),
-                        const SizedBox(height: 24),
-                      ],
-                      OverflowBar(
-                        alignment: MainAxisAlignment.spaceBetween,
-                        overflowAlignment: OverflowBarAlignment.start,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        key: const Key('ios-ssh-profile-list'),
+                        padding: const EdgeInsets.all(20),
                         children: [
-                          Text(
-                            context.l10n.mobileConnections,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: palette.textMuted),
-                          ),
-                          if (onManageProfiles != null)
-                            TextButton(
-                              key: const Key('mobile-manage-connections'),
-                              onPressed: onManageProfiles,
-                              child: Text(context.l10n.mobileManageConnections),
+                          if (sessions.isNotEmpty) ...[
+                            MobileSessionList(
+                              tabs: sessions,
+                              activeSessionId: activeSessionId,
+                              liveReconnections: liveReconnections,
+                              protectedSessionIds: protectedSessionIds,
+                              onSelect: (pane) =>
+                                  onResumeSession?.call(pane.sessionId),
+                              onReconnect: (pane) =>
+                                  onReconnectSession?.call(pane.sessionId),
+                              onDisconnect: (pane) =>
+                                  onCloseSession?.call(pane.sessionId),
+                              onRemove: (pane) =>
+                                  onCloseSession?.call(pane.sessionId),
+                              onClearDisconnected: () =>
+                                  onClearDisconnected?.call(),
                             ),
+                            const SizedBox(height: 24),
+                          ],
+                          if (onManageProfiles != null &&
+                              sshProfiles.isNotEmpty)
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: TextButton(
+                                key: const Key('mobile-manage-connections'),
+                                onPressed: onManageProfiles,
+                                child: Text(
+                                  context.l10n.mobileManageConnections,
+                                ),
+                              ),
+                            ),
+                          if (sshProfiles.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 32),
+                              child: AppGroupedSection(
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Column(
+                                      children: [
+                                        Icon(
+                                          AppIcons.server,
+                                          size: 32,
+                                          color: palette.textMuted,
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          context.l10n.mobileConnectionHelp,
+                                          textAlign: TextAlign.center,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodyLarge,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (sshProfiles.isNotEmpty)
+                            AppGroupedSection(
+                              separated: true,
+                              children: [
+                                for (final profile in sshProfiles)
+                                  _profileTile(context, profile),
+                              ],
+                            ),
+                          if (keyboardVisible) actions,
                         ],
                       ),
-                      if (sshProfiles.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 32),
-                          child: Text(
-                            context.l10n.mobileConnectionHelp,
-                            style: Theme.of(context).textTheme.bodyLarge,
-                          ),
-                        ),
-                      if (sshProfiles.isNotEmpty)
-                        AppGroupedSection(
-                          separated: true,
-                          children: [
-                            for (final profile in sshProfiles)
-                              _profileTile(context, profile),
-                          ],
-                        ),
-                      if (keyboardVisible) actions,
-                    ],
-                  ),
+                    ),
+                    if (!keyboardVisible) actions,
+                  ],
                 ),
-                if (!keyboardVisible) actions,
-              ],
+              ),
             ),
           );
         },

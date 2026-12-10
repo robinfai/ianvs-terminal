@@ -161,9 +161,19 @@ class _SshHostKeyPromptDialogState extends State<SshHostKeyPromptDialog> {
       key: const Key('ssh-host-key-prompt-dialog'),
       backgroundColor: context.groupedBackground,
       scrollable: true,
-      icon: Icon(
-        changed ? Icons.warning_amber_rounded : Icons.shield_outlined,
-        color: changed ? palette.danger : palette.accent,
+      icon: Center(
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: changed ? palette.dangerContainer : palette.selected,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            changed ? Icons.warning_amber_rounded : Icons.shield_outlined,
+            color: changed ? palette.danger : palette.accent,
+          ),
+        ),
       ),
       title: Text(
         changed
@@ -236,12 +246,8 @@ class _SshHostKeyPromptDialogState extends State<SshHostKeyPromptDialog> {
         ),
       ),
       actions: [
-        FilledButton.tonal(
-          style: FilledButton.styleFrom(
-            backgroundColor: palette.chrome,
-            foregroundColor: palette.textPrimary,
-            side: BorderSide(color: palette.borderStrong),
-          ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(80, 36)),
           autofocus: true,
           key: const Key('ssh-host-key-reject'),
           onPressed: () => Navigator.of(context).pop(false),
@@ -249,6 +255,12 @@ class _SshHostKeyPromptDialogState extends State<SshHostKeyPromptDialog> {
         ),
         OutlinedButton(
           key: const Key('ssh-host-key-accept'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(80, 36),
+            foregroundColor: changed ? palette.danger : palette.accent,
+            backgroundColor: changed ? palette.dangerContainer : null,
+            side: BorderSide(color: changed ? palette.danger : palette.border),
+          ),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(
             changed

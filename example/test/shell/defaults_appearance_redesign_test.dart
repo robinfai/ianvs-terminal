@@ -29,6 +29,71 @@ class _LoadingAiStore implements AiConfigurationStore {
 }
 
 void main() {
+  testWidgets(
+    'phone typography stays fixed while tablet settings keep text scaling',
+    (tester) async {
+      for (final size in [const Size(390, 844), const Size(1024, 768)]) {
+        await _pumpDefaultsDialog(
+          tester,
+          surfaceSize: size,
+          platform: TargetPlatform.iOS,
+          textScale: 2,
+        );
+        final context = tester.element(
+          find.byKey(const Key('defaults-dialog')),
+        );
+        expect(
+          MediaQuery.textScalerOf(context).scale(14),
+          size.shortestSide < 600 ? 14 : 28,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets('remote sync keeps its primary footer action beside cancel', (
+    tester,
+  ) async {
+    await _pumpDefaultsDialog(
+      tester,
+      surfaceSize: const Size(1280, 900),
+      openDataServiceInitially: true,
+    );
+    await tester.tap(find.byKey(const Key('data-api-remote')));
+    await tester.pumpAndSettle();
+    final save = find.byKey(const Key('defaults-save'));
+    final cancel = find.byKey(const Key('defaults-cancel'));
+    expect(save.hitTestable(), findsOneWidget);
+    expect(tester.getCenter(save).dy, closeTo(tester.getCenter(cancel).dy, 1));
+    expect(
+      tester.getRect(save).left,
+      greaterThan(tester.getRect(cancel).right),
+    );
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('settings search finds section content and can be cleared', (
+    tester,
+  ) async {
+    await _pumpDefaultsDialog(tester, surfaceSize: const Size(1280, 900));
+    await tester.enterText(
+      find.byKey(const Key('defaults-settings-search')),
+      'preset',
+    );
+    await tester.pump();
+    expect(
+      find.byKey(const Key('defaults-section-appearance')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('defaults-section-general')), findsNothing);
+    await tester.enterText(
+      find.byKey(const Key('defaults-settings-search')),
+      '',
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('defaults-section-general')), findsOneWidget);
+  });
+
   for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
     testWidgets('AI opens directly from top-level settings on $platform', (
       tester,

@@ -255,22 +255,26 @@ class _ShellTabBadgeChip extends StatelessWidget {
         button: onPressed != null || semanticsButton,
         onTap: onPressed,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
+          constraints: BoxConstraints(
+            minWidth: 48,
+            maxWidth: maxWidth < 48 ? 48 : maxWidth,
+          ),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(3),
+              color: palette.warningContainer,
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: border),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Text(
                 text,
+                textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: foreground,
-                  fontSize: 9.5,
+                  color: palette.warning,
+                  fontSize: 11,
                   height: 1,
                   fontWeight: FontWeight.w700,
                 ),

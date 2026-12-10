@@ -16,6 +16,39 @@ void main() {
     return (lighter + 0.05) / (darker + 0.05);
   }
 
+  test(
+    'dark foreground accents stay readable without lightening filled actions',
+    () {
+      final theme = buildIanvsTerminalTheme(
+        Brightness.dark,
+        platform: TargetPlatform.macOS,
+      );
+      final tokens = theme.extension<IanvsTokens>()!;
+      expect(
+        contrastRatio(tokens.accent, tokens.chrome),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(tokens.onSelected, tokens.selected),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(theme.colorScheme.onPrimary, theme.colorScheme.primary),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        theme.floatingActionButtonTheme.backgroundColor,
+        theme.colorScheme.primary,
+      );
+      expect(tokens.accent, isNot(theme.colorScheme.primary));
+      final ios = buildIanvsTerminalTheme(
+        Brightness.dark,
+        platform: TargetPlatform.iOS,
+      );
+      expect(ios.extension<AppThemeTokens>()!.canvas, Colors.black);
+    },
+  );
+
   test('terminal presets keep readable scrollbars across app themes', () {
     for (final brightness in Brightness.values) {
       for (final preset in terminalThemePresets) {

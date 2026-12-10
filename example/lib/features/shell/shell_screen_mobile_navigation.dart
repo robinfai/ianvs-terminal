@@ -464,6 +464,7 @@ extension _ShellMobileNavigation on _ShellScreenState {
         useSafeArea: true,
         isScrollControlled: true,
         showDragHandle: true,
+        backgroundColor: context.groupedBackground,
         builder: (sheetContext) => Consumer(
           builder: (context, ref, _) {
             final state = ref.watch(sessionControllerProvider);

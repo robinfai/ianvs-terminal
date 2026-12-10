@@ -85,6 +85,16 @@ void main() {
         tester.getSize(find.byKey(const Key('mobile-replay-transport'))).height,
         lessThanOrEqualTo(108),
       );
+      final play = tester.widget<IconButton>(
+        find.byKey(const Key('mobile-replay-toggle')),
+      );
+      expect(play.style!.foregroundColor!.resolve({}), Colors.white);
+      controller.seekToSource(const Duration(seconds: 30));
+      await tester.pump();
+      expect(find.text('0:30'), findsOneWidget);
+      expect(find.text('2:00'), findsOneWidget);
+      controller.seekToSource(Duration.zero);
+      await tester.pump();
       expect(viewportFocus.hasFocus, isFalse);
       expect(find.byKey(const Key('mobile-replay-search')), findsNothing);
       expect(

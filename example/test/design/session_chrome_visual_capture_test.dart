@@ -34,7 +34,10 @@ Future<void> _capture(WidgetTester tester, String name) async {
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     final directory = Directory(
-      '../output/design/trail-implementation-20260928',
+      const String.fromEnvironment(
+        'FULL_UI_EVIDENCE_DIR',
+        defaultValue: '../output/design/trail-implementation-20260928',
+      ),
     );
     await directory.create(recursive: true);
     await File(

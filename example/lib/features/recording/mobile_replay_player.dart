@@ -449,6 +449,9 @@ class _MobileReplayPlayerState extends State<MobileReplayPlayer>
                   iconSize: 24,
                   style: IconButton.styleFrom(
                     minimumSize: const Size.square(48),
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                    padding: EdgeInsets.zero,
+                    alignment: Alignment.center,
                     shape: const CircleBorder(),
                   ),
                   icon: Icon(
@@ -499,6 +502,9 @@ class _MobileReplayPlayerState extends State<MobileReplayPlayer>
                       margin: _contentOnly
                           ? EdgeInsets.zero
                           : const EdgeInsets.all(12),
+                      padding: _contentOnly
+                          ? EdgeInsets.zero
+                          : const EdgeInsets.all(8),
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
                         color: context.appTheme.terminalSurface,

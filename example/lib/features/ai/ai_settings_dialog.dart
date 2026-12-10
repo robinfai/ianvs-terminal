@@ -69,6 +69,7 @@ class AiSettingsDialog extends StatefulWidget {
     this.discoverAcp,
     this.connectionTestRunner,
     this.onDone,
+    this.onSignIn,
     this.canSave = true,
     super.key,
   });
@@ -78,6 +79,7 @@ class AiSettingsDialog extends StatefulWidget {
 
   /// When provided, render inside the existing settings navigation.
   final ValueChanged<bool?>? onDone;
+  final VoidCallback? onSignIn;
   final Future<AcpInstallation> Function()? discoverAcp;
   @override
   State<AiSettingsDialog> createState() => _AiSettingsDialogState();
@@ -531,6 +533,7 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
       return _surface(
         title: t('Official AI service', '官方 AI 服务'),
         content: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppSettingsSection(
@@ -547,8 +550,34 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                   )
                 else
                   ListTile(
-                    contentPadding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
                     leading: const Icon(Icons.person_outline),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap:
+                        widget.onSignIn ??
+                        () => showDialog<void>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: Text(t('Sign in', '登录')),
+                            content: Text(
+                              t(
+                                'Open Settings → Data sync to sign in to your service, then choose a model here.',
+                                '请在设置 → 数据同步中登录服务，然后在此选择模型。',
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: Text(t('Done', '完成')),
+                              ),
+                            ],
+                          ),
+                        ),
                     title: Text(t('Sign in to choose a model', '登录后选择模型')),
                   ),
                 if (_error != null)
@@ -576,6 +605,10 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
             key: const Key('ai-custom-connection'),
             onPressed: _busy ? null : () => setState(() => _customize = true),
             child: Text(t('Custom connection', '自定义连接')),
+          ),
+          TextButton(
+            onPressed: _busy ? null : () => _finish(null),
+            child: Text(t('Cancel', '取消')),
           ),
           FilledButton(
             key: const Key('ai-save-official'),
@@ -872,11 +905,13 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
   }) {
     final body = Column(
       key: const Key('ai-settings-dialog'),
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
+        Flexible(
+          fit: widget.onDone != null ? FlexFit.tight : FlexFit.loose,
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
@@ -912,7 +947,16 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                 : MainAxisAlignment.end,
             overflowAlignment: OverflowBarAlignment.end,
             spacing: 8,
-            children: actions,
+            children: actions.length == 3
+                ? [
+                    actions.first,
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: actions.skip(1).toList(),
+                    ),
+                  ]
+                : actions,
           ),
         ),
       ],
@@ -922,8 +966,10 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
       return AppDialogScaffold(
         title: title,
         width: 680,
-        height: _customize ? 640 : 480,
-        expandBody: true,
+        constrainBody: true,
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height - 80,
+        ),
         bodyPadding: EdgeInsets.zero,
         onClose: () => _finish(null),
         body: body,

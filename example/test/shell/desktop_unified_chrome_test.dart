@@ -99,7 +99,11 @@ Future<void> _capture(WidgetTester tester, String name) async {
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 2);
     final bytes = await image.toByteData(format: ImageByteFormat.png);
-    final file = File('../build/desktop-prd-v1/iteration-1/$name.png');
+    const evidence = String.fromEnvironment(
+      'FULL_UI_EVIDENCE_DIR',
+      defaultValue: '../build/desktop-prd-v1/iteration-1',
+    );
+    final file = File('$evidence/$name.png');
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes!.buffer.asUint8List());
     image.dispose();
@@ -213,6 +217,28 @@ void main() {
     _CaptureBinding();
   }
   setUpAll(loadVisualCaptureFonts);
+
+  testWidgets(
+    'macOS new session chooser is centered in both axes',
+    (tester) async {
+      await _pump(tester, _HeaderBackend(), locale: const Locale('zh'));
+      await tester.tap(find.byKey(const Key('shell-chrome-new-tab')));
+      await tester.pumpAndSettle();
+      final launcher = find.byKey(const Key('new-session-launcher'));
+      expect(launcher, findsOneWidget);
+      final rect = tester.getRect(launcher);
+      expect(rect.center.dx, closeTo(600, 1));
+      expect(rect.center.dy, closeTo(350, 1));
+      expect(rect.width, lessThanOrEqualTo(560));
+      expect(
+        ModalRoute.of(tester.element(launcher)),
+        isA<DialogRoute<Object?>>(),
+      );
+      await _capture(tester, 'new-session-local-profiles-light');
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testWidgets(
     'macOS settings opens over the shell as a modal',
@@ -442,7 +468,7 @@ void main() {
         await tester.tap(find.byKey(const Key('ai-header-more')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('ai-open-settings')), findsOneWidget);
-        expect(find.byKey(const Key('ai-close')), findsOneWidget);
+        expect(find.byKey(const Key('ai-close')), findsNothing);
         expect(find.byKey(const Key('ai-observe-terminal')), findsNothing);
         await _capture(tester, 'ai-header-menu-${brightness.name}');
         expect(tester.takeException(), isNull);

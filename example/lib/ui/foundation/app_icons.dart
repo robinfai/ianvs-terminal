@@ -9,7 +9,7 @@ abstract final class AppIcons {
   static const IconData appearance = Icons.palette_outlined;
   static const IconData shortcuts = Icons.keyboard_outlined;
   static const IconData security = Icons.shield_outlined;
-  static const IconData data = Icons.storage_outlined;
+  static const IconData data = Icons.cloud_sync_outlined;
   static const IconData profile = Icons.badge_outlined;
   static const IconData startup = Icons.play_circle_outline;
   static const IconData terminal = Icons.terminal_outlined;
@@ -27,6 +27,7 @@ abstract final class AppIcons {
   static const IconData close = Icons.close_outlined;
   static const IconData add = Icons.add_outlined;
   static const IconData remove = Icons.delete_outline;
+  static const IconData reset = Icons.restart_alt_outlined;
   static const IconData restore = Icons.restart_alt_outlined;
   static const IconData save = Icons.save_outlined;
   static const IconData more = Icons.more_horiz_outlined;

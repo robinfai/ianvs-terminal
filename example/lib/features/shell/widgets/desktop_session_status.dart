@@ -120,7 +120,7 @@ class DesktopSessionStatus extends StatelessWidget {
         if (shell?.currentDirectory?.isNotEmpty == true)
           shell!.currentDirectory!,
         mode,
-        owner,
+        if (sessionId != null) owner,
         state,
       ].join('\n');
       final palette = context.appTheme;
@@ -139,7 +139,8 @@ class DesktopSessionStatus extends StatelessWidget {
             color: palette.chrome,
             child: InkWell(
               onTap: onDetails,
-              child: DecoratedBox(
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 28),
                 decoration: BoxDecoration(
                   border: Border(top: BorderSide(color: palette.border)),
                 ),
@@ -153,13 +154,15 @@ class DesktopSessionStatus extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            Theme.of(context).platform ==
-                                        TargetPlatform.macOS &&
-                                    current != null &&
-                                    !current.isExited &&
-                                    !readOnly &&
-                                    !replaying &&
-                                    !observing
+                            sessionId == null
+                                ? target
+                                : Theme.of(context).platform ==
+                                          TargetPlatform.macOS &&
+                                      current != null &&
+                                      !current.isExited &&
+                                      !readOnly &&
+                                      !replaying &&
+                                      !observing
                                 ? '$target · $mode'
                                 : constraints.maxWidth < 600
                                 ? '$target · $owner'

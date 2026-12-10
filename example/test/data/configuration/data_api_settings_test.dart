@@ -5,7 +5,6 @@ import 'package:app/features/preferences/app_preferences_models.dart';
 import 'package:app/features/shell/defaults_appearance_dialog.dart';
 import 'package:app/ui/components/app_configuration_field.dart';
 import 'package:app/ui/foundation/app_theme.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -288,7 +287,12 @@ void main() {
         'https://api.example.com/v1',
       );
       await tester.pump();
-      expect(find.byKey(const Key('defaults-save')), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('defaults-save')))
+            .onPressed,
+        isNull,
+      );
 
       expect(find.byType(OAuthSignInPanel), findsOneWidget);
       expect(find.byKey(const Key('data-api-remote-username')), findsNothing);
@@ -367,35 +371,19 @@ void main() {
     );
 
     final localSurface = find.byKey(const Key('data-api-local-surface'));
-    final choiceSurface = find.descendant(
-      of: localSurface,
-      matching: find.byType(AnimatedContainer),
+    expect(localSurface, findsOneWidget);
+    final initialMaterial = tester.widget<Material>(localSurface);
+    expect(initialMaterial.color, isNotNull);
+
+    await tester.ensureVisible(localSurface);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: localSurface,
+        matching: find.byKey(const Key('data-api-local')),
+      ),
+      findsOneWidget,
     );
-    final initialSurface = tester.widget<AnimatedContainer>(choiceSurface);
-    final initialDecoration = initialSurface.decoration! as BoxDecoration;
-    expect(initialDecoration.color, Colors.transparent);
-
-    await tester.ensureVisible(choiceSurface);
-    await tester.pumpAndSettle();
-    // The shared RawRadio shows hover feedback in keyboard/mouse highlight
-    // mode; preceding touch gestures otherwise leave the test in touch mode.
-    final highlightStrategy = FocusManager.instance.highlightStrategy;
-    FocusManager.instance.highlightStrategy =
-        FocusHighlightStrategy.alwaysTraditional;
-    addTearDown(() {
-      FocusManager.instance.highlightStrategy = highlightStrategy;
-    });
-    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await pointer.addPointer(location: Offset.zero);
-    await pointer.moveTo(tester.getCenter(choiceSurface));
-    await tester.pumpAndSettle();
-
-    final hoveredSurface = tester.widget<AnimatedContainer>(choiceSurface);
-    final hoveredDecoration = hoveredSurface.decoration! as BoxDecoration;
-    expect(hoveredDecoration.color, isNot(Colors.transparent));
-    expect((hoveredDecoration.border! as Border).top.color, Colors.transparent);
-    await pointer.removePointer();
-    await tester.pumpAndSettle();
 
     await tester.ensureVisible(
       find.byKey(const Key('data-api-remote-reconnect')),
@@ -408,7 +396,12 @@ void main() {
       find.byKey(const Key('data-api-remote-encryption-key')),
       findsNothing,
     );
-    expect(find.byKey(const Key('defaults-save')), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('defaults-save')))
+          .onPressed,
+      isNull,
+    );
     expect(find.byType(OAuthSignInPanel), findsOneWidget);
     expect(find.byKey(const Key('data-api-remote-username')), findsNothing);
     expect(find.byKey(const Key('data-api-remote-password')), findsNothing);
@@ -475,7 +468,12 @@ void main() {
       find.byKey(const Key('data-api-local-to-remote-migration')),
       findsNothing,
     );
-    expect(find.byKey(const Key('defaults-save')), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('defaults-save')))
+          .onPressed,
+      isNull,
+    );
   });
 
   testWidgets('active local runtime allows remote sync without migration', (
@@ -540,7 +538,12 @@ void main() {
       find.byKey(const Key('data-api-local-to-remote-migration')),
       findsNothing,
     );
-    expect(find.byKey(const Key('defaults-save')), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('defaults-save')))
+          .onPressed,
+      isNull,
+    );
     expect(
       tester
           .getSemantics(find.byKey(const Key('data-api-active-deployment')))

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../ui/app_ui.dart';
 
+// Absolute black/white rings retain contrast over arbitrary user-selected RGB colors.
 class ColorPickerPalette extends StatelessWidget {
   const ColorPickerPalette({
     super.key,
@@ -16,7 +17,6 @@ class ColorPickerPalette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.appTheme;
     final effectiveAspectRatio = _usablePositiveFinite(
       aspectRatio,
       fallback: 2.4,
@@ -25,8 +25,8 @@ class ColorPickerPalette extends StatelessWidget {
       label: context.l10n.colorPalette,
       child: AspectRatio(
         aspectRatio: effectiveAspectRatio,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(theme.radius.lg),
+        child: Padding(
+          padding: const EdgeInsets.all(11),
           child: Material(
             color: Colors.transparent,
             child: LayoutBuilder(
@@ -57,7 +57,7 @@ class ColorPickerPalette extends StatelessWidget {
                     painter: _ColorPickerPalettePainter(color: color),
                     foregroundPainter: _ColorPickerPaletteMarkerPainter(
                       color: color,
-                      borderColor: theme.border,
+                      borderColor: Colors.black,
                     ),
                     child: const SizedBox.expand(),
                   ),
@@ -79,13 +79,12 @@ class HueSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.appTheme;
     return Semantics(
       label: context.l10n.hueSlider,
       child: SizedBox(
-        height: 16,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(theme.radius.md),
+        height: 38,
+        child: Padding(
+          padding: const EdgeInsets.all(11),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
@@ -109,7 +108,7 @@ class HueSlider extends StatelessWidget {
                 child: CustomPaint(
                   painter: _HueSliderPainter(
                     hue: color.hue,
-                    borderColor: theme.border,
+                    borderColor: Colors.black,
                   ),
                   child: const SizedBox.expand(),
                 ),
@@ -143,6 +142,8 @@ class _ColorPickerPalettePainter extends CustomPainter {
     final rect = Offset.zero & size;
     final hueColor = color.withSaturation(1).withValue(1).toColor();
 
+    canvas.save();
+    canvas.clipRRect(RRect.fromRectAndRadius(rect, const Radius.circular(8)));
     canvas.drawRect(rect, Paint()..color = hueColor);
     canvas.drawRect(
       rect,
@@ -160,6 +161,7 @@ class _ColorPickerPalettePainter extends CustomPainter {
           colors: [Colors.transparent, Colors.black],
         ).createShader(rect),
     );
+    canvas.restore();
   }
 
   @override
@@ -203,7 +205,7 @@ class _ColorPickerPaletteMarkerPainter extends CustomPainter {
       center,
       9.5,
       Paint()
-        ..color = borderColor.withValues(alpha: 0.8)
+        ..color = borderColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );
@@ -224,6 +226,8 @@ class _HueSliderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
+    canvas.save();
+    canvas.clipRRect(RRect.fromRectAndRadius(rect, const Radius.circular(8)));
     canvas.drawRect(
       rect,
       Paint()
@@ -240,6 +244,7 @@ class _HueSliderPainter extends CustomPainter {
         ).createShader(rect),
     );
 
+    canvas.restore();
     final indicatorX = (hue / 360) * size.width;
     final center = Offset(indicatorX.clamp(0.0, size.width), size.height / 2);
     canvas.drawCircle(
@@ -254,7 +259,7 @@ class _HueSliderPainter extends CustomPainter {
       center,
       9.5,
       Paint()
-        ..color = borderColor.withValues(alpha: 0.9)
+        ..color = borderColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );

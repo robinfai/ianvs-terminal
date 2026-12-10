@@ -33,7 +33,7 @@ import '../ai/terminal_ai_controller.dart';
 import '../ai/terminal_ai_history_binding.dart';
 import '../ai/terminal_ai_history_repository.dart';
 import '../ai/terminal_ai_journal.dart';
-import '../ai/terminal_ai_message.dart' show TerminalCodePreview;
+import '../ai/terminal_ai_message.dart';
 import '../ai/terminal_ai_observer.dart';
 import '../ai/terminal_ai_retained_timeline.dart';
 import '../ai/terminal_ai_runtime.dart';
@@ -1441,6 +1441,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   _ShellRuntimeErrorBanner(
                     palette: palette,
                     message: _runtimeErrorNoticeMessage(
+                      _runtimeErrorNotice!.error,
+                    ),
+                    summary: _runtimeErrorNoticeMessage(
                       _runtimeErrorNotice!.error,
                     ),
                     onDismiss: _dismissRuntimeErrorNotice,

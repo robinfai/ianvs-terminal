@@ -1365,7 +1365,7 @@ void main() {
   });
 
   testWidgets(
-    'explicit forget action emits a password clear intent even when blank',
+    'clear action appears after typing and emits an explicit password clear intent',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1000, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1390,6 +1390,12 @@ void main() {
         isEmpty,
       );
 
+      expect(find.byKey(const Key('ssh-clear-password')), findsNothing);
+      await tester.enterText(
+        find.byKey(const Key('ssh-password')),
+        'temporary',
+      );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('ssh-clear-password')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('ssh-connect')));

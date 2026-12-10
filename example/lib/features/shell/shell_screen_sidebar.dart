@@ -424,7 +424,7 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
                 minLeadingWidth: 18,
                 horizontalTitleGap: palette.spacing.sm,
                 selected: selected,
-                selectedColor: palette.accent,
+                selectedColor: palette.textPrimary,
                 selectedTileColor: palette.selected,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(palette.spacing.sm),
@@ -446,7 +446,7 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
                         Icons.terminal,
                         size: 16,
                         color: selected
-                            ? palette.accent
+                            ? palette.textPrimary
                             : colors.onSurfaceVariant,
                       ),
                 title: Tooltip(

@@ -1881,8 +1881,16 @@ void main() {
       expect(find.byKey(const Key('shell-runtime-error')), findsOneWidget);
       expect(
         find.textContaining('8 bytes in 2 queued writes were not confirmed'),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const Key('shell-runtime-error-details')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('8 bytes in 2 queued writes were not confirmed'),
         findsOneWidget,
       );
+      Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+      await tester.pumpAndSettle();
       expect(find.text('ZMODEM receive completed'), findsNothing);
       expect(
         container.read(sessionControllerProvider).lastError,

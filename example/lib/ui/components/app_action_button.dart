@@ -101,7 +101,14 @@ class AppActionButton extends StatelessWidget {
                   backgroundColor: colors.error,
                   foregroundColor: colors.onError,
                 )
-              : null,
+              : FilledButton.styleFrom(
+                  disabledBackgroundColor: colors.primary.withValues(
+                    alpha: 0.14,
+                  ),
+                  disabledForegroundColor: colors.primary.withValues(
+                    alpha: 0.6,
+                  ),
+                ),
         ),
         child: content,
       ),

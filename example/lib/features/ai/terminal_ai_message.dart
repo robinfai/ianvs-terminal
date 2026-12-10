@@ -3,6 +3,7 @@ import 'package:ianvs_agent_chat/ianvs_agent_chat.dart';
 import 'package:ianvs_agent_core/ianvs_agent_core.dart';
 
 import '../../ui/components/app_grouped_section.dart';
+import '../../ui/foundation/app_theme_tokens.dart';
 import 'terminal_ai_journal.dart';
 
 /// Host identity and localized role, with the shared conversation surface.
@@ -44,6 +45,7 @@ class TerminalAiMessageFrame extends StatelessWidget {
           constraints: BoxConstraints(maxWidth: theme.contentMaxWidth),
           child: TerminalAiJournalRow(
             key: ValueKey('ai-message-frame-$entryId'),
+            itemId: entryId,
             marker: marker,
             connected: !isUser,
             child: Padding(
@@ -73,9 +75,21 @@ class TerminalAiMessageFrame extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: isUser
-                  ? Theme.of(context).colorScheme.primary.withValues(alpha: .08)
+                  ? Color.alphaBlend(
+                      context.appTheme.accent.withValues(
+                        alpha: Theme.of(context).brightness == Brightness.dark
+                            ? .24
+                            : .08,
+                      ),
+                      context.groupedBackground,
+                    )
                   : context.groupedSurface,
               borderRadius: BorderRadius.circular(16),
+              border: isUser
+                  ? Border.all(
+                      color: context.appTheme.accent.withValues(alpha: .35),
+                    )
+                  : null,
             ),
             child: child,
           ),

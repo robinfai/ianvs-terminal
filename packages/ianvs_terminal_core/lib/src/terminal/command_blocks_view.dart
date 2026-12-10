@@ -942,11 +942,11 @@ class _CommandBlocksViewState extends State<TerminalCommandBlocksView> {
                                       ),
                               ),
                             ),
+                            // Fill the allocated status lane so its trailing edge
+                            // reaches the actions, while long labels can wrap.
                             Flexible(
-                              fit: FlexFit.loose,
                               child: Align(
                                 alignment: AlignmentDirectional.centerEnd,
-                                widthFactor: 1,
                                 child: Wrap(
                                   spacing: 12,
                                   runSpacing: 4,
@@ -1020,8 +1020,8 @@ class _CommandBlocksViewState extends State<TerminalCommandBlocksView> {
                                 key: ValueKey('block-expand-${block.id}'),
                                 child: _icon(
                                   expanded
-                                      ? Icons.unfold_less
-                                      : Icons.unfold_more,
+                                      ? Icons.close_fullscreen
+                                      : Icons.open_in_full,
                                   t(
                                     expanded
                                         ? 'Use default block height'
@@ -1233,6 +1233,10 @@ class _CommandBlocksViewState extends State<TerminalCommandBlocksView> {
     },
     onOpenLinkTarget: widget.onOpenLinkTarget,
     onLinkContextMenu: widget.onLinkContextMenu,
+    showScrollbar:
+        !(CommandTimelinePresentation.of(context)?.flatBlocks == true &&
+            MediaQuery.sizeOf(context).height <=
+                360 * MediaQuery.textScalerOf(context).scale(1)),
   );
 
   Widget _blockSummary(

@@ -1,4 +1,6 @@
 import 'package:ianvs_design/ianvs_design.dart';
+
+import '../foundation/app_theme_tokens.dart';
 import 'app_grouped_section.dart';
 import 'app_setting_help.dart';
 import 'app_text_form_field.dart';
@@ -64,6 +66,7 @@ class AppConfigurationField extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             padding: EdgeInsets.symmetric(vertical: stacked ? 8 : 0),
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (stacked) ...[
@@ -71,6 +74,7 @@ class AppConfigurationField extends StatelessWidget {
                   _control(context),
                 ] else
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       SizedBox(width: 76, child: Text(label, style: style)),
                       const SizedBox(width: 8),
@@ -103,7 +107,7 @@ class AppConfigurationField extends StatelessWidget {
                     labelWidth >= 96 &&
                     MediaQuery.textScalerOf(context).scale(13) <= 19.5) {
                   return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       SizedBox(
                         width: labelWidth,
@@ -151,7 +155,9 @@ ThemeData appConfigurationFormTheme(BuildContext context) {
   return theme.copyWith(
     inputDecorationTheme: theme.inputDecorationTheme.copyWith(
       filled: true,
-      fillColor: theme.colorScheme.surfaceContainerLow,
+      fillColor: mobile
+          ? theme.colorScheme.surfaceContainerLow
+          : context.appTheme.panel,
       border: border,
       enabledBorder: border,
       contentPadding: EdgeInsets.symmetric(

@@ -159,6 +159,17 @@ void main() {
       final composer = tester.getRect(find.byType(AppPromptSurface));
       expect(timeline.left, closeTo(composer.left, .1));
       expect(timeline.right, closeTo(composer.right, .1));
+      final card = tester.getRect(
+        find.byKey(const ValueKey('command-block-disk')),
+      );
+      final menu = tester.getRect(find.byTooltip('命令块操作'));
+      expect(card.right - menu.right, lessThanOrEqualTo(16));
+      if (scene.name == 'short') {
+        expect(
+          find.byKey(const Key('ai-composer-model')).hitTestable(),
+          findsOneWidget,
+        );
+      }
       expect(terminal.writes, hasLength(1));
       if (evidence.isNotEmpty) {
         await tester.runAsync(() async {

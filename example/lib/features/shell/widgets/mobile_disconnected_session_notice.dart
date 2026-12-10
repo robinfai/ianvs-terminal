@@ -42,7 +42,7 @@ class MobileDisconnectedSessionNotice extends StatelessWidget {
           );
     if (compact) {
       return Material(
-        color: tokens.panel,
+        color: tokens.canvas,
         child: Padding(
           padding: EdgeInsets.all(tokens.spacing.sm),
           child: Row(
@@ -75,7 +75,7 @@ class MobileDisconnectedSessionNotice extends StatelessWidget {
       container: true,
       liveRegion: true,
       child: Material(
-        color: tokens.panel,
+        color: tokens.canvas,
         child: Padding(
           padding: EdgeInsets.all(tokens.spacing.md),
           child: Column(
@@ -93,9 +93,21 @@ class MobileDisconnectedSessionNotice extends StatelessWidget {
                     ),
                   ),
                   if (exitCode != null)
-                    Text(
-                      context.l10n.mobileSessionExitCode(exitCode!),
-                      style: theme.textTheme.labelMedium,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.chrome,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        context.l10n.mobileSessionExitCode(exitCode!),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: tokens.textMuted,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -103,10 +115,7 @@ class MobileDisconnectedSessionNotice extends StatelessWidget {
               Text(detail, style: theme.textTheme.bodySmall),
               if (action != null) ...[
                 SizedBox(height: tokens.spacing.sm),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: action,
-                ),
+                SizedBox(width: double.infinity, child: action),
               ],
             ],
           ),

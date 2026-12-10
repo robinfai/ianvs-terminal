@@ -138,7 +138,9 @@ class _SavedRecordingsShelf extends StatelessWidget {
             color: context.groupedBackground,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                border: Border(left: BorderSide(color: palette.border)),
+                border: context.usesMobileNavigation
+                    ? null
+                    : Border(left: BorderSide(color: palette.border)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
