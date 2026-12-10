@@ -133,13 +133,14 @@ class _ShellRuntimeErrorBanner extends StatelessWidget {
                   onPressed: onUseCurrentLayout,
                   child: Text(context.l10n.useCurrentLayout),
                 ),
-              IconButton(
-                key: const Key('shell-runtime-error-details'),
+              AppActionButton(
+                buttonKey: const Key('shell-runtime-error-details'),
+                tone: AppActionTone.ghost,
                 tooltip: context.l10n.mobileErrorDetails,
-                icon: Icon(
-                  Icons.info_outline_rounded,
-                  semanticLabel: context.l10n.mobileErrorDetails,
-                ),
+                label: context.usesMobileNavigation
+                    ? null
+                    : context.l10n.mobileErrorDetails,
+                icon: Icons.info_outline_rounded,
                 onPressed: () => showDialog<void>(
                   context: context,
                   animationStyle: appDialogAnimation(context),

@@ -733,8 +733,8 @@ void main() {
     final userRect = tester.getRect(find.byKey(const Key('ssh-user')));
     final portRect = tester.getRect(find.byKey(const Key('ssh-port')));
     expect(hostRect.bottom, lessThan(userRect.top));
-    expect(portRect.top, closeTo(userRect.top, 1));
-    expect(portRect.left, greaterThan(userRect.right));
+    expect(userRect.bottom, lessThan(portRect.top));
+    expect(portRect.left, closeTo(userRect.left, 1));
     expect(tester.takeException(), isNull);
   });
 

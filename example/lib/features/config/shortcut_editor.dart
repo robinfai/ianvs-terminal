@@ -350,14 +350,6 @@ class _ShortcutEditorPanelState extends State<ShortcutEditorPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!context.usesMobileNavigation)
-                Text(
-                  context.l10n.category,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: theme.textSubtle),
-                ),
-              SizedBox(height: theme.spacing.xs),
               AppDropdownFormField<TerminalActionCategory?>(
                 key: const Key('shortcut-editor-category'),
                 initialValue: _category,
@@ -445,28 +437,38 @@ class _ShortcutEditorPanelState extends State<ShortcutEditorPanel> {
                   const _ShortcutListHeader(),
                   Divider(height: 1, color: theme.border),
                   Expanded(
-                    child: ListView.separated(
-                      key: const Key('shortcut-editor-list'),
+                    child: Scrollbar(
                       controller: _listScrollController,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      itemCount: visibleActions.length,
-                      separatorBuilder: (_, _) =>
-                          Divider(height: 1, color: theme.border),
-                      itemBuilder: (context, index) {
-                        final descriptor = visibleActions[index];
-                        return _ShortcutActionRow(
-                          descriptor: descriptor,
-                          config: widget.config,
-                          customized: _isCustomized(descriptor.id),
-                          conflicted: conflictingActionIds.contains(
-                            descriptor.id,
-                          ),
-                          onEdit: () => _editBinding(descriptor),
-                          onDisable: () => _disableBinding(descriptor.id),
-                          onRestore: () => _restoreBinding(descriptor.id),
-                        );
-                      },
+                      thumbVisibility: !context.usesMobileNavigation,
+                      child: ScrollConfiguration(
+                        behavior: ScrollConfiguration.of(
+                          context,
+                        ).copyWith(scrollbars: false),
+                        child: ListView.separated(
+                          padding: const EdgeInsets.only(bottom: 16, right: 8),
+                          key: const Key('shortcut-editor-list'),
+                          controller: _listScrollController,
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          itemCount: visibleActions.length,
+                          separatorBuilder: (_, _) =>
+                              Divider(height: 1, color: theme.border),
+                          itemBuilder: (context, index) {
+                            final descriptor = visibleActions[index];
+                            return _ShortcutActionRow(
+                              descriptor: descriptor,
+                              config: widget.config,
+                              customized: _isCustomized(descriptor.id),
+                              conflicted: conflictingActionIds.contains(
+                                descriptor.id,
+                              ),
+                              onEdit: () => _editBinding(descriptor),
+                              onDisable: () => _disableBinding(descriptor.id),
+                              onRestore: () => _restoreBinding(descriptor.id),
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ],

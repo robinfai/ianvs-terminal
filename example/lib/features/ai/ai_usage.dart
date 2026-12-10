@@ -231,5 +231,9 @@ String aiQuotaPoints(int nanoUsd) {
       .toString()
       .padLeft(4, '0')
       .replaceFirst(RegExp(r'0+$'), '');
-  return fraction.isEmpty ? '$whole' : '$whole.$fraction';
+  final grouped = whole.toString().replaceAllMapped(
+    RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+    (match) => '${match[1]},',
+  );
+  return fraction.isEmpty ? grouped : '$grouped.$fraction';
 }

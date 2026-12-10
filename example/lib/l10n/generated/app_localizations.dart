@@ -7415,7 +7415,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileConnectionHelp.
   ///
   /// In en, this message translates to:
-  /// **'Select a server to connect, or add a new connection.'**
+  /// **'Add an SSH connection to start using the terminal.'**
   String get mobileConnectionHelp;
 
   /// No description provided for @mobileFontSize.

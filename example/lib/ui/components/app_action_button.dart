@@ -19,6 +19,7 @@ class AppActionButton extends StatelessWidget {
     this.autofocus = false,
     this.loading = false,
     this.focusNode,
+    this.padding,
   }) : assert(
          icon != null || label != null,
          'AppActionButton requires an icon, a label, or both.',
@@ -34,10 +35,13 @@ class AppActionButton extends StatelessWidget {
   final bool autofocus;
   final bool loading;
   final FocusNode? focusNode;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final tokens = context.appTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final touch = context.usesTouchControlDensity;
     final height = touch
         ? context.appTheme.controls.regular.clamp(48.0, double.infinity)
@@ -47,6 +51,7 @@ class AppActionButton extends StatelessWidget {
             AppActionSize.regular => context.appTheme.controls.regular,
           };
     final metrics = ButtonStyle(
+      padding: padding == null ? null : WidgetStatePropertyAll(padding),
       minimumSize: WidgetStatePropertyAll(Size(height, height)),
       animationDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -98,16 +103,18 @@ class AppActionButton extends StatelessWidget {
         style: metrics.merge(
           tone == AppActionTone.danger
               ? FilledButton.styleFrom(
-                  backgroundColor: colors.error,
-                  foregroundColor: colors.onError,
+                  backgroundColor: dark ? tokens.destructiveFill : colors.error,
+                  foregroundColor: dark
+                      ? tokens.destructiveForeground
+                      : colors.onError,
                 )
               : FilledButton.styleFrom(
-                  disabledBackgroundColor: colors.primary.withValues(
-                    alpha: 0.14,
-                  ),
-                  disabledForegroundColor: colors.primary.withValues(
-                    alpha: 0.6,
-                  ),
+                  disabledBackgroundColor: dark
+                      ? tokens.disabledActionFill
+                      : colors.primary.withValues(alpha: 0.14),
+                  disabledForegroundColor: dark
+                      ? tokens.disabledActionForeground
+                      : colors.primary.withValues(alpha: 0.6),
                 ),
         ),
         child: content,
@@ -117,7 +124,13 @@ class AppActionButton extends StatelessWidget {
         autofocus: autofocus,
         focusNode: focusNode,
         onPressed: callback,
-        style: metrics,
+        style: metrics.merge(
+          OutlinedButton.styleFrom(
+            foregroundColor: tokens.textPrimary,
+            backgroundColor: tokens.panelElevated,
+            side: BorderSide(color: tokens.borderStrong),
+          ),
+        ),
         child: content,
       ),
       AppActionTone.ghost => TextButton(

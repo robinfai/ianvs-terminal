@@ -276,9 +276,10 @@ extension _ShellScreenStateClipboard on _ShellScreenState {
           ),
           actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           actions: [
-            TextButton(
+            AppActionButton(
+              tone: AppActionTone.secondary,
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(dialogContext.l10n.cancel),
+              label: dialogContext.l10n.cancel,
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),

@@ -592,6 +592,7 @@ class _ProfilesSheetState extends State<ProfilesSheet> {
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     FilledButton(
                       key: const Key('profiles-open-selected'),
@@ -840,7 +841,8 @@ class _ProfileEntrySubtitle extends StatelessWidget {
               DecoratedBox(
                 key: Key('profile-tag-$tag'),
                 decoration: BoxDecoration(
-                  color: palette.chrome,
+                  color: palette.chromeElevated,
+                  border: Border.all(color: palette.borderStrong),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Padding(

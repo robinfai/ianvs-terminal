@@ -327,6 +327,7 @@ class _ModelChoicesState extends State<_ModelChoices> {
             TextButton.icon(
               style: TextButton.styleFrom(
                 alignment: AlignmentDirectional.centerStart,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
               key: const Key('ai-model-refresh'),
               onPressed: _saving || _stale ? null : _load,

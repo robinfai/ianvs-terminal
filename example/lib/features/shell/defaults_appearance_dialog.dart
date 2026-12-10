@@ -754,7 +754,8 @@ class _DefaultsAndAppearanceDialogState
                   },
                 ),
               ),
-              SizedBox(height: theme.spacing.md),
+              if (!context.usesMobileNavigation)
+                SizedBox(height: theme.spacing.md),
               if (!context.usesMobileNavigation)
                 _ProfilesNotice(
                   effectiveProfile: effectiveProfile,
@@ -1048,7 +1049,9 @@ class _DefaultsAndAppearanceDialogState
                   tooltip: context.l10n.backToDefaultsAppearance,
                   tone: AppActionTone.ghost,
                   size: AppActionSize.dense,
-                  icon: Icons.arrow_back_rounded,
+                  icon: context.usesAppleGroups
+                      ? Icons.chevron_left_rounded
+                      : AppIcons.back,
                   onPressed: () {
                     _setShortcutEditorVisible(false);
                     if (context.usesMobileNavigation) {
@@ -1066,7 +1069,9 @@ class _DefaultsAndAppearanceDialogState
                   size: AppActionSize.dense,
                   icon: mobileNavigation && !_mobileSectionOpen
                       ? Icons.close_rounded
-                      : Icons.arrow_back_rounded,
+                      : context.usesAppleGroups
+                      ? Icons.chevron_left_rounded
+                      : AppIcons.back,
                   onPressed: () {
                     FocusManager.instance.primaryFocus?.unfocus();
                     if (context.usesMobileNavigation && _mobileSectionOpen) {
@@ -3965,6 +3970,12 @@ class _SettingsRadioPanel<T> extends StatelessWidget {
                           ),
                           child: TextButton(
                             key: options[index].tileKey,
+                            style: TextButton.styleFrom(
+                              foregroundColor:
+                                  options[index].value == groupValue
+                                  ? theme.accent
+                                  : theme.textPrimary,
+                            ),
                             onPressed: () => onChanged(options[index].value),
                             child: Center(child: Text(options[index].title)),
                           ),
@@ -4381,9 +4392,12 @@ class _MobileSettingsDisclosure extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => AppGroupedSection(
-    flat: true,
+    flat: !context.usesAppleGroups,
     children: [
       ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         initiallyExpanded: !context.usesMobileNavigation,
         tilePadding: const EdgeInsets.symmetric(horizontal: 16),
         title: Text(title, style: Theme.of(context).textTheme.bodyLarge),

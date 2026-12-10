@@ -690,7 +690,11 @@ class _TerminalComposerViewState extends State<TerminalComposerView> {
                 Row(
                   children: [
                     SizedBox(
-                      width: singleRow ? ComposerIntentMenu.slotWidth : 0,
+                      width: singleRow
+                          ? (widget.onOpenAi != null || widget.onAskAi != null
+                                ? ComposerIntentMenu.slotWidth
+                                : 48)
+                          : 0,
                     ),
                     Expanded(child: editor),
                     if (singleRow) _expandButton(tokens),
@@ -794,10 +798,14 @@ class _TerminalComposerViewState extends State<TerminalComposerView> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          target,
-          if (model.cwd.isNotEmpty) ...[const SizedBox(height: 6), path],
-          const SizedBox(height: 6),
-          Align(alignment: Alignment.centerLeft, child: _ownership(tokens)),
+          Row(
+            children: [
+              Expanded(child: target),
+              const SizedBox(width: 8),
+              Flexible(child: _ownership(tokens)),
+            ],
+          ),
+          if (model.cwd.isNotEmpty) ...[const SizedBox(height: 4), path],
         ],
       );
     }
@@ -1226,7 +1234,7 @@ class _TerminalComposerViewState extends State<TerminalComposerView> {
       return tr('↑ ↓ select · Enter accept', '↑ ↓ 选择 · Enter 采用');
     }
     if (model.selectedIndex >= 0) {
-      if (compact) return 'Tab';
+      if (compact) return tr('Tab accept', 'Tab 采用');
       return tr('Tab accept · Esc close', 'Tab 采用 · Esc 关闭');
     }
     if (model.ownership == ComposerOwnership.submitting) {

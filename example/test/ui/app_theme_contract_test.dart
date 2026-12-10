@@ -16,6 +16,61 @@ void main() {
     return (lighter + 0.05) / (darker + 0.05);
   }
 
+  testWidgets('dark action states remain legible on macOS and iOS', (
+    tester,
+  ) async {
+    for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildIanvsTerminalTheme(Brightness.dark, platform: platform),
+          home: Scaffold(
+            body: Column(
+              children: [
+                const AppActionButton(label: 'Disabled'),
+                AppActionButton(
+                  label: 'Delete',
+                  tone: AppActionTone.danger,
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final disabled = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Disabled'),
+      );
+      final danger = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Delete'),
+      );
+      final disabledStyle = disabled.style!;
+      final dangerStyle = danger.style!;
+      final disabledFill = disabledStyle.backgroundColor!.resolve({
+        WidgetState.disabled,
+      })!;
+      final disabledText = disabledStyle.foregroundColor!.resolve({
+        WidgetState.disabled,
+      })!;
+      expect(
+        contrastRatio(disabledText, disabledFill),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(
+          dangerStyle.foregroundColor!.resolve({})!,
+          dangerStyle.backgroundColor!.resolve({})!,
+        ),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        disabledFill,
+        isNot(
+          Theme.of(tester.element(find.byType(Scaffold))).colorScheme.primary,
+        ),
+      );
+    }
+  });
+
   test(
     'dark foreground accents stay readable without lightening filled actions',
     () {

@@ -736,7 +736,11 @@ void main() {
           );
           await tester.pumpAndSettle();
           await _capture(tester, '$name-settings');
-          await tester.tap(find.text('Cancel'));
+          await tester.tap(
+            layout.name == 'phone-fixed'
+                ? find.byType(BackButton)
+                : find.text('Cancel'),
+          );
           await tester.pumpAndSettle();
           expect(controller.draft, 'Keep this draft');
           expect(controller.attachments, [source]);
@@ -2269,12 +2273,14 @@ void main() {
           'cancelled-model',
         );
         await tester.tap(
-          find.descendant(
-            of: find.byKey(const Key('ai-settings-dialog')),
-            matching: find.text(
-              variant.locale.languageCode == 'zh' ? '取消' : 'Cancel',
-            ),
-          ),
+          variant.name.startsWith('phone')
+              ? find.byType(BackButton)
+              : find.descendant(
+                  of: find.byKey(const Key('ai-settings-dialog')),
+                  matching: find.text(
+                    variant.locale.languageCode == 'zh' ? '取消' : 'Cancel',
+                  ),
+                ),
         );
         await tester.pumpAndSettle();
         expect(controller.draft, 'Explain this failure, analysis only');

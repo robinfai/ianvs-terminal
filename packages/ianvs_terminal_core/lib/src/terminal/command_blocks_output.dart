@@ -72,6 +72,7 @@ class _CommandBlockTerminalState extends State<CommandBlockTerminal>
         WidgetsBindingObserver,
         AutomaticKeepAliveClientMixin<CommandBlockTerminal> {
   final _viewport = TerminalViewportController();
+  final _horizontalScroll = ScrollController();
   late final SelectionController _selection =
       widget.selectionController ?? SelectionController();
   late final _scroll = _BlockOutputScrollController(
@@ -314,6 +315,7 @@ class _CommandBlockTerminalState extends State<CommandBlockTerminal>
     _viewport.dispose();
     if (widget.selectionController == null) _selection.dispose();
     _scroll.dispose();
+    _horizontalScroll.dispose();
     super.dispose();
   }
 
@@ -407,9 +409,38 @@ class _CommandBlockTerminalState extends State<CommandBlockTerminal>
           ),
         );
         if (widget.scrollHorizontally) {
-          output = SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: output,
+          final scrollChild = output;
+          output = ListenableBuilder(
+            listenable: _horizontalScroll,
+            builder: (context, _) {
+              final overflows =
+                  widget.block.columns * cellWidth > constraints.maxWidth + .5;
+              final offset = _horizontalScroll.hasClients
+                  ? _horizontalScroll.offset
+                  : 0.0;
+              final remaining = _horizontalScroll.hasClients
+                  ? _horizontalScroll.position.maxScrollExtent - offset
+                  : widget.block.columns * cellWidth - constraints.maxWidth;
+              final opaque = tokens.foreground.withValues(alpha: 1);
+              final faded = opaque.withValues(alpha: .15);
+              return ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => LinearGradient(
+                  colors: [
+                    if (overflows && offset > .5) faded else opaque,
+                    opaque,
+                    opaque,
+                    if (overflows && remaining > .5) faded else opaque,
+                  ],
+                  stops: const [0, .035, .965, 1],
+                ).createShader(bounds),
+                child: SingleChildScrollView(
+                  controller: _horizontalScroll,
+                  scrollDirection: Axis.horizontal,
+                  child: scrollChild,
+                ),
+              );
+            },
           );
         }
         if (widget.scrollOutput) {

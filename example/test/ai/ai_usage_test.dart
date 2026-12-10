@@ -66,6 +66,8 @@ void main() {
     expect(aiQuotaPoints(1), '0.0005');
     expect(aiQuotaPoints(2000), '1');
     expect(aiQuotaPoints(7800), '3.9');
+    expect(aiQuotaPoints(1000000000), '500,000');
+    expect(aiQuotaPoints(1000007800), '500,003.9');
   });
   test(
     'HTTP usage uses backend path/auth and does not follow redirects',

@@ -85,15 +85,31 @@ class _SshOnlyShellEmptyState extends StatelessWidget {
                           ],
                           if (onManageProfiles != null &&
                               sshProfiles.isNotEmpty)
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: TextButton(
-                                key: const Key('mobile-manage-connections'),
-                                onPressed: onManageProfiles,
-                                child: Text(
-                                  context.l10n.mobileManageConnections,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    Localizations.localeOf(
+                                              context,
+                                            ).languageCode ==
+                                            'zh'
+                                        ? '连接'
+                                        : 'Connections',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleSmall,
+                                  ),
                                 ),
-                              ),
+                                Flexible(
+                                  child: TextButton(
+                                    key: const Key('mobile-manage-connections'),
+                                    onPressed: onManageProfiles,
+                                    child: Text(
+                                      context.l10n.mobileManageConnections,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           if (sshProfiles.isEmpty)
                             Padding(

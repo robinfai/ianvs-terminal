@@ -401,80 +401,94 @@ class _MobileReplayPlayerState extends State<MobileReplayPlayer>
     return Material(
       key: const Key('mobile-replay-transport'),
       color: context.appTheme.panel,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (largeText) ...[
-              progress,
-              Row(children: [currentTime, const Spacer(), totalTime]),
-            ] else
-              Row(
-                children: [
-                  currentTime,
-                  Expanded(child: progress),
-                  totalTime,
-                ],
-              ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (MediaQuery.textScalerOf(context).scale(17) > 24)
-                  IconButton(
-                    key: const Key('mobile-replay-speed'),
-                    tooltip:
-                        '${context.l10n.mobilePlaybackSpeed} · ${state?.speed ?? 1}×',
-                    onPressed: _showOptions,
-                    icon: const Icon(Icons.speed_rounded),
-                  )
-                else
-                  TextButton(
-                    key: const Key('mobile-replay-speed'),
-                    onPressed: _showOptions,
-                    child: Text('${state?.speed ?? 1}×'),
+                if (largeText) ...[
+                  progress,
+                  Row(children: [currentTime, const Spacer(), totalTime]),
+                ] else
+                  Row(
+                    children: [
+                      currentTime,
+                      Expanded(child: progress),
+                      totalTime,
+                    ],
                   ),
-                IconButton(
-                  key: const Key('mobile-replay-back-ten'),
-                  tooltip: context.l10n.mobileSkipBack,
-                  onPressed: enabled ? () => _seekBy(-10) : null,
-                  icon: const Icon(Icons.replay_10_rounded),
-                ),
-                IconButton.filled(
-                  key: const Key('mobile-replay-toggle'),
-                  tooltip: state?.isPlaying == true
-                      ? context.l10n.pauseReplay
-                      : context.l10n.playReplay,
-                  onPressed: enabled ? controller.togglePlayback : null,
-                  iconSize: 24,
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size.square(48),
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.center,
-                    shape: const CircleBorder(),
-                  ),
-                  icon: Icon(
-                    state?.isPlaying == true
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                  ),
-                ),
-                IconButton(
-                  key: const Key('mobile-replay-forward-ten'),
-                  tooltip: context.l10n.mobileSkipForward,
-                  onPressed: enabled ? () => _seekBy(10) : null,
-                  icon: const Icon(Icons.forward_10_rounded),
-                ),
-                IconButton(
-                  key: const Key('mobile-replay-content-only'),
-                  tooltip: context.l10n.mobileHidePlaybackControls,
-                  onPressed: () => setState(() => _contentOnly = true),
-                  icon: const Icon(Icons.fullscreen_rounded),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (MediaQuery.textScalerOf(context).scale(17) > 24)
+                      IconButton(
+                        key: const Key('mobile-replay-speed'),
+                        tooltip:
+                            '${context.l10n.mobilePlaybackSpeed} · ${state?.speed ?? 1}×',
+                        onPressed: _showOptions,
+                        icon: const Icon(Icons.speed_rounded),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        key: const Key('mobile-replay-speed'),
+                        style: OutlinedButton.styleFrom(
+                          shape: const StadiumBorder(),
+                          minimumSize: const Size(64, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        onPressed: _showOptions,
+                        icon: const Icon(Icons.expand_more, size: 16),
+                        label: Text('${state?.speed ?? 1}×'),
+                      ),
+                    IconButton(
+                      key: const Key('mobile-replay-back-ten'),
+                      tooltip: context.l10n.mobileSkipBack,
+                      onPressed: enabled ? () => _seekBy(-10) : null,
+                      icon: const Icon(Icons.replay_10_rounded),
+                    ),
+                    IconButton.filled(
+                      key: const Key('mobile-replay-toggle'),
+                      tooltip: state?.isPlaying == true
+                          ? context.l10n.pauseReplay
+                          : context.l10n.playReplay,
+                      onPressed: enabled ? controller.togglePlayback : null,
+                      iconSize: 24,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(48),
+                        foregroundColor: Theme.of(
+                          context,
+                        ).colorScheme.onPrimary,
+                        padding: EdgeInsets.zero,
+                        alignment: Alignment.center,
+                        shape: const CircleBorder(),
+                      ),
+                      icon: Icon(
+                        state?.isPlaying == true
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('mobile-replay-forward-ten'),
+                      tooltip: context.l10n.mobileSkipForward,
+                      onPressed: enabled ? () => _seekBy(10) : null,
+                      icon: const Icon(Icons.forward_10_rounded),
+                    ),
+                    IconButton(
+                      key: const Key('mobile-replay-content-only'),
+                      tooltip: context.l10n.mobileHidePlaybackControls,
+                      onPressed: () => setState(() => _contentOnly = true),
+                      icon: const Icon(Icons.fullscreen_rounded),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -524,6 +538,7 @@ class _MobileReplayPlayerState extends State<MobileReplayPlayer>
                           maxScale: 4,
                           child: IgnorePointer(
                             child: ReplayViewportFit(
+                              alignment: Alignment.center,
                               recordedViewportSize: widget.recordedViewportSize,
                               child: ExcludeFocus(child: widget.viewport),
                             ),

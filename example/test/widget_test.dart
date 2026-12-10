@@ -2352,7 +2352,7 @@ void main() {
     expect(renderedPreview, 'first command\nsecond command');
     expect(fakeBindings.writes, isEmpty);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await pasteFuture;
     expect(fakeBindings.writes, isEmpty);

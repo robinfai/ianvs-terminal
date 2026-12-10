@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../foundation/app_theme_tokens.dart';
 import 'app_menu.dart';
+import 'app_setting_help.dart';
 
 /// A form select whose anchored menu shares the field's typography and shape.
 /// Menu rows adapt to pointer/touch input and grow with their content.
@@ -333,6 +334,7 @@ class _AppDropdownFieldState<T> extends FormFieldState<T> {
                                 : FlexFit.loose,
                             child: selectedChild,
                           ),
+                          ?AppFieldAccessory.of(context),
                           SizedBox(width: tokens.spacing.md),
                           Icon(
                             Theme.of(context).platform == TargetPlatform.iOS

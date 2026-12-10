@@ -793,7 +793,7 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
       children: [
         _buildSearchField(context, compact: true),
         Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             ..._buildSearchNavigationButtons(actionButtonConstraints),
             _buildSearchCloseButton(actionButtonConstraints),

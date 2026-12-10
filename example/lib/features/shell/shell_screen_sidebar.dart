@@ -325,8 +325,7 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
             minLeadingWidth: 18,
             horizontalTitleGap: palette.spacing.sm,
             contentPadding: EdgeInsets.only(
-              left:
-                  palette.spacing.sm + math.min(depth, 5) * palette.spacing.sm,
+              left: palette.spacing.sm + math.min(depth, 5) * 12.0,
               right: palette.spacing.sm,
             ),
             leading: pathLabel
@@ -430,9 +429,7 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
                   borderRadius: BorderRadius.circular(palette.spacing.sm),
                 ),
                 contentPadding: EdgeInsets.only(
-                  left:
-                      palette.spacing.sm +
-                      math.min(depth, 5) * palette.spacing.sm,
+                  left: palette.spacing.sm + math.min(depth, 5) * 12.0,
                   right: palette.spacing.xs,
                 ),
                 leading: tab.activePane.isExited || widget.hasNewOutput(tab)

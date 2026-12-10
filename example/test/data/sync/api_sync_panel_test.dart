@@ -153,7 +153,7 @@ void main() {
       expect(harness.coordinator.phase, LocalFirstSyncPhase.conflict);
       await _pumpPanel(tester, harness.coordinator);
 
-      expect(find.textContaining('Connections: /name'), findsOneWidget);
+      expect(find.textContaining('Connections: Name'), findsOneWidget);
       expect(find.byKey(const Key('api-sync-keep-local')), findsOneWidget);
       expect(find.byKey(const Key('api-sync-use-remote')), findsOneWidget);
 
