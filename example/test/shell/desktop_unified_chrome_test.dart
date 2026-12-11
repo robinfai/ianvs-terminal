@@ -532,14 +532,23 @@ void main() {
                 (r['height']! as num).toDouble(),
               ),
             );
+        final tabRect = tester.getRect(find.byKey(const Key('shell-tab-1')));
         expect(regions.any((r) => r.contains(menu.center)), isFalse);
+        expect(regions.any((r) => r.contains(tabRect.center)), isFalse);
+        // Perimeter strips above and below the tab height remain draggable.
         expect(
           regions.any(
-            (r) => r.contains(
-              tester.getCenter(find.byKey(const Key('shell-tab-1'))),
-            ),
+            (r) => r.contains(Offset(tabRect.center.dx, chrome.top + 3)),
           ),
-          isFalse,
+          isTrue,
+          reason: 'Top perimeter above tabs must drag the native window',
+        );
+        expect(
+          regions.any(
+            (r) => r.contains(Offset(tabRect.center.dx, chrome.bottom - 3)),
+          ),
+          isTrue,
+          reason: 'Bottom perimeter below tabs must drag the native window',
         );
         final sessions = container.read(sessionControllerProvider.notifier);
         final profile = container

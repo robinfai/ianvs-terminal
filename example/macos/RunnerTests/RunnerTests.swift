@@ -27,9 +27,11 @@ private final class ConfirmedCloseTrackingMainFlutterWindow: MainFlutterWindow {
 
 private final class DragTrackingMainFlutterWindow: MainFlutterWindow {
   private(set) var performedDragEvent: NSEvent?
+  private(set) var movableDuringPerformDrag: Bool?
 
   override func performDrag(with event: NSEvent) {
     performedDragEvent = event
+    movableDuringPerformDrag = isMovable
   }
 }
 
@@ -472,7 +474,7 @@ class RunnerTests: XCTestCase {
       )
     )
     XCTAssertTrue(window.styleMask.contains(.fullSizeContentView))
-    XCTAssertTrue(window.isMovable)
+    XCTAssertFalse(window.isMovable)
     XCTAssertEqual(window.frame.origin.x, savedFrame.origin.x, accuracy: 0.01)
     XCTAssertEqual(window.frame.origin.y, savedFrame.origin.y, accuracy: 0.01)
     XCTAssertEqual(window.frame.width, savedFrame.width, accuracy: 0.01)
@@ -645,6 +647,28 @@ class RunnerTests: XCTestCase {
       "An unmeasured or resized layout must not hijack controls")
   }
 
+  func testPerimeterStripsAboveAndBelowTabsDragWindowWhileTabCenterDoesNot() {
+    let size = NSSize(width: 900, height: 600)
+    // 46pt bar = 9pt top perimeter + 28pt tab band + 9pt bottom perimeter.
+    let regions = [
+      NSRect(x: 0, y: 0, width: 90, height: 46),
+      NSRect(x: 90, y: 0, width: 650, height: 9),
+      NSRect(x: 90, y: 37, width: 650, height: 9),
+    ]
+    // Top perimeter above tab (yFromTop = 4 -> y = 596).
+    XCTAssertTrue(MainFlutterWindow.shouldStartNativeWindowDrag(
+      at: NSPoint(x: 240, y: 596), contentSize: size,
+      chromeHeight: 46, draggableRegions: regions))
+    // Bottom perimeter below tab (yFromTop = 42 -> y = 558).
+    XCTAssertTrue(MainFlutterWindow.shouldStartNativeWindowDrag(
+      at: NSPoint(x: 240, y: 558), contentSize: size,
+      chromeHeight: 46, draggableRegions: regions))
+    // Tab body center (yFromTop = 23 -> y = 577) belongs to Flutter tab drag.
+    XCTAssertFalse(MainFlutterWindow.shouldStartNativeWindowDrag(
+      at: NSPoint(x: 240, y: 577), contentSize: size,
+      chromeHeight: 46, draggableRegions: regions))
+  }
+
   func testTrafficLightsStayCenteredDuringNativeTitleLayout() throws {
     let window = MainFlutterWindow(
       contentRect: NSRect(x: 100, y: 200, width: 900, height: 600),
@@ -749,8 +773,11 @@ class RunnerTests: XCTestCase {
     XCTAssertFalse(window.forwardChromeMouseEvent(try event(.rightMouseDown, 200, 578)))
     let gap = try event(.leftMouseDown, 450, 578)
     XCTAssertFalse(window.forwardChromeMouseEvent(gap))
+    window.isMovable = false
     window.sendEvent(gap)
     XCTAssertTrue(window.performedDragEvent === gap)
+    XCTAssertEqual(window.movableDuringPerformDrag, true)
+    XCTAssertFalse(window.isMovable)
     if let close = window.standardWindowButton(.closeButton) {
       let point = close.convert(NSPoint(x: close.bounds.midX, y: close.bounds.midY), to: nil)
       XCTAssertFalse(window.forwardChromeMouseEvent(try event(.leftMouseDown, point.x, point.y)))

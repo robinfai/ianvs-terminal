@@ -538,15 +538,17 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
         : null;
   }
 
-  static const double _desktopMaxTabWidth = 320;
+  static const double _desktopMaxTabWidth = 240;
   static const double _regularMinTabWidth = 180;
-  static const double _compactMinTabWidth = 104;
+  static const double _compactMinTabWidth = 108;
   static const double _compactTabThreshold = 140;
   static double get _tabActionButtonWidth =>
       defaultTargetPlatform == TargetPlatform.iOS ? 44 : 40;
 
   String? _draggingSessionId;
   _ShellSessionDragData? _externalDragData;
+  int? _activeDragPointer;
+  bool _globalDragRouteAttached = false;
   Offset? _lastDragGlobalPosition;
   int _visibleTabCount = 0;
   double _visibleTabWidth = 0;
@@ -573,6 +575,7 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
 
   @override
   void dispose() {
+    _detachGlobalDragRoute();
     _dragCompletionTimer?.cancel();
     _removeExternalDragFeedbackOverlay();
     _externalDragOutsideStrip.dispose();
@@ -596,7 +599,20 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
       return false;
     }
     final origin = renderObject.localToGlobal(Offset.zero);
-    return (origin & renderObject.size).contains(globalPosition);
+    final rect = origin & renderObject.size;
+    if (_usesDelayedDragStart) {
+      return rect.contains(globalPosition);
+    }
+    // Keep horizontal tab reordering stable across the full titlebar height
+    // (including the top/bottom window-drag perimeter bands), and switch to
+    // external pane-split mode as soon as the pointer enters the terminal area.
+    final reorderBand = Rect.fromLTRB(
+      rect.left,
+      rect.top - _desktopTabPerimeterVerticalInset,
+      rect.right,
+      rect.bottom + _desktopTabPerimeterVerticalInset,
+    );
+    return reorderBand.contains(globalPosition);
   }
 
   int insertionIndexForGlobalPosition(Offset globalPosition) {
@@ -613,6 +629,34 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
       0,
       visibleCount,
     );
+  }
+
+  void _attachGlobalDragRoute() {
+    if (_globalDragRouteAttached) return;
+    _globalDragRouteAttached = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(
+      _handleGlobalPointerEvent,
+    );
+  }
+
+  void _detachGlobalDragRoute() {
+    if (!_globalDragRouteAttached) return;
+    _globalDragRouteAttached = false;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(
+      _handleGlobalPointerEvent,
+    );
+  }
+
+  void _handleGlobalPointerEvent(PointerEvent event) {
+    final pointer = _activeDragPointer;
+    if (pointer != null && event.pointer != pointer) {
+      return;
+    }
+    if (event is PointerMoveEvent) {
+      _handleDragPointerPosition(event.position);
+    } else if (event is PointerCancelEvent) {
+      _handleDragPointerCancel();
+    }
   }
 
   void _handleDragPointerPosition(Offset globalPosition) {
@@ -696,6 +740,8 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
   }
 
   void _handleDragPointerCancel() {
+    _detachGlobalDragRoute();
+    _activeDragPointer = null;
     _dragCompletionTimer?.cancel();
     _dragCompletionTimer = null;
     _activeReorderListState = null;
@@ -841,6 +887,7 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
                                 );
                                 _externalDragData = data;
                                 _externalDragOutsideStrip.value = false;
+                                _attachGlobalDragRoute();
                                 _insertExternalDragFeedbackOverlay();
                                 widget.onSessionDragStarted(data);
                                 final globalPosition = _lastDragGlobalPosition;
@@ -850,6 +897,8 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
                               }
                             },
                             onReorderEnd: (_) {
+                              _detachGlobalDragRoute();
+                              _activeDragPointer = null;
                               if (_draggingSessionId == null &&
                                   _externalDragData == null) {
                                 return;
@@ -939,6 +988,9 @@ class _ShellTabStripState extends State<_ShellTabStrip> {
                                           isDragging: isDragging,
                                           onReorderListResolved: (state) {
                                             _activeReorderListState = state;
+                                          },
+                                          onPointerDownId: (pointer) {
+                                            _activeDragPointer = pointer;
                                           },
                                           onPointerPosition:
                                               _handleDragPointerPosition,
@@ -1207,45 +1259,47 @@ class _ShellExternalTabDragFeedback extends StatelessWidget {
       palette.focusRing.withValues(alpha: 0.07),
       palette.panelElevated,
     );
-    return RepaintBoundary(
-      child: ExcludeSemantics(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: background.withValues(alpha: 0.96),
-            borderRadius: BorderRadius.circular(palette.radius.md),
-            border: Border.all(
-              color: palette.borderStrong.withValues(alpha: 0.82),
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: background.withValues(alpha: 0.96),
+              borderRadius: BorderRadius.circular(palette.radius.md),
+              border: Border.all(
+                color: palette.borderStrong.withValues(alpha: 0.82),
+              ),
+              boxShadow: palette.elevation.floating,
             ),
-            boxShadow: palette.elevation.floating,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.terminal_rounded,
-                  size: 15,
-                  color: palette.textMuted,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: palette.textPrimary,
-                      fontWeight: FontWeight.w600,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.terminal_rounded,
+                    size: 15,
+                    color: palette.textMuted,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: palette.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.drag_indicator_rounded,
-                  size: 15,
-                  color: palette.textSubtle,
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.drag_indicator_rounded,
+                    size: 15,
+                    color: palette.textSubtle,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1261,6 +1315,7 @@ class _ShellTabDragStartRegion extends StatelessWidget {
     required this.useDelayedStart,
     required this.isDragging,
     required this.onReorderListResolved,
+    required this.onPointerDownId,
     required this.onPointerPosition,
     required this.onPointerCancel,
     required this.child,
@@ -1270,6 +1325,7 @@ class _ShellTabDragStartRegion extends StatelessWidget {
   final bool useDelayedStart;
   final bool isDragging;
   final ValueChanged<SliverReorderableListState?> onReorderListResolved;
+  final ValueChanged<int> onPointerDownId;
   final ValueChanged<Offset> onPointerPosition;
   final VoidCallback onPointerCancel;
   final Widget child;
@@ -1287,6 +1343,7 @@ class _ShellTabDragStartRegion extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onPointerDown: (event) {
           onReorderListResolved(SliverReorderableList.maybeOf(context));
+          onPointerDownId(event.pointer);
           onPointerPosition(event.position);
         },
         onPointerMove: (event) => onPointerPosition(event.position),
@@ -1331,6 +1388,9 @@ class _ShellNewTabButton extends StatelessWidget {
 class _ShellTabTone {
   const _ShellTabTone({
     required this.activeBackground,
+    required this.activeBorder,
+    required this.inactiveBackground,
+    required this.inactiveBorder,
     required this.trackBackground,
     required this.hoverBackground,
     required this.border,
@@ -1340,6 +1400,9 @@ class _ShellTabTone {
   });
 
   final Color activeBackground;
+  final Color activeBorder;
+  final Color inactiveBackground;
+  final Color inactiveBorder;
   final Color trackBackground;
   final Color hoverBackground;
   final Color border;
@@ -1353,6 +1416,9 @@ class _ShellTabTone {
     final chrome = palette.shellChrome;
     return _ShellTabTone(
       activeBackground: chrome.tabActiveBackground,
+      activeBorder: chrome.tabActiveBorder,
+      inactiveBackground: chrome.tabInactiveBackground,
+      inactiveBorder: chrome.tabInactiveBorder,
       trackBackground: chrome.tabTrackBackground,
       hoverBackground: chrome.tabHoverBackground,
       border: chrome.tabBorder,
@@ -1666,18 +1732,16 @@ class _ShellTabOverflowMenuState extends State<_ShellTabOverflowMenu> {
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 120),
                           width: 30,
-                          height: 30,
+                          height: 28,
                           decoration: BoxDecoration(
                             color: background,
-                            borderRadius: BorderRadius.circular(
-                              widget.palette.radius.md,
-                            ),
+                            borderRadius: BorderRadius.circular(9),
                             border: Border.all(
-                              color: isActive || _hovered || isOpen
-                                  ? (activeTone?.border ?? chromeTone.border)
-                                        .withValues(
-                                          alpha: isActive ? 0.34 : 0.18,
-                                        )
+                              color: isActive
+                                  ? (activeTone?.activeBorder ??
+                                        chromeTone.activeBorder)
+                                  : _hovered || isOpen
+                                  ? chromeTone.inactiveBorder
                                   : Colors.transparent,
                             ),
                           ),
@@ -2769,14 +2833,9 @@ class _ShellTabButtonState extends State<_ShellTabButton>
       tabStatus.statusColor,
     );
     final tone = _ShellTabTone.fromTerminalBackground(palette: widget.palette);
-    final activeSurface =
-        !usesPersistentTouchClose &&
-            Theme.of(context).brightness == Brightness.dark
-        ? Color.alphaBlend(
-            tone.primaryText.withValues(alpha: 0.06),
-            tone.activeBackground,
-          )
-        : tone.activeBackground;
+    final activeSurface = tone.activeBackground;
+    final tabRadius = usesPersistentTouchClose ? widget.palette.radius.md : 9.0;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tabTextStyle = Theme.of(context).textTheme.titleSmall!.copyWith(
       color: widget.isActive ? tone.primaryText : tone.mutedText,
       fontSize: 12.5,
@@ -2818,7 +2877,7 @@ class _ShellTabButtonState extends State<_ShellTabButton>
             requestedColor: requestedStatusColor,
             backgroundColor: widget.isActive
                 ? activeSurface
-                : widget.chromeBackgroundColor,
+                : tone.inactiveBackground,
             fallbackColor: widget.isActive ? tone.primaryText : tone.mutedText,
             maxWidth: widget.compact ? 48 : 72,
           ),
@@ -2885,11 +2944,22 @@ class _ShellTabButtonState extends State<_ShellTabButton>
         child: Padding(
           padding: usesPersistentTouchClose
               ? EdgeInsets.zero
-              : const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+              : const EdgeInsets.symmetric(horizontal: 3),
           child: DecoratedBox(
             key: Key('shell-tab-border-${widget.tab.sessionId}'),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(widget.palette.radius.md),
+              borderRadius: BorderRadius.circular(tabRadius),
+              boxShadow: !usesPersistentTouchClose && widget.isActive
+                  ? [
+                      BoxShadow(
+                        color: isDark
+                            ? Colors.black.withValues(alpha: 0.28)
+                            : widget.palette.accent.withValues(alpha: 0.14),
+                        blurRadius: isDark ? 4 : 3,
+                        offset: const Offset(0, 1),
+                      ),
+                    ]
+                  : null,
             ),
             child: Stack(
               children: [
@@ -2916,14 +2986,14 @@ class _ShellTabButtonState extends State<_ShellTabButton>
                         key: Key('shell-tab-${widget.tab.sessionId}'),
                         focusNode: widget.focusNode,
                         style: ButtonStyle(
-                          minimumSize: const WidgetStatePropertyAll(
-                            Size(0, 30),
+                          minimumSize: WidgetStatePropertyAll(
+                            Size(0, usesPersistentTouchClose ? 30 : 28),
                           ),
                           padding: WidgetStatePropertyAll(
                             usesPersistentTouchClose && widget.isActive
                                 ? const EdgeInsets.only(left: 8, right: 48)
                                 : EdgeInsets.only(
-                                    left: widget.compact ? 8 : 12,
+                                    left: widget.compact ? 8 : 10,
                                     right: usesPersistentTouchClose
                                         ? 28
                                         : actionWidth + 10,
@@ -2950,7 +3020,7 @@ class _ShellTabButtonState extends State<_ShellTabButton>
                                 states.contains(WidgetState.focused)) {
                               return tone.hoverBackground;
                             }
-                            return Colors.transparent;
+                            return tone.inactiveBackground;
                           }),
                           side: WidgetStateProperty.resolveWith((states) {
                             if (states.contains(WidgetState.focused)) {
@@ -2963,21 +3033,17 @@ class _ShellTabButtonState extends State<_ShellTabButton>
                                 ? BorderSide(
                                     color: usesPersistentTouchClose
                                         ? tone.border.withValues(alpha: 0.34)
-                                        : tone.border,
-                                    width: usesPersistentTouchClose
-                                        ? 1
-                                        : 1 /
-                                              MediaQuery.devicePixelRatioOf(
-                                                context,
-                                              ),
+                                        : tone.activeBorder,
+                                    width: 1,
                                   )
-                                : BorderSide.none;
+                                : BorderSide(
+                                    color: tone.inactiveBorder,
+                                    width: 1,
+                                  );
                           }),
                           shape: WidgetStatePropertyAll(
                             RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                widget.palette.radius.md,
-                              ),
+                              borderRadius: BorderRadius.circular(tabRadius),
                             ),
                           ),
                         ),
