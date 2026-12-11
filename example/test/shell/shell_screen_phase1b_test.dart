@@ -327,9 +327,7 @@ void main() {
       const <WidgetState>{},
     );
     final titleSurfaceColor = tester
-        .widget<ColoredBox>(
-          find.byKey(const Key('shell-chrome-title-surface')),
-        )
+        .widget<ColoredBox>(find.byKey(const Key('shell-chrome-title-surface')))
         .color;
     expect(activeBackground, isNot(const Color(0xFF11141A)));
     expect(activeBackground, isNot(titleSurfaceColor));
