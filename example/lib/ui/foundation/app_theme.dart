@@ -7,7 +7,7 @@ import 'app_theme_tokens.dart';
 import 'ide_theme.dart';
 
 /// Matches MainFlutterWindow.chromeBarHeight, including its native drag region.
-const appWindowTitleBarHeight = 44.0;
+const appWindowTitleBarHeight = 46.0;
 
 /// Shared Ianvs components and typography, plus Trail's terminal surfaces.
 ThemeData buildIanvsTerminalTheme(
@@ -88,19 +88,47 @@ ThemeData buildIanvsTerminalTheme(
       lg: design.panelRadius,
       xl: design.panelRadius,
     ),
-    // Desktop chrome follows the same semantic surfaces as mobile pages.
-    shellChrome: AppShellChromeColors(
-      base: design.canvas,
-      surface: design.raised,
-      rail: design.chrome,
-      tabActiveBackground: design.field,
-      tabTrackBackground: design.chrome,
-      tabHoverBackground: design.raised,
-      tabBorder: design.separator,
-      tabTextPrimary: design.text,
-      tabTextMuted: design.muted,
-      tabTextSubtle: design.subtle,
-    ),
+    // Distinct 3-tier shell chrome palette so every tab capsule (active and
+    // inactive) separates clearly from the draggable titlebar background.
+    shellChrome: brightness == Brightness.dark
+        ? AppShellChromeColors(
+            base: design.canvas,
+            surface: const Color(0xFF15171B),
+            rail: const Color(0xFF15171B),
+            tabActiveBackground: const Color(0xFF263750),
+            tabActiveBorder: highContrast
+                ? const Color(0xCC58A6FF)
+                : const Color(0x9458A6FF),
+            tabInactiveBackground: const Color(0xFF242831),
+            tabInactiveBorder: highContrast
+                ? const Color(0x47FFFFFF)
+                : const Color(0x14FFFFFF),
+            tabTrackBackground: const Color(0xFF15171B),
+            tabHoverBackground: const Color(0xFF2B303B),
+            tabBorder: design.separator,
+            tabTextPrimary: const Color(0xFFF4F9FF),
+            tabTextMuted: const Color(0xFFADB5C2),
+            tabTextSubtle: const Color(0xFF8C95A6),
+          )
+        : AppShellChromeColors(
+            base: design.canvas,
+            surface: const Color(0xFFE4E6EE),
+            rail: const Color(0xFFE4E6EE),
+            tabActiveBackground: const Color(0xFFFFFFFF),
+            tabActiveBorder: highContrast
+                ? const Color(0xCC007AFF)
+                : const Color(0x7A007AFF),
+            tabInactiveBackground: const Color(0xFFF1F2F7),
+            tabInactiveBorder: highContrast
+                ? const Color(0x420F172A)
+                : const Color(0x180F172A),
+            tabTrackBackground: const Color(0xFFE4E6EE),
+            tabHoverBackground: const Color(0xFFF9FAFC),
+            tabBorder: design.separator,
+            tabTextPrimary: const Color(0xFF0F172A),
+            tabTextMuted: const Color(0xFF4E5460),
+            tabTextSubtle: const Color(0xFF666D7A),
+          ),
     controls: touch
         ? const AppThemeControls(dense: 44, compact: 48, regular: 48)
         : null,

@@ -144,6 +144,9 @@ class AppShellChromeColors {
     required this.surface,
     required this.rail,
     required this.tabActiveBackground,
+    required this.tabActiveBorder,
+    required this.tabInactiveBackground,
+    required this.tabInactiveBorder,
     required this.tabTrackBackground,
     required this.tabHoverBackground,
     required this.tabBorder,
@@ -156,6 +159,9 @@ class AppShellChromeColors {
   final Color surface;
   final Color rail;
   final Color tabActiveBackground;
+  final Color tabActiveBorder;
+  final Color tabInactiveBackground;
+  final Color tabInactiveBorder;
   final Color tabTrackBackground;
   final Color tabHoverBackground;
   final Color tabBorder;
@@ -168,6 +174,9 @@ class AppShellChromeColors {
     Color? surface,
     Color? rail,
     Color? tabActiveBackground,
+    Color? tabActiveBorder,
+    Color? tabInactiveBackground,
+    Color? tabInactiveBorder,
     Color? tabTrackBackground,
     Color? tabHoverBackground,
     Color? tabBorder,
@@ -180,6 +189,10 @@ class AppShellChromeColors {
       surface: surface ?? this.surface,
       rail: rail ?? this.rail,
       tabActiveBackground: tabActiveBackground ?? this.tabActiveBackground,
+      tabActiveBorder: tabActiveBorder ?? this.tabActiveBorder,
+      tabInactiveBackground:
+          tabInactiveBackground ?? this.tabInactiveBackground,
+      tabInactiveBorder: tabInactiveBorder ?? this.tabInactiveBorder,
       tabTrackBackground: tabTrackBackground ?? this.tabTrackBackground,
       tabHoverBackground: tabHoverBackground ?? this.tabHoverBackground,
       tabBorder: tabBorder ?? this.tabBorder,
@@ -197,6 +210,17 @@ class AppShellChromeColors {
       tabActiveBackground: Color.lerp(
         tabActiveBackground,
         other.tabActiveBackground,
+        t,
+      )!,
+      tabActiveBorder: Color.lerp(tabActiveBorder, other.tabActiveBorder, t)!,
+      tabInactiveBackground: Color.lerp(
+        tabInactiveBackground,
+        other.tabInactiveBackground,
+        t,
+      )!,
+      tabInactiveBorder: Color.lerp(
+        tabInactiveBorder,
+        other.tabInactiveBorder,
         t,
       )!,
       tabTrackBackground: Color.lerp(
@@ -253,28 +277,34 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
 
   static const _lightShellChrome = AppShellChromeColors(
     base: Color(0xFFF5F5F7),
-    surface: Color(0xFFF9FAFB),
-    rail: Color(0xFFEDEEF2),
+    surface: Color(0xFFE4E6EE),
+    rail: Color(0xFFE4E6EE),
     tabActiveBackground: Color(0xFFFFFFFF),
-    tabTrackBackground: Color(0xB3D9DBE1),
-    tabHoverBackground: Color(0xFFE1E3E8),
+    tabActiveBorder: Color(0x7A007AFF),
+    tabInactiveBackground: Color(0xFFF1F2F7),
+    tabInactiveBorder: Color(0x180F172A),
+    tabTrackBackground: Color(0xFFE4E6EE),
+    tabHoverBackground: Color(0xFFF9FAFC),
     tabBorder: Color(0xFFA7A7AD),
-    tabTextPrimary: Color(0xFF1D1D1F),
-    tabTextMuted: Color(0xFF55565A),
-    tabTextSubtle: Color(0xFF6E6E73),
+    tabTextPrimary: Color(0xFF0F172A),
+    tabTextMuted: Color(0xFF4E5460),
+    tabTextSubtle: Color(0xFF666D7A),
   );
 
   static const _darkShellChrome = AppShellChromeColors(
-    base: Color(0xFF242424),
-    surface: Color(0xFF292929),
-    rail: Color(0xFF242424),
-    tabActiveBackground: Color(0xFF454545),
-    tabTrackBackground: Color(0xFF242424),
-    tabHoverBackground: Color(0xFF2F3032),
+    base: Color(0xFF15171B),
+    surface: Color(0xFF15171B),
+    rail: Color(0xFF15171B),
+    tabActiveBackground: Color(0xFF263750),
+    tabActiveBorder: Color(0x9458A6FF),
+    tabInactiveBackground: Color(0xFF242831),
+    tabInactiveBorder: Color(0x14FFFFFF),
+    tabTrackBackground: Color(0xFF15171B),
+    tabHoverBackground: Color(0xFF2B303B),
     tabBorder: Color(0xFF778286),
-    tabTextPrimary: Color(0xFFF3F5F6),
-    tabTextMuted: Color(0xFFB8B8BD),
-    tabTextSubtle: Color(0xFFA0A0A5),
+    tabTextPrimary: Color(0xFFF4F9FF),
+    tabTextMuted: Color(0xFFADB5C2),
+    tabTextSubtle: Color(0xFF8C95A6),
   );
 
   static const light = AppThemeTokens(

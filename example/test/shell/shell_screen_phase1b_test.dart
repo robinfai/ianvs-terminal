@@ -260,7 +260,7 @@ void main() {
       final singleTabWidth = tester
           .getSize(find.byKey(const Key('shell-tab-1')))
           .width;
-      expect(singleTabWidth, closeTo(math.min(320, stripWidth - 40) - 6, 1));
+      expect(singleTabWidth, closeTo(math.min(240, stripWidth - 40) - 6, 1));
 
       await openNewShellTab(tester);
 
@@ -280,7 +280,7 @@ void main() {
       );
       expect(
         firstTabWidth,
-        closeTo(math.min(320, (stripWidth - 40) / 2) - 6, 1),
+        closeTo(math.min(240, (stripWidth - 40) / 2) - 6, 1),
       );
       expect(find.byKey(const Key('shell-tab-overflow-button')), findsNothing);
 
@@ -295,7 +295,7 @@ void main() {
       expect(threeTabWidths[1], closeTo(threeTabWidths[2], 1));
       expect(
         threeTabWidths[0],
-        closeTo(math.min(320, (stripWidth - 40) / 3) - 6, 1),
+        closeTo(math.min(240, (stripWidth - 40) / 3) - 6, 1),
       );
       expect(
         tester.getRect(find.byKey(const Key('shell-chrome-new-tab'))).right,
@@ -326,11 +326,16 @@ void main() {
       const Key('shell-tab-1'),
       const <WidgetState>{},
     );
+    final titleSurfaceColor = tester
+        .widget<ColoredBox>(
+          find.byKey(const Key('shell-chrome-title-surface')),
+        )
+        .color;
     expect(activeBackground, isNot(const Color(0xFF11141A)));
-    expect(_channelSpread(activeBackground), lessThanOrEqualTo(18));
+    expect(activeBackground, isNot(titleSurfaceColor));
     expect(
       activeBackground.computeLuminance(),
-      greaterThan(const Color(0xFF11141A).computeLuminance()),
+      greaterThan(titleSurfaceColor.computeLuminance()),
     );
     expect(
       _tabButtonOverlay(tester, const Key('shell-tab-1'), {
@@ -382,7 +387,13 @@ void main() {
       const Key('shell-tab-1'),
       const <WidgetState>{},
     );
-    expect(inactiveBackground, Colors.transparent);
+    expect(inactiveBackground.a, greaterThan(0.9));
+    expect(inactiveBackground, isNot(titleSurfaceColor));
+    expect(inactiveBackground, isNot(activeBackground));
+    expect(
+      inactiveBackground.computeLuminance(),
+      greaterThan(titleSurfaceColor.computeLuminance()),
+    );
     final inactiveBorder = _decoratedBoxBorder(
       tester,
       const Key('shell-tab-border-1'),
