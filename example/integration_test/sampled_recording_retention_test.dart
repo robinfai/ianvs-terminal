@@ -474,10 +474,15 @@ done""",
           isEmpty,
         );
         expect(library.activeClaims, isEmpty);
+        expect(find.byKey(const Key('shell-runtime-error')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('shell-runtime-error-details')));
+        await tester.pumpAndSettle();
         expect(
           find.textContaining('Protected recordings occupy the storage budget'),
           findsWidgets,
         );
+        Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+        await tester.pumpAndSettle();
         await _capture(boundary, run, 'protected-budget');
         final viewport = find.byType(TerminalViewport).first;
         await tester.tap(viewport);
