@@ -4036,10 +4036,8 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
         'incoming_graphics_signature': terminalGraphicsSignature(
           frame.graphics,
         ),
-        if (pendingFramesBefore != null)
-          'pending_frames_before': pendingFramesBefore,
-        if (pendingFramesAfter != null)
-          'pending_frames_after': pendingFramesAfter,
+        'pending_frames_before': ?pendingFramesBefore,
+        'pending_frames_after': ?pendingFramesAfter,
         'applied_graphics_count': appliedGraphics.length,
         'applied_graphics_signature': terminalGraphicsSignature(
           appliedGraphics,
