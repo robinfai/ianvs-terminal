@@ -197,6 +197,10 @@ final class _AppStartupDataSetupViewState
       await (widget.settings as AppStartupMasterKeyCapability)
           .importPortableMasterKey(portableMasterKey);
     }
+    await _reconnectAndRetry(request);
+  }
+
+  Future<void> _reconnectAndRetry(DataApiRemoteLoginRequest request) async {
     try {
       await widget.settings.reconnect(request);
     } on DataApiRemoteRevocationPendingWarning {
@@ -356,7 +360,17 @@ final class _AppStartupDataSetupViewState
             padding: const EdgeInsets.all(24),
             children: [
               Text('Trail', style: theme.textTheme.headlineLarge),
-              const SizedBox(height: 32),
+              if (_isMobile) ...[
+                const SizedBox(height: 8),
+                Text(context.l10n.mobileLocalWelcomeDetail),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                key: const Key('app-startup-skip-data-api'),
+                onPressed: _runningAction ? null : _skip,
+                child: Text(context.l10n.mobileStartLocally),
+              ),
+              const SizedBox(height: 16),
               if (_supportsStartupApple)
                 OAuthSignInPanel(
                   baseUri: Uri.parse(defaultRemoteDataApiBaseUrl),
@@ -368,18 +382,8 @@ final class _AppStartupDataSetupViewState
                       });
                     }
                   },
-                  onAuthenticated: (request) async {
-                    try {
-                      await widget.settings.reconnect(request);
-                    } on DataApiRemoteRevocationPendingWarning {
-                      /* New session is committed. */
-                    } on DataApiSecureSessionMutationException catch (warning) {
-                      if (!warning.configurationSaved) rethrow;
-                    }
-                    await widget.coordinator.retry();
-                  },
+                  onAuthenticated: _reconnectAndRetry,
                 ),
-              const SizedBox(height: 24),
               TextButton(
                 key: const Key('mobile-setup-sync'),
                 onPressed: _runningAction
@@ -401,11 +405,6 @@ final class _AppStartupDataSetupViewState
                   onPressed: _runningAction ? null : _useLocalApi,
                   child: Text(context.l10n.useBundledLocalApi),
                 ),
-              TextButton(
-                key: const Key('app-startup-skip-data-api'),
-                onPressed: _runningAction ? null : _skip,
-                child: Text(context.l10n.mobileStartLocally),
-              ),
               if (_runningAction && !_oauthBusy)
                 const LinearProgressIndicator(),
               if (_actionError != null)

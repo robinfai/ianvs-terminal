@@ -46,7 +46,12 @@ void main() {
           findsNothing,
         );
         expect(find.byType(TextField), findsNothing);
-        await tester.tap(find.byKey(const Key('app-startup-skip-data-api')));
+        final local = find.byKey(const Key('app-startup-skip-data-api'));
+        final detail = tester.element(local).l10n.mobileLocalWelcomeDetail;
+        expect(find.text(detail), findsOneWidget);
+        expect(tester.widget(local), isA<FilledButton>());
+        expect(local.hitTestable(), findsOneWidget);
+        await tester.tap(local);
         await tester.pumpAndSettle();
         expect(harness.coordinator.state, isA<AppStartupReady>());
         expect(
@@ -452,9 +457,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(TextField), findsNothing);
+      final local = find.byKey(const Key('app-startup-skip-data-api'));
+      expect(tester.widget(local), isA<FilledButton>());
       expect(
-        tester.widget(find.byKey(const Key('app-startup-skip-data-api'))),
-        isA<TextButton>(),
+        tester.getBottomLeft(local).dy,
+        lessThan(tester.getTopLeft(find.byType(OAuthSignInPanel)).dy),
       );
       await tester.tap(find.byKey(const Key('mobile-setup-sync')));
       await tester.pumpAndSettle();
