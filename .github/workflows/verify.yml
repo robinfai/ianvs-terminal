@@ -3,6 +3,7 @@ name: Verify
   pull_request:
     branches:
     - main
+    - validation/dec12-verified-ci-base
     types:
     - opened
     - synchronize
