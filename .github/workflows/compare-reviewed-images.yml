@@ -1,55 +1,40 @@
-name: Compare both settings suites on one macOS runner
+name: Inspect existing startup review scenes on the pinned UI commit
 on:
   push:
     branches: [validation/terminal-visual-triage]
 permissions:
   contents: read
 jobs:
-  compare:
+  capture:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 18
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        ref: 1ed099aca93dfc7563bb13b200d91d74cfa043f7
-        fetch-depth: 2
+        ref: 64264afbe171e131f46b021302d0eea9bae9f9f8
         persist-credentials: false
     - uses: ./.github/actions/setup-flutter
-    - name: Prepare dependency graph shared by both revisions
+    - name: Capture six existing optional setup scenes with Chinese labels
       run: |
+        git rev-parse HEAD
         sw_vers
-        flutter --version
-        test "$(git rev-parse HEAD^)" = de87c96513e3691480a19e2ea01695256ea45545
-        git diff --stat HEAD^ HEAD
         flutter pub get
-    - name: Candidate settings assertions
-      working-directory: example
-      run: |
-        git diff --exit-code -- test/design
-        VISUAL_REVIEW_DIR="$RUNNER_TEMP/candidate" flutter test --no-pub test/design/settings_tab_visual_capture_test.dart test/design/settings_final_capture_test.dart
-    - name: Main settings assertions in the same checkout
-      if: "!cancelled()"
-      working-directory: example
-      run: |
-        git restore --source=HEAD^ -- test/design
-        git diff --exit-code HEAD^ -- test/design
-        VISUAL_REVIEW_DIR="$RUNNER_TEMP/baseline" flutter test --no-pub test/design/settings_tab_visual_capture_test.dart test/design/settings_final_capture_test.dart
-    - name: Check all 24 pairs including all failed images
-      if: "!cancelled()"
-      run: |
+        cd example
+        flutter test --no-pub --dart-define=FULL_UI_EVIDENCE_DIR="$RUNNER_TEMP/welcome" test/startup/app_startup_host_test.dart --name 'UI review startup .* onboarding$'
         python3 - <<'PY'
         from pathlib import Path
-        import os
-        root=Path(os.environ['RUNNER_TEMP'])
-        for kind in ('expected','actual'):
-            def files(version):
-                folder=root/version/kind
-                return {p.relative_to(folder):p.read_bytes() for p in folder.rglob('*.png')}
-            before=files('baseline')
-            after=files('candidate')
-            print(kind,len(before),len(after))
-            assert len(before)==24 and before.keys()==after.keys()
-            for path in sorted(before):
-                assert before[path]==after[path], path
-                print('identical PNG',kind,path)
+        import subprocess, base64, os
+        files=sorted((Path(os.environ['RUNNER_TEMP'])/'welcome').glob('*.png'))
+        assert len(files)==6
+        for f in files:
+            subprocess.run(['sips','-Z','720','-s','format','jpeg',str(f),'--out',str(f.with_suffix('.jpg'))],check=True)
+            data=base64.b64encode(f.with_suffix('.jpg').read_bytes()).decode()
+            for i in range(0,len(data),4000):
+                print("WELCOME",f.name,data[i:i+4000])
         PY
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: "!cancelled()"
+      with:
+        name: optional-setup-review
+        path: ${{ runner.temp }}/welcome/*.png
+        retention-days: 7
