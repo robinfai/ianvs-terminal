@@ -6536,12 +6536,6 @@ abstract class AppLocalizations {
   /// **'Terminal settings could not be loaded: {error}'**
   String terminalSettingsCouldNotLoad(String error);
 
-  /// No description provided for @backInShell.
-  ///
-  /// In en, this message translates to:
-  /// **'Back in shell'**
-  String get backInShell;
-
   /// No description provided for @newOutput.
   ///
   /// In en, this message translates to:

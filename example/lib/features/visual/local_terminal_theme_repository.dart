@@ -10,7 +10,6 @@ import 'local_terminal_visual_models.dart';
 
 const int maxLocalTerminalThemePresets = 100;
 const int localTerminalThemeLibraryCurrentSchemaVersion = 1;
-const _maxSafeBasenameLength = 120;
 const int _maxPersistedThemePresetEntriesToScan =
     maxLocalTerminalThemePresets * 4;
 
@@ -88,7 +87,7 @@ class LocalTerminalThemeRepository {
   Future<File> exportPreset(LocalTerminalThemePreset preset) async {
     final directory = await _directoryResolver();
     await directory.create(recursive: true);
-    final safePresetId = _safeBasename(preset.id);
+    final safePresetId = safeExportBasename(preset.id, LocalExportKind.theme);
     final file = await nextAvailableFile(
       File('${directory.path}/$safePresetId.ianvs-terminal-theme.json'),
     );
@@ -99,30 +98,6 @@ class LocalTerminalThemeRepository {
   Future<File> _themesFile() async {
     final directory = await _directoryResolver();
     return File('${directory.path}/ianvs_themes.json');
-  }
-
-  String _safeBasename(String basename) {
-    final safe = basename
-        .replaceAll(RegExp('[^A-Za-z0-9._-]+'), '-')
-        .replaceAll(RegExp('-+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    if (safe.isEmpty || RegExp(r'^\.+$').hasMatch(safe)) {
-      return _fallbackBasename();
-    }
-    if (safe.length <= _maxSafeBasenameLength) {
-      return safe;
-    }
-    final truncated = safe
-        .substring(0, _maxSafeBasenameLength)
-        .replaceAll(RegExp(r'[._-]+$'), '');
-    if (truncated.isEmpty || RegExp(r'^\.+$').hasMatch(truncated)) {
-      return _fallbackBasename();
-    }
-    return truncated;
-  }
-
-  String _fallbackBasename() {
-    return 'theme-${DateTime.now().millisecondsSinceEpoch}';
   }
 
   List<LocalTerminalThemePreset> _uniqueUsablePresets(

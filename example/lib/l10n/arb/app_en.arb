@@ -3341,7 +3341,6 @@
       }
     }
   },
-  "backInShell": "Back in shell",
   "newOutput": "New output",
   "clickFocusFirstPaneWithNewOutput": "Click to focus the first pane with new output.",
   "newOutputInSplitPane": "New output in a split pane.",

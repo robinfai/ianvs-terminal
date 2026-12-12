@@ -280,7 +280,7 @@ extension _ShellScreenStateSessions on _ShellScreenState {
         .read(terminalRuntimeControllerProvider)
         .setSessionFocused(sessionId, focused: hasFocus);
 
-    final shouldShowCue = hasFocus && _showReturningCueOnNextFocus;
+    final shouldShowCue = hasFocus && _showLayoutCueOnNextFocus;
     if (_activeTerminalHasFocus == hasFocus &&
         _showLayoutCue == shouldShowCue) {
       return;
@@ -292,7 +292,7 @@ extension _ShellScreenStateSessions on _ShellScreenState {
       _activeTerminalHasFocus = hasFocus;
       if (hasFocus) {
         _showLayoutCue = shouldShowCue;
-        _showReturningCueOnNextFocus = false;
+        _showLayoutCueOnNextFocus = false;
       } else {
         _showLayoutCue = false;
       }
@@ -311,33 +311,9 @@ extension _ShellScreenStateSessions on _ShellScreenState {
   }
 
   void _scheduleLayoutCue(String title) {
-    _showReturningCueOnNextFocus = true;
+    _showLayoutCueOnNextFocus = true;
     _layoutCueTitle = title;
     _recentlyClosedLastSession = false;
-  }
-
-  void _scheduleReturningCue() {
-    _scheduleLayoutCue(context.l10n.backInShell);
-  }
-
-  void _showScheduledLayoutCueNow() {
-    if (!_showReturningCueOnNextFocus) {
-      return;
-    }
-    _layoutCueTimer?.cancel();
-    _layoutCueTimer = null;
-    _mutateState(() {
-      _showLayoutCue = true;
-      _showReturningCueOnNextFocus = false;
-    });
-    _layoutCueTimer = Timer(_ShellScreenState._layoutCueDuration, () {
-      if (!mounted || !_showLayoutCue) {
-        return;
-      }
-      _mutateState(() {
-        _showLayoutCue = false;
-      });
-    });
   }
 
   void _syncPresentationState(SessionState sessionState) {
@@ -510,12 +486,8 @@ extension _ShellScreenStateSessions on _ShellScreenState {
 
   void _createSession(
     SessionController sessionController,
-    TerminalProfile profile, {
-    required bool returningToLayout,
-  }) {
-    if (returningToLayout) {
-      _scheduleReturningCue();
-    }
+    TerminalProfile profile,
+  ) {
     _mobileConnectionsOpen = false;
     sessionController.createSession(_profileWithActiveLocalDirectory(profile));
     _focusSession(ref.read(sessionControllerProvider).activeSessionId);
@@ -1242,7 +1214,6 @@ extension _ShellScreenStateSessions on _ShellScreenState {
           .read(sessionControllerProvider)
           .activeSessionId;
       if (nextActiveSessionId != null) {
-        _scheduleReturningCue();
         _focusSession(nextActiveSessionId);
       }
     } finally {
@@ -1317,7 +1288,6 @@ extension _ShellScreenStateSessions on _ShellScreenState {
       _clearPresentationStateForSessions(removedSessionIds);
       final nextActiveSessionId = currentState.activeSessionId;
       if (removedSessionIds.isNotEmpty && nextActiveSessionId != null) {
-        _scheduleReturningCue();
         _focusSession(nextActiveSessionId);
       }
       if (!closeCompleted) {
@@ -1327,7 +1297,6 @@ extension _ShellScreenStateSessions on _ShellScreenState {
         _recentlyClosedLastSession = true;
       }
       if (nextActiveSessionId != null && removedSessionIds.isEmpty) {
-        _scheduleReturningCue();
         _focusSession(nextActiveSessionId);
       }
     } finally {
@@ -1385,13 +1354,10 @@ extension _ShellScreenStateSessions on _ShellScreenState {
         activeSessionIdAfterClose != activeSessionIdBeforeOpen) {
       return;
     }
-    _scheduleReturningCue();
     final focusNode = _focusNodeFor(activeSessionIdBeforeOpen);
-    if (focusNode.hasFocus) {
-      _showScheduledLayoutCueNow();
-      return;
+    if (!focusNode.hasFocus) {
+      _focusSession(activeSessionIdBeforeOpen);
     }
-    _focusSession(activeSessionIdBeforeOpen);
   }
 
   TerminalProfile? _profileForId(

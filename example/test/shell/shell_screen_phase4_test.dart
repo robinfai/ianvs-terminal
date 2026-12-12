@@ -6757,7 +6757,7 @@ void main() {
   );
 
   desktopTestWidgets(
-    'launcher close shows a brief return cue at top right and keeps keyboard path',
+    'closing the command palette twice restores input quietly each time',
     (tester) async {
       final fakeBindings = FakePtyBackend();
 
@@ -6767,32 +6767,23 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('shell-layout-focus-cue')), findsNothing);
 
-      await _openCommandMenu(tester);
-      await tester.tap(find.byTooltip('Close command palette'));
-      await tester.pumpAndSettle();
+      for (var visit = 0; visit < 2; visit++) {
+        await _openCommandMenu(tester);
+        await tester.tap(find.byTooltip('Close command palette'));
+        await tester.pumpAndSettle();
 
-      final cueFinder = find.byKey(const Key('shell-layout-focus-cue'));
-      expect(cueFinder, findsOneWidget);
-      expect(find.text('Back in shell'), findsOneWidget);
-
-      final cueRect = tester.getRect(cueFinder);
-      final viewportRect = tester.getRect(find.byType(TerminalViewport));
-      expect(cueRect.left, greaterThan(viewportRect.center.dx));
-      expect(cueRect.top, lessThan(viewportRect.top + 40));
-
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyV, platform: 'macos');
-      await tester.pump();
-
-      expect(fakeBindings.writes, isNotEmpty);
-      expect(fakeBindings.writes.last, 'v'.codeUnits);
-
-      await tester.pump(const Duration(milliseconds: 1600));
-      expect(cueFinder, findsNothing);
+        expect(find.byKey(const Key('shell-layout-focus-cue')), findsNothing);
+        final writes = fakeBindings.writes.length;
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyV, platform: 'macos');
+        await tester.pump();
+        expect(fakeBindings.writes.length, greaterThan(writes));
+        expect(fakeBindings.writes.last, 'v'.codeUnits);
+      }
     },
   );
 
   desktopTestWidgets(
-    'defaults close restores the layout cue and keyboard path',
+    'closing defaults restores keyboard input without a return cue',
     (tester) async {
       final fakeBindings = FakePtyBackend();
 
@@ -6808,8 +6799,7 @@ void main() {
       await tester.tap(find.byTooltip('Close defaults'));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('shell-layout-focus-cue')), findsOneWidget);
-      expect(find.text('Back in shell'), findsOneWidget);
+      expect(find.byKey(const Key('shell-layout-focus-cue')), findsNothing);
 
       await tester.sendKeyDownEvent(LogicalKeyboardKey.keyV, platform: 'macos');
       await tester.pump();
