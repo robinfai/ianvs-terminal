@@ -1,92 +1,55 @@
-name: Observe recording recovery on the fixed candidate
+name: Compare both settings suites on one macOS runner
 on:
   push:
     branches: [validation/terminal-visual-triage]
 permissions:
   contents: read
 jobs:
-  observe:
+  compare:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        ref: e65eceb427fa59924cb5aa294fa7ce950faaf4e8
+        ref: 1ed099aca93dfc7563bb13b200d91d74cfa043f7
+        fetch-depth: 2
         persist-credentials: false
-    - uses: ./.github/actions/cache-pods
-    - name: Set up Go
-      uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
-      with:
-        go-version: 1.23.x
-        cache-dependency-path: backend/go.sum
-    - name: Set up Rust
-      uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
-      with:
-        toolchain: 1.90.0
-        targets: aarch64-apple-darwin,x86_64-apple-darwin
-    - name: Set up Flutter
-      uses: ./.github/actions/setup-flutter
-    - name: Enable macOS build target
-      run: flutter config --enable-macos-desktop
-      shell: bash
-    - name: Cache Rust dependencies
-      uses: ./.github/actions/cache-rust
-      with:
-        workspaces: |
-          native/core
-          packages/ianvs_terminal_core/native/core
-    - name: Print tool versions
+    - uses: ./.github/actions/setup-flutter
+    - name: Prepare dependency graph shared by both revisions
       run: |
-        go version
-        rustc --version
-        cargo --version
-        flutter --version
-        xcodebuild -version
         sw_vers
-        uname -m
-      shell: bash
-    - name: Build the unmodified candidate for integration
-      run: |
-        git rev-parse HEAD
-        git diff --exit-code
+        flutter --version
+        test "$(git rev-parse HEAD^)" = de87c96513e3691480a19e2ea01695256ea45545
+        git diff --stat HEAD^ HEAD
         flutter pub get
-        PROFILE=debug ./tools/build_core.sh
-    - name: Observe the full error via the dialog with original assertions intact
+    - name: Candidate settings assertions
       working-directory: example
+      run: |
+        git diff --exit-code -- test/design
+        VISUAL_REVIEW_DIR="$RUNNER_TEMP/candidate" flutter test --no-pub test/design/settings_tab_visual_capture_test.dart test/design/settings_final_capture_test.dart
+    - name: Main settings assertions in the same checkout
+      if: "!cancelled()"
+      working-directory: example
+      run: |
+        git restore --source=HEAD^ -- test/design
+        git diff --exit-code HEAD^ -- test/design
+        VISUAL_REVIEW_DIR="$RUNNER_TEMP/baseline" flutter test --no-pub test/design/settings_tab_visual_capture_test.dart test/design/settings_final_capture_test.dart
+    - name: Check all 24 pairs including all failed images
+      if: "!cancelled()"
       run: |
         python3 - <<'PY'
         from pathlib import Path
-        p = Path('integration_test/sampled_recording_failure_test.dart')
-        s = p.read_text()
-        check = '        expect(find.text(failure), findsWidgets);'
-        assert s.count(check) == 1
-        s = s.replace(check, '''        final banner = find.byKey(const Key('shell-runtime-error'));
-                final details = find.byKey(const Key('shell-runtime-error-details'));
-                await _wait(tester, () => details.hitTestable().evaluate().isNotEmpty, 'details action in banner');
-                expect(banner, findsOneWidget);
-                expect(find.descendant(of: banner, matching: find.text('The operation could not be completed. View details.')), findsOneWidget);
-                expect(find.text(failure), findsNothing);
-                debugPrint('APFS: generic summary is visible, exact diagnostic absent before click');
-                await tester.tap(details);
-                await tester.pumpAndSettle();
-        ''' + check + '''
-                final dialog = find.byType(AlertDialog);
-                expect(find.descendant(of: dialog, matching: find.text(failure)), findsOneWidget);
-                debugPrint('APFS: original exact error visible in Details');
-                await tester.tap(find.descendant(of: dialog, matching: find.text('Close dialog')));
-                await tester.pumpAndSettle();
-                expect(dialog, findsNothing);
-                debugPrint('APFS: closed via visible button, continuing input and recovery assertions');''')
-        p.write_text(s)
+        import os
+        root=Path(os.environ['RUNNER_TEMP'])
+        for kind in ('expected','actual'):
+            def files(version):
+                folder=root/version/kind
+                return {p.relative_to(folder):p.read_bytes() for p in folder.rglob('*.png')}
+            before=files('baseline')
+            after=files('candidate')
+            print(kind,len(before),len(after))
+            assert len(before)==24 and before.keys()==after.keys()
+            for path in sorted(before):
+                assert before[path]==after[path], path
+                print('identical PNG',kind,path)
         PY
-        git diff -- integration_test/sampled_recording_failure_test.dart
-        export IANVS_CORE_LIB="$GITHUB_WORKSPACE/native/core/target/debug/libianvs_core.dylib"
-        flutter test -d macos integration_test/sampled_recording_failure_test.dart \
-          "--dart-define=IANVS_RECORDING_FAILURE_OUTPUT=$GITHUB_WORKSPACE/build/recording_bench/adaptive/macos-disk-full"
-    - name: Verify retained images during ordinary recording replay
-      if: always()
-      working-directory: example
-      run: |
-        export IANVS_CORE_LIB="$GITHUB_WORKSPACE/native/core/target/debug/libianvs_core.dylib"
-        flutter test -d macos integration_test/sampled_recording_acceptance_test.dart \
-          "--dart-define=IANVS_RECORDING_ACCEPTANCE_OUTPUT=$GITHUB_WORKSPACE/build/recording_bench/adaptive/macos-ui"
