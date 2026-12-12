@@ -335,14 +335,14 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   bool _activeTerminalHasFocus = false;
   bool _recentlyClosedLastSession = false;
   bool _showLayoutCue = false;
-  bool _showReturningCueOnNextFocus = false;
+  bool _showLayoutCueOnNextFocus = false;
   _ShellSessionDragData? _sessionDragData;
   Offset? _sessionDragGlobalPosition;
   _ShellPaneDropTarget? _sessionPaneDropTarget;
   bool _sessionDropOverTabStrip = false;
   int? _sessionTabDropInsertionIndex;
   String? _sessionDragFallbackTargetSessionId;
-  String _layoutCueTitle = 'Back in shell';
+  late String _layoutCueTitle;
   bool _commandFinishedNotificationsEnabled = true;
   bool _bellNotificationsEnabled = true;
   bool _activityNotificationsEnabled = true;

@@ -4150,9 +4150,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get backInShell => 'Back in shell';
-
-  @override
   String get newOutput => 'New output';
 
   @override

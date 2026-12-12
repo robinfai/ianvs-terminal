@@ -143,11 +143,7 @@ extension _ShellScreenStateProfileActions on _ShellScreenState {
       sessionState.defaultProfileId,
     );
     if (defaultProfile != null) {
-      _createSession(
-        sessionController,
-        defaultProfile,
-        returningToLayout: sessionState.activeSessionId == null,
-      );
+      _createSession(sessionController, defaultProfile);
       return;
     }
     await _openNewSessionLauncher(sessionController, sessionState);
@@ -309,11 +305,7 @@ extension _ShellScreenStateProfileActions on _ShellScreenState {
       );
       return;
     }
-    _createSession(
-      sessionController,
-      result.profile,
-      returningToLayout: activeSessionIdBeforeOpen == null,
-    );
+    _createSession(sessionController, result.profile);
   }
 
   Future<void> _handleNativeAppMenuAction(NativeAppMenuAction action) {
@@ -836,11 +828,7 @@ extension _ShellScreenStateProfileActions on _ShellScreenState {
 
     switch (result) {
       case OpenProfileResult(:final profile):
-        _createSession(
-          sessionController,
-          profile,
-          returningToLayout: activeSessionIdBeforeOpen == null,
-        );
+        _createSession(sessionController, profile);
         return;
       case EditProfileResult(:final profile):
         final TerminalProfile? edited;
