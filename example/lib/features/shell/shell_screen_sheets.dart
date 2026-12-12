@@ -52,6 +52,7 @@ class _TerminalAnnotationBadge extends StatelessWidget {
   }
 }
 
+// Keep layout feedback local to the active terminal.
 class _ShellLayoutCue extends StatelessWidget {
   const _ShellLayoutCue({required this.title, required this.palette});
 
