@@ -501,7 +501,10 @@ void main() {
       await tester.pumpWidget(harness.host());
       await harness.coordinator.start();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('mobile-setup-sync')));
+      final sync = find.byKey(const Key('mobile-setup-sync'));
+      expect(sync.hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(sync).dy, lessThanOrEqualTo(390));
+      await tester.tap(sync);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('app-startup-initial-data-api-url')),

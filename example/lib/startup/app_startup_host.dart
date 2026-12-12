@@ -354,10 +354,12 @@ final class _AppStartupDataSetupViewState
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).height < 600 ? 680 : 480,
+          ),
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             children: [
               Text('Trail', style: theme.textTheme.headlineLarge),
               if (_isMobile) ...[
