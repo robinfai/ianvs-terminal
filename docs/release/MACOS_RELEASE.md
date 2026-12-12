@@ -25,6 +25,13 @@ owner can merge their own PRs. Ruleset ID: `23715048`.
   Add non-empty `docs/release/<version>.md` before tagging. Leave the variable
   unset during testing; ordinary pushes and nightly runs do not publish.
 
+Before either mode can use release credentials, a read-only job checks the exact
+candidate SHA against a completed Nightly Verify run from this repository. Manual
+prereleases require a manual run on main. Stable releases use the triggering
+tag run. Both require successful full design, both Linux Example shards, native
+Example and every required platform and protocol job. A missing, skipped or
+failed required check blocks release.
+
 Both modes require valid signing, notarization, and Sparkle credentials. The
 separate Verify workflow runs the PR gate; Nightly Verify runs the full tag matrix.
 See [CI migration and check mapping](../ci-pr-nightly.md).
@@ -166,10 +173,10 @@ Linefold，无需为每个 app 重新申请证书。保留 Trail 自己的 bundl
 也不会自动共享到其他仓库；需将 Apple 登录邮箱、专用密码分别保存至本仓库
 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`。不要提交私钥或把密码发送到聊天。
 
-配置完成且工作流合并 main 后：
+先在 main 上手动运行 Nightly Verify，记下成功运行的数字 ID。若 main 已前移，重新验证新提交。发布操作示例：
 
 ```sh
-gh workflow run macos-release.yml --repo robinfai/ianvs-terminal --ref main -f version=0.1.0
+gh workflow run macos-release.yml --repo robinfai/ianvs-terminal --ref main -f version=0.1.0 -f verification_run_id="$VERIFIED_RUN_ID"
 ```
 
 该操作签名、公证并发布 `v0.1.0`，产物为 universal ZIP、DMG、签名 appcast 和 SHA256SUMS。
