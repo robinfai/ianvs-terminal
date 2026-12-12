@@ -125,6 +125,17 @@ class _Backend extends FakePtyBackend {
   }
 }
 
+class _ObservedTabCloseController extends SessionController {
+  final attempts = <Future<bool>>[];
+
+  @override
+  Future<bool> closeTab(String tabSessionId, {bool Function()? canClose}) {
+    final result = super.closeTab(tabSessionId, canClose: canClose);
+    attempts.add(result);
+    return result;
+  }
+}
+
 class _RecordingBackend extends _Backend with SampledTestCapture {}
 
 Future<T?> _recordingIo<T>(WidgetTester tester, Future<T> Function() action) =>
@@ -223,6 +234,7 @@ _pump(
   _Backend backend, {
   TargetPlatform platform = TargetPlatform.iOS,
   SampledRecordingLibrary? recordingRepository,
+  _ObservedTabCloseController? closeController,
   bool normalDefault = false,
 }) async {
   debugDefaultTargetPlatformOverride = platform;
@@ -250,6 +262,8 @@ _pump(
     platform: platform,
     wrapper: (app) => ProviderScope(
       overrides: [
+        if (closeController != null)
+          sessionControllerProvider.overrideWith(() => closeController),
         aiSettingsProvider.overrideWithValue(settings),
         ptySessionBackendProvider.overrideWithValue(backend),
         profileRepositoryProvider.overrideWithValue(
@@ -753,6 +767,7 @@ void main() {
       'recording finalization during tab close prevents AI reconnecting the source',
       (tester) async {
         final backend = _RecordingBackend();
+        final closeController = _ObservedTabCloseController();
         final repository = (await _recordingIo(
           tester,
           () async => _BlockingRecordingRepository(tester),
@@ -767,6 +782,7 @@ void main() {
           backend,
           platform: TargetPlatform.macOS,
           recordingRepository: repository,
+          closeController: closeController,
         );
         final ai = await _openAi(tester, id);
         await ai.runUserCommand('printf once');
@@ -787,12 +803,16 @@ void main() {
         expect((ai.terminal as TerminalAiConnections).sourceSessionIds, {id});
         expect(backend.submissions, hasLength(1));
         repository.allowSave.complete();
-        await _settle(tester);
+        expect(closeController.attempts, hasLength(1));
+        expect(await closeController.attempts.single, isFalse);
+        await tester.pump();
         // The source disconnected during recording finalization. Its earlier
         // close confirmation cannot cover this changed connection state.
         expect(backend.closedSessionIds, isEmpty);
         expect(ai.hasUnresolvedSubmission, isTrue);
         await _closeDesktopTab(tester, id);
+        expect(closeController.attempts, hasLength(2));
+        expect(await closeController.attempts.last, isTrue);
         expect(backend.closedSessionIds, [id]);
         expect(container.read(sessionControllerProvider).tabs, isEmpty);
         await tester.pumpWidget(const SizedBox.shrink());
