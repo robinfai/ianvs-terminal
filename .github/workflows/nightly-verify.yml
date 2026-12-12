@@ -49,7 +49,7 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        fetch-depth: 0
+        fetch-depth: 1
         persist-credentials: false
     - name: Validate CI policy
       run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
