@@ -15,7 +15,7 @@ first-run and warm-cache p50/p95 before treating the target as achieved.
 
 ## Existing check mapping
 
-| Check | PR behavior | Nightly / release tags |
+| Check | PR behavior | Scheduled Nightly / release tags |
 | --- | --- | --- |
 | Select affected checks | Always; Ubuntu (`fetch-depth: 0`); complete git diff including deletions/moves | Always; force full scope |
 | Rust checks (Linux, `<check>`) | Dynamic crate shards (`core`, `completion`, `terminal`, `zmodem`) only when `native/` or package native hooks change | All 4 Rust shards plus macOS `Rust native and bindings (macos-26)` |
@@ -86,7 +86,9 @@ runs on pushes and a nightly run may tolerate Example flakes. With
 triggers macOS Release. Preflight checks that the verified commit is on main and
 that the tag matches the existing stable version scheme. Scheduled/manual full
 runs cannot authorize automatic publication. Manual macOS Release from main
-still publishes requested `0.1.x` prereleases as before. Existing immutable-release,
+requires the ID of a successful manual Nightly Verify run from main at the
+exact requested SHA. Manual and tag runs require every Example shard and
+the full design suite to pass before the commit is eligible for publication. Existing immutable-release,
 draft-resume, stale-build and signed test-channel safeguards remain in place.
 
 Before creating a stable tag, commit non-empty `docs/release/<version>.md` for the
