@@ -6767,6 +6767,20 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('shell-layout-focus-cue')), findsNothing);
 
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ShellScreen)),
+      );
+      final firstSession = container
+          .read(sessionControllerProvider)
+          .activeSessionId;
+      await _tapCommandMenuAction(tester, const Key('shell-top-new-tab'));
+      await _chooseDefaultLocalSession(tester);
+      final activeSession = container
+          .read(sessionControllerProvider)
+          .activeSessionId;
+      expect(activeSession, isNotNull);
+      expect(activeSession, isNot(firstSession));
+
       for (var visit = 0; visit < 2; visit++) {
         await _openCommandMenu(tester);
         await tester.tap(find.byTooltip('Close command palette'));
@@ -6778,6 +6792,7 @@ void main() {
         await tester.pump();
         expect(fakeBindings.writes.length, writes + 1);
         expect(fakeBindings.writes.last, 'v'.codeUnits);
+        expect(fakeBindings.writesBySession.last.key, activeSession);
       }
     },
   );
