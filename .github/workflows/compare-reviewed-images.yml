@@ -1,50 +1,92 @@
-name: Compare archived design captures
+name: Observe recording recovery on the fixed candidate
 on:
   push:
     branches: [validation/terminal-visual-triage]
 permissions:
-  actions: read
   contents: read
 jobs:
-  compare:
-    runs-on: ubuntu-latest
+  observe:
+    runs-on: macos-26
+    timeout-minutes: 45
     steps:
-      - name: Read the two retained design reviews
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 48748179606 -R "$GITHUB_REPOSITORY" -n visual-review-macos-26 -D main
-          gh run download 48928030418 -R "$GITHUB_REPOSITORY" -n visual-review-macos-26 -D candidate
-      - name: Compare decoded fixtures and locate changed regions
-        run: |
-          python3 -m pip install pillow
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image,ImageChops,ImageDraw
-          from hashlib import sha256
-          from collections import defaultdict
-          root = Path("candidate/actual")
-          assert root.is_dir()
-          paths = sorted(f.relative_to(root) for f in root.rglob("*.png"))
-          assert paths == sorted(f.relative_to('main/actual') for f in Path('main/actual').rglob('*.png'))
-          count=0
-          groups=defaultdict(list)
-          for path in paths:
-              def read(directory):
-                  return Image.open(Path(directory)/path).convert('RGBA')
-              actual=read('candidate/actual')
-              expected=read('candidate/expected')
-              main=read('main/actual')
-              def key(image):
-                  return (image.size,sha256(image.tobytes()).hexdigest())
-              assert key(main)==key(actual)
-              assert key(expected)==key(read("main/expected"))
-              a,e=key(actual),key(expected)
-              groups[(a,e)].append(str(path))
-              count+=a!=e
-              print("RGBA",path,"changed",a!=e,a[1],e[1])
-          for (a,e),files in groups.items():
-              if len(files)>1:
-                  print("REPEAT",a!=e,files)
-          print("MATCHES",len(paths),"changed",count,"distinct changed pairs",sum(a!=e for a,e in groups))
-          PY
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: e65eceb427fa59924cb5aa294fa7ce950faaf4e8
+        persist-credentials: false
+    - uses: ./.github/actions/cache-pods
+    - name: Set up Go
+      uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      with:
+        go-version: 1.23.x
+        cache-dependency-path: backend/go.sum
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
+      with:
+        toolchain: 1.90.0
+        targets: aarch64-apple-darwin,x86_64-apple-darwin
+    - name: Set up Flutter
+      uses: ./.github/actions/setup-flutter
+    - name: Enable macOS build target
+      run: flutter config --enable-macos-desktop
+      shell: bash
+    - name: Cache Rust dependencies
+      uses: ./.github/actions/cache-rust
+      with:
+        workspaces: |
+          native/core
+          packages/ianvs_terminal_core/native/core
+    - name: Print tool versions
+      run: |
+        go version
+        rustc --version
+        cargo --version
+        flutter --version
+        xcodebuild -version
+        sw_vers
+        uname -m
+      shell: bash
+    - name: Build the unmodified candidate for integration
+      run: |
+        git rev-parse HEAD
+        git diff --exit-code
+        flutter pub get
+        PROFILE=debug ./tools/build_core.sh
+    - name: Observe the full error via the dialog with original assertions intact
+      working-directory: example
+      run: |
+        python3 - <<'PY'
+        from pathlib import Path
+        p = Path('integration_test/sampled_recording_failure_test.dart')
+        s = p.read_text()
+        check = '        expect(find.text(failure), findsWidgets);'
+        assert s.count(check) == 1
+        s = s.replace(check, '''        final banner = find.byKey(const Key('shell-runtime-error'));
+                final details = find.byKey(const Key('shell-runtime-error-details'));
+                await _wait(tester, () => details.hitTestable().evaluate().isNotEmpty, 'details action in banner');
+                expect(banner, findsOneWidget);
+                expect(find.descendant(of: banner, matching: find.text('The operation could not be completed. View details.')), findsOneWidget);
+                expect(find.text(failure), findsNothing);
+                debugPrint('APFS: generic summary is visible, exact diagnostic absent before click');
+                await tester.tap(details);
+                await tester.pumpAndSettle();
+        ''' + check + '''
+                final dialog = find.byType(AlertDialog);
+                expect(find.descendant(of: dialog, matching: find.text(failure)), findsOneWidget);
+                debugPrint('APFS: original exact error visible in Details');
+                await tester.tap(find.descendant(of: dialog, matching: find.text('Close dialog')));
+                await tester.pumpAndSettle();
+                expect(dialog, findsNothing);
+                debugPrint('APFS: closed via visible button, continuing input and recovery assertions');''')
+        p.write_text(s)
+        PY
+        git diff -- integration_test/sampled_recording_failure_test.dart
+        export IANVS_CORE_LIB="$GITHUB_WORKSPACE/native/core/target/debug/libianvs_core.dylib"
+        flutter test -d macos integration_test/sampled_recording_failure_test.dart \
+          "--dart-define=IANVS_RECORDING_FAILURE_OUTPUT=$GITHUB_WORKSPACE/build/recording_bench/adaptive/macos-disk-full"
+    - name: Verify retained images during ordinary recording replay
+      if: always()
+      working-directory: example
+      run: |
+        export IANVS_CORE_LIB="$GITHUB_WORKSPACE/native/core/target/debug/libianvs_core.dylib"
+        flutter test -d macos integration_test/sampled_recording_acceptance_test.dart \
+          "--dart-define=IANVS_RECORDING_ACCEPTANCE_OUTPUT=$GITHUB_WORKSPACE/build/recording_bench/adaptive/macos-ui"
