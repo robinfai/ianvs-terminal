@@ -31,6 +31,7 @@ import '../test/support/memory_app_preferences_repository.dart';
 import '../test/support/memory_local_terminal_config_repository.dart';
 import '../test/support/memory_paste_history_repository.dart';
 import '../test/support/memory_profile_repository.dart';
+import 'support/recording_error_details.dart';
 
 Future<void> _wait(
   WidgetTester tester,
@@ -474,9 +475,9 @@ done""",
           isEmpty,
         );
         expect(library.activeClaims, isEmpty);
-        expect(
+        await expectRecordingErrorDetails(
+          tester,
           find.textContaining('Protected recordings occupy the storage budget'),
-          findsWidgets,
         );
         await _capture(boundary, run, 'protected-budget');
         final viewport = find.byType(TerminalViewport).first;
