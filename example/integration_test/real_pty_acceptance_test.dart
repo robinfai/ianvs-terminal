@@ -106,6 +106,67 @@ exit 7
   );
 
   testWidgets(
+    'returning from the command palette and Defaults is quiet and restores real PTY input',
+    (tester) async {
+      final profile = _scriptProfile(
+        id: 'return-to-shell',
+        name: 'Return to shell',
+        script: r'''
+printf 'return-input-ready\n'
+for visit in 1 2; do
+  IFS= read -r answer || exit 1
+  printf 'read-after-return-%s:%s\n' "$visit" "$answer"
+done
+sleep 2
+''',
+      );
+      final harness = await _pumpRealPtyApp(tester, profiles: [profile]);
+      await _waitForTerminalText(
+        tester,
+        harness.container,
+        description: 'the native PTY to be reading user input',
+        matches: (text) => text.contains('return-input-ready'),
+      );
+      for (var visit = 1; visit <= 2; visit++) {
+        await _openCommandMenu(tester);
+        if (visit == 1) {
+          await tester.tap(find.byTooltip('Close command palette'));
+        } else {
+          await tester.tap(find.byKey(const Key('shell-command-defaults')));
+          final close = find.byKey(const Key('defaults-cancel')).hitTestable();
+          await _waitFor(
+            tester,
+            description: 'Defaults controls',
+            condition: () => close.evaluate().isNotEmpty,
+          );
+          await tester.tap(close);
+        }
+        await _waitFor(
+          tester,
+          description: 'the terminal to be uncovered',
+          condition: () =>
+              find
+                  .byKey(const Key('shell-command-menu-overlay'))
+                  .evaluate()
+                  .isEmpty &&
+              find.byKey(const Key('defaults-dialog')).evaluate().isEmpty,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('shell-layout-focus-cue')), findsNothing);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyV, platform: 'macos');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter, platform: 'macos');
+        await _waitForTerminalText(
+          tester,
+          harness.container,
+          description: 'shell acknowledgement following visit $visit',
+          matches: (text) => text.contains('read-after-return-$visit:v'),
+        );
+      }
+    },
+    skip: _skipNonRefreshPolicyGateTests,
+  );
+
+  testWidgets(
     'real PTY alternate-screen TUI starts, resizes, accepts input, and exits',
     (tester) async {
       final profile = _scriptProfile(
