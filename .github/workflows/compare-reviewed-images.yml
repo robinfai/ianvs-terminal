@@ -21,36 +21,30 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image,ImageChops,ImageDraw
-          import base64,io
+          from hashlib import sha256
+          from collections import defaultdict
           root = Path("candidate/actual")
           assert root.is_dir()
           paths = sorted(f.relative_to(root) for f in root.rglob("*.png"))
           assert paths == sorted(f.relative_to('main/actual') for f in Path('main/actual').rglob('*.png'))
           count=0
+          groups=defaultdict(list)
           for path in paths:
               def read(directory):
-                  return Image.open(Path(directory)/path).convert('RGB')
+                  return Image.open(Path(directory)/path).convert('RGBA')
               actual=read('candidate/actual')
               expected=read('candidate/expected')
               main=read('main/actual')
-              same=actual.tobytes()==main.tobytes()
-              assert expected.tobytes()==read('main/expected').tobytes()
-              count+=same
-              diff=ImageChops.difference(actual,expected)
-              bounds=diff.getbbox()
-              print('FIXTURE',path,actual.size,bounds,'reproduced',same)
-              if not bounds: continue
-              crops = [im.crop(bounds) for im in [expected,actual,diff]]
-              w,h=crops[0].size
-              ratio=min(1,370/w,335/h)
-              w,h=int(w*ratio),int(h*ratio)
-              strip=Image.new('RGB',(3*w+4,h),'gray')
-              for i,im in enumerate(crops):
-                  strip.paste(im.resize((w,h)),(i*(w+2),0))
-              out=io.BytesIO()
-              strip.save(out,format='WEBP',quality=65)
-              encoded=base64.b64encode(out.getvalue()).decode()
-              for i in range(0,len(encoded),4000):
-                  print("CROP",path,encoded[i:i+4000])
-          print('MATCHES',count,len(paths))
+              def key(image):
+                  return (image.size,sha256(image.tobytes()).hexdigest())
+              assert key(main)==key(actual)
+              assert key(expected)==key(read("main/expected"))
+              a,e=key(actual),key(expected)
+              groups[(a,e)].append(str(path))
+              count+=a!=e
+              print("RGBA",path,"changed",a!=e,a[1],e[1])
+          for (a,e),files in groups.items():
+              if len(files)>1:
+                  print("REPEAT",a!=e,files)
+          print("MATCHES",len(paths),"changed",count,"distinct changed pairs",sum(a!=e for a,e in groups))
           PY
