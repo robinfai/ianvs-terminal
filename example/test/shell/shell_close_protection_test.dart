@@ -1617,7 +1617,7 @@ void main() {
           await _settle(tester);
           expect(focus.hasFocus, isTrue);
           recordings.allowSave.complete();
-          expect(await closeController.attempts.single, isTrue);
+          expect(await closeController.attempts.single, !partial);
           await _settle(tester);
           expect(backend.closedSessionIds, [id]);
           expect(
