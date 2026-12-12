@@ -1,6 +1,4 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:app/features/ai/ai_models.dart';
@@ -31,6 +29,7 @@ import '../support/memory_paste_history_repository.dart';
 import '../support/memory_profile_repository.dart';
 import '../support/no_io_local_terminal_layout_repository.dart';
 import '../support/no_io_sampled_recording_library.dart';
+import '../support/recording_close_fixture.dart';
 import '../support/sampled_recording_backend.dart';
 import '../support/shell_command_actions.dart';
 
@@ -125,21 +124,7 @@ class _Backend extends FakePtyBackend {
   }
 }
 
-class _ObservedTabCloseController extends SessionController {
-  final attempts = <Future<bool>>[];
-
-  @override
-  Future<bool> closeTab(String tabSessionId, {bool Function()? canClose}) {
-    final result = super.closeTab(tabSessionId, canClose: canClose);
-    attempts.add(result);
-    return result;
-  }
-}
-
 class _RecordingBackend extends _Backend with SampledTestCapture {}
-
-Future<T?> _recordingIo<T>(WidgetTester tester, Future<T> Function() action) =>
-    action();
 
 bool _hasRecordingIo = false;
 void _testWithRecordingIo(
@@ -158,67 +143,6 @@ void _testWithRecordingIo(
   });
 }
 
-class _BlockingRecordingRepository extends SampledRecordingLibrary {
-  _BlockingRecordingRepository(this.tester)
-    : super(
-        files: NoSampledFileReads(),
-        directoryResolver: () async =>
-            Directory.systemTemp.createTempSync('recording-close-test-'),
-      );
-  final WidgetTester tester;
-  final saveStarted = Completer<void>();
-  final allowSave = Completer<void>();
-  bool rejectSave = false;
-
-  @override
-  Future<SampledRecordingRecovery> recover() async =>
-      const SampledRecordingRecovery(0, 0, []);
-  @override
-  Future<void> applyRetention() async {}
-  @override
-  Future<SampledRecordingClaim> reserve({
-    required String sessionId,
-    required int sessionEpoch,
-    required String title,
-    String? hostname,
-  }) async => (await _recordingIo(
-    tester,
-    () => super.reserve(
-      sessionId: sessionId,
-      sessionEpoch: sessionEpoch,
-      title: title,
-      hostname: hostname,
-    ),
-  ))!;
-  @override
-  Future<SampledCaptureStatus> start(
-    SampledRecordingClaim claim,
-    SampledRecordingCaptureClient client,
-  ) async => (await _recordingIo(tester, () => super.start(claim, client)))!;
-  @override
-  Future<void> update(
-    SampledRecordingClaim claim,
-    SampledCaptureStatus status,
-  ) async {
-    await _recordingIo(tester, () => super.update(claim, status));
-  }
-
-  @override
-  Future<String> finish(
-    SampledRecordingClaim claim,
-    SampledRecordingCaptureClient client, {
-    Duration timeout = const Duration(seconds: 5),
-  }) async {
-    if (!saveStarted.isCompleted) saveStarted.complete();
-    await allowSave.future;
-    if (rejectSave) throw StateError('Recording save cancelled');
-    return (await _recordingIo(
-      tester,
-      () => super.finish(claim, client, timeout: timeout),
-    ))!;
-  }
-}
-
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -234,7 +158,7 @@ _pump(
   _Backend backend, {
   TargetPlatform platform = TargetPlatform.iOS,
   SampledRecordingLibrary? recordingRepository,
-  _ObservedTabCloseController? closeController,
+  ObservedCloseController? closeController,
   bool normalDefault = false,
 }) async {
   debugDefaultTargetPlatformOverride = platform;
@@ -767,11 +691,8 @@ void main() {
       'recording finalization during tab close prevents AI reconnecting the source',
       (tester) async {
         final backend = _RecordingBackend();
-        final closeController = _ObservedTabCloseController();
-        final repository = (await _recordingIo(
-          tester,
-          () async => _BlockingRecordingRepository(tester),
-        ))!;
+        final closeController = ObservedCloseController();
+        final repository = BlockingRecordingRepository();
         addTearDown(() {
           if (!repository.allowSave.isCompleted) {
             repository.allowSave.complete();
