@@ -65,8 +65,8 @@ def verify(run, jobs, *, repo, sha, ref, event):
         raise ValueError('\n'.join(errors))
 
 
-def api(path, *options):
-    return json.loads(subprocess.check_output(['gh', 'api', *options, path]))
+def api(path):
+    return json.loads(subprocess.check_output(['gh', 'api', path]))
 
 
 def main():
@@ -82,8 +82,10 @@ def main():
     path = f'repos/{args.repo}/actions/runs/{args.run_id}'
     run = api(path)
     attempt = run['run_attempt']
-    pages = api(f'{path}/attempts/{attempt}/jobs?per_page=100', '--paginate', '--slurp')
-    verify(run, [j for page in pages for j in page['jobs']], repo=args.repo,
+    lines = subprocess.check_output(
+        ['gh', 'api', '--paginate', '--jq', '.jobs[] | @json',
+         f'{path}/attempts/{attempt}/jobs?per_page=100'], text=True)
+    verify(run, [json.loads(line) for line in lines.splitlines()], repo=args.repo,
            sha=args.sha, ref=args.ref, event=args.event)
     print(f'Candidate {args.sha} passed {run["html_url"]}/attempts/{attempt}')
 
