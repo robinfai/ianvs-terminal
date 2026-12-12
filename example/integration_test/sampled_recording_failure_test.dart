@@ -28,6 +28,7 @@ import '../test/support/memory_app_preferences_repository.dart';
 import '../test/support/memory_local_terminal_config_repository.dart';
 import '../test/support/memory_paste_history_repository.dart';
 import '../test/support/memory_profile_repository.dart';
+import 'support/recording_error_details.dart';
 
 // Full product failure acceptance. Only this test's bounded APFS image is
 // filled, and it is detached after application shutdown even when assertions fail.
@@ -405,7 +406,7 @@ void main() {
           'visible application failure and pending save',
         );
         final failure = scope.read(sessionControllerProvider).lastError!;
-        expect(find.text(failure), findsWidgets);
+        await expectRecordingErrorDetails(tester, find.text(failure));
         report['visible_error'] = failure;
         report['still_marked_recording'] = scope
             .read(sessionControllerProvider)
