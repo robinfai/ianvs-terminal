@@ -1,0 +1,56 @@
+name: Compare archived design captures
+on:
+  push:
+    branches: [validation/terminal-visual-triage]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the two retained design reviews
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48748179606 -R "$GITHUB_REPOSITORY" -n visual-review-macos-26 -D main
+          gh run download 48928030418 -R "$GITHUB_REPOSITORY" -n visual-review-macos-26 -D candidate
+      - name: Compare decoded fixtures and locate changed regions
+        run: |
+          python3 -m pip install pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageChops,ImageDraw
+          import base64,io
+          root = Path("candidate/actual")
+          assert root.is_dir()
+          paths = sorted(f.relative_to(root) for f in root.rglob("*.png"))
+          assert paths == sorted(f.relative_to('main/actual') for f in Path('main/actual').rglob('*.png'))
+          count=0
+          for path in paths:
+              def read(directory):
+                  return Image.open(Path(directory)/path).convert('RGB')
+              actual=read('candidate/actual')
+              expected=read('candidate/expected')
+              main=read('main/actual')
+              same=actual.tobytes()==main.tobytes()
+              assert expected.tobytes()==read('main/expected').tobytes()
+              count+=same
+              diff=ImageChops.difference(actual,expected)
+              bounds=diff.getbbox()
+              print('FIXTURE',path,actual.size,bounds,'reproduced',same)
+              if not bounds: continue
+              crops = [im.crop(bounds) for im in [expected,actual,diff]]
+              w,h=crops[0].size
+              ratio=min(1,370/w,335/h)
+              w,h=int(w*ratio),int(h*ratio)
+              strip=Image.new('RGB',(3*w+4,h),'gray')
+              for i,im in enumerate(crops):
+                  strip.paste(im.resize((w,h)),(i*(w+2),0))
+              out=io.BytesIO()
+              strip.save(out,format='WEBP',quality=65)
+              encoded=base64.b64encode(out.getvalue()).decode()
+              for i in range(0,len(encoded),4000):
+                  print("CROP",path,encoded[i:i+4000])
+          print('MATCHES',count,len(paths))
+          PY
