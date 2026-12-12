@@ -1,66 +1,95 @@
-name: Check shortcut labels and compare only affected settings scenes
+name: Check navigation and controls on the recorded macOS layouts
 on:
   push:
     branches: [validation/terminal-visual-triage]
 permissions:
   contents: read
 jobs:
-  compare:
+  observe:
     runs-on: macos-26
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        ref: c22222665f935760f801aaa6fef4e47ae893ee13
-        fetch-depth: 2
+        ref: de87c96513e3691480a19e2ea01695256ea45545
         persist-credentials: false
     - uses: ./.github/actions/macos-prebuilt-core
     - uses: ./.github/actions/setup-flutter
-    - name: Test the actual shortcut editor
+    - name: Run existing focused navigation and validation tests on main
       run: |
         git rev-parse HEAD
         sw_vers
-        test "$(git rev-parse HEAD^)" = de87c96513e3691480a19e2ea01695256ea45545
         flutter pub get --enforce-lockfile
         cd example
-        flutter test --no-pub test/config/shortcut_editor_test.dart
-    - name: Candidate shortcut visuals
+        flutter test --no-pub test/ssh/new_session_launcher_test.dart test/shell/defaults_appearance_redesign_test.dart test/profiles/profile_editor_test.dart --name 'advanced timing fields stack|advanced SSH errors expand|remote sync keeps its primary footer|settings search finds section|profile editor exposes focused semantics'
+    - name: Exercise the actual fixtures with additional interactions
       if: "!cancelled()"
       working-directory: example
       run: |
-        VISUAL_REVIEW_DIR="$RUNNER_TEMP/candidate" flutter test --no-pub test/design/settings_tab_visual_capture_test.dart test/design/settings_final_capture_test.dart --name 'shortcut'
-    - name: Same-runner main shortcut visuals
-      if: "!cancelled()"
-      working-directory: example
-      run: |
-        git restore --source=HEAD^ -- lib/features/config/shortcut_editor.dart test/config/shortcut_editor_test.dart
-        git diff --exit-code HEAD^ -- lib test
-        VISUAL_REVIEW_DIR="$RUNNER_TEMP/main" flutter test --no-pub test/design/settings_tab_visual_capture_test.dart test/design/settings_final_capture_test.dart --name 'shortcut'
-    - name: Measure changed regions without accepting differences
-      if: "!cancelled()"
-      run: |
-        python3 -m venv "$RUNNER_TEMP/inspector"
-        "$RUNNER_TEMP/inspector/bin/python3" -m pip install Pillow
-        "$RUNNER_TEMP/inspector/bin/python3" - <<'PY'
-        from PIL import Image,ImageChops
+        python3 - <<'PY'
         from pathlib import Path
-        import hashlib,base64,io,os
-        root=Path(os.environ['RUNNER_TEMP'])
-        def paths(v):
-            d=root/v/'actual'
-            return sorted(p.relative_to(d) for p in d.rglob('*.png'))
-        items=paths('main')
-        assert len(items)==7 and items==paths('candidate')
-        for path in items:
-            assert (root/'main/expected'/path).read_bytes()==(root/'candidate/expected'/path).read_bytes()
-            a,b=[Image.open(root/v/'actual'/path).convert('RGBA') for v in ['main','candidate']]
-            assert a.size==b.size
-            diff=ImageChops.difference(a,b)
-            box=diff.getbbox(alpha_only=False)
-            print('AREA',path,box,hashlib.sha256(a.tobytes()).hexdigest(),hashlib.sha256(b.tobytes()).hexdigest())
-            out=io.BytesIO()
-            b.save(out,format='WEBP',lossless=True,exact=True)
-            data=base64.b64encode(out.getvalue()).decode()
-            for offset in range(0,len(data),4000):
-                print('SHORTCUT',path,data[offset:offset+4000])
+        base=Path('test/design')
+        def add(file,body):
+            original=(base/(file+'_test.dart')).read_text()
+            assert original.rstrip().endswith('}')
+            path=base/('observe_'+file+'_test.dart')
+            path.write_text(original.rstrip()[:-1]+body+'\n}\n')
+        add('profile_tab_visual_capture',"""
+          testWidgets('Review journey compact profile tabs', (tester) async {
+            await _pumpProfileEditor(tester,surfaceSize:const Size(620,900),textScaler:const TextScaler.linear(1.25));
+            await tester.tap(find.byKey(const Key('profile-editor-nav-startup')));
+            await tester.pumpAndSettle();
+            final next=find.byKey(const Key('profile-editor-nav-keys'));
+            final scroll=find.byKey(const Key('profile-editor-section-nav-scroll'));
+            expect(scroll,findsOneWidget);
+            await tester.drag(scroll,const Offset(-240,0));
+            await tester.pumpAndSettle();
+            expect(next.hitTestable(),findsOneWidget);
+            await tester.tap(next);
+            await tester.pumpAndSettle();
+            expect(find.byKey(const Key('profile-editor-section-keys')), findsOneWidget);
+            expect(tester.takeException(),isNull);
+          });
+        """)
+        add('settings_tab_visual_capture',"""
+          testWidgets('Review journey remote service address below the fold', (tester) async {
+            await _pumpSettings(tester,dataApiConfiguration:DataApiConfiguration.remote('https://api.example.com/'));
+            await tester.tap(find.byKey(const Key('defaults-section-data')));
+            await tester.pumpAndSettle();
+            final address=find.byWidgetPredicate((w)=>w is EditableText && w.controller.text.contains('api.example.com'));
+            expect(address,findsOneWidget);
+            await tester.ensureVisible(address);
+            await tester.pumpAndSettle();
+            expect(address.hitTestable(),findsOneWidget);
+            await tester.tap(address);
+            await tester.pumpAndSettle();
+            expect(tester.widget<EditableText>(address).focusNode.hasFocus,isTrue);
+            expect(find.byKey(const Key('defaults-cancel')).hitTestable(),findsOneWidget);
+            expect(tester.takeException(),isNull);
+          });
+        """)
+        ssh=(base/'ssh_editor_visual_capture_test.dart').read_text()
+        setup=ssh[ssh.index('      tester.view.devicePixelRatio'):ssh.index('      await expectLater(')]
+        add('ssh_editor_visual_capture',"""
+          for (final variant in [
+            (name:'advanced-review',size:const Size(390,844),scale:1.5,brightness:Brightness.light),
+            (name:'advanced-compact',size:const Size(520,900),scale:1.5,brightness:Brightness.light),
+          ]) {
+          testWidgets('Review journey SSH advanced ${variant.name}',(tester) async {
+        """+setup+"""
+            final field=find.byKey(const Key('ssh-keepalive-count'));
+            await tester.ensureVisible(field);
+            await tester.pumpAndSettle();
+            final editable=find.descendant(of:field,matching:find.byType(EditableText));
+            expect(editable.hitTestable(),findsOneWidget);
+            await tester.tap(editable);
+            await tester.pumpAndSettle();
+            expect(tester.widget<EditableText>(editable).focusNode.hasFocus,isTrue);
+            expect(find.byKey(const Key('ssh-connect')).hitTestable(),findsOneWidget);
+            expect(tester.takeException(),isNull);
+          });
+          }
+        """)
         PY
+        git diff --exit-code
+        flutter test --no-pub test/design/observe_*_test.dart --name 'Review journey'
