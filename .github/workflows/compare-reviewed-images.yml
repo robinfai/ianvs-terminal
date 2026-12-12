@@ -1,49 +1,41 @@
-name: Compare main and updated first-use screens on one runner
+name: Inspect retained test fixtures at native resolution
 on:
   push:
     branches: [validation/terminal-visual-triage]
 permissions:
+  actions: read
   contents: read
 jobs:
-  capture:
-    runs-on: macos-26
-    timeout-minutes: 18
+  review:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        batch: [0, 1, 2, 3]
     steps:
-    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
-      with:
-        ref: 84e593da17aaa9418391344de6a823bffd301e91
-        persist-credentials: false
-        fetch-depth: 3
-    - uses: ./.github/actions/macos-prebuilt-core
-    - uses: ./.github/actions/setup-flutter
-    - name: Capture six existing optional setup scenes with Chinese labels
+    - name: Read existing macOS design review
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh run download 48928030418 -R "$GITHUB_REPOSITORY" -n visual-review-macos-26 -D review
+    - name: Read full frames without changing pixels
       run: |
-        git rev-parse HEAD
-        sw_vers
-        flutter pub get
-        cd example
-        test "$(git rev-parse HEAD~2)" = de87c96513e3691480a19e2ea01695256ea45545
-        for mode in candidate main; do
-          if [ "$mode" = main ]; then
-            git restore --source=HEAD~2 -- lib/startup/app_startup_host.dart test/startup/app_startup_host_test.dart
-            git diff --exit-code HEAD~2 -- lib test
-          fi
-          flutter test --no-pub --dart-define=FULL_UI_EVIDENCE_DIR="$RUNNER_TEMP/welcome/$mode" test/startup/app_startup_host_test.dart --name 'UI review startup .* onboarding( |$)'
-        done
+        python3 -m pip install pillow
         python3 - <<'PY'
         from pathlib import Path
-        import subprocess, base64, os
-        files=sorted((Path(os.environ['RUNNER_TEMP'])/'welcome').glob('*/*.png'))
-        assert len(files)==12
-        for f in files:
-            subprocess.run(['sips','-Z','720','-s','format','jpeg',str(f),'--out',str(f.with_suffix('.jpg'))],check=True)
-            data=base64.b64encode(f.with_suffix('.jpg').read_bytes()).decode()
-            for i in range(0,len(data),4000):
-                print("WELCOME",f.parent.name+"/"+f.name,data[i:i+4000])
+        from PIL import Image
+        from hashlib import sha256
+        import base64,io
+        fixtures={"goldens/macos-26/app-surfaces/current/01-desktop-shell.png":0,"goldens/macos-26/app-surfaces/current/03-profiles-sheet.png":1,"goldens/macos-26/composer/compact-suggestion.png":3,"goldens/macos-26/composer/dark-suggestion.png":5,"goldens/macos-26/composer/light-suggestion.png":6,"goldens/macos-26/config-refresh/adaptive/profile-compact-scaled.png":7,"goldens/macos-26/config-refresh/adaptive/profile-dark-appearance.png":8,"goldens/macos-26/config-refresh/adaptive/settings-compact-scaled.png":9,"goldens/macos-26/configuration-forms-20260909/final/ssh/compact-scaled.png":11,"goldens/macos-26/configuration-forms-20260909/final/ssh/dark.png":12,"goldens/macos-26/configuration-forms-20260909/final/ssh/editor.png":13,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/category-menu-dark.png":14,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/category-menu-light.png":15,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/data-remote.png":16,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/profile-menu.png":17,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/shortcuts-dark.png":18,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/shortcuts-light.png":19,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/ssh-advanced-compact.png":20,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/ssh-advanced.png":21,"goldens/macos-26/profile-tabs/current/04-appearance.png":22,"goldens/macos-26/settings-general-20260912/renders/dark-appearance.png":24,"goldens/macos-26/settings-general-20260912/renders/dark-data.png":25,"goldens/macos-26/settings-general-20260912/renders/dark-general.png":26,"goldens/macos-26/settings-general-20260912/renders/dark-security.png":27,"goldens/macos-26/settings-general-20260912/renders/dark-shortcuts.png":28,"goldens/macos-26/settings-general-20260912/renders/light-appearance.png":29,"goldens/macos-26/settings-general-20260912/renders/light-data.png":30,"goldens/macos-26/settings-general-20260912/renders/light-general.png":31,"goldens/macos-26/settings-general-20260912/renders/light-security.png":32,"goldens/macos-26/settings-general-20260912/renders/light-shortcuts.png":33,"goldens/macos-26/settings-general-20260912/renders/narrow-scaled.png":34,"goldens/macos-26/terminal-layout-review-20260916/implementation-dark.png":40,"goldens/macos-26/terminal-layout-review-20260916/implementation-light.png":41}
+        assert len(fixtures)==33
+        for position,(name,ident) in enumerate(fixtures.items()):
+            if position%4!=${{ matrix.batch }}: continue
+            path=Path('review/actual')/name
+            im=Image.open(path).convert('RGBA')
+            out=io.BytesIO()
+            im.save(out,format='WEBP',lossless=True,exact=True)
+            decoded=Image.open(io.BytesIO(out.getvalue())).convert('RGBA')
+            assert decoded.tobytes()==im.tobytes()
+            data=base64.b64encode(out.getvalue()).decode()
+            print("DIGEST",ident,sha256(im.tobytes()).hexdigest(),name)
+            for offset in range(0,len(data),4000):
+                print('FRAME',ident,data[offset:offset+4000])
         PY
-    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-      if: "!cancelled()"
-      with:
-        name: optional-setup-review
-        path: ${{ runner.temp }}/welcome/*/*.png
-        retention-days: 7
