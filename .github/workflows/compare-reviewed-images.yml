@@ -1,41 +1,66 @@
-name: Inspect retained test fixtures at native resolution
+name: Check shortcut labels and compare only affected settings scenes
 on:
   push:
     branches: [validation/terminal-visual-triage]
 permissions:
-  actions: read
   contents: read
 jobs:
-  review:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        batch: [0, 1, 2, 3]
+  compare:
+    runs-on: macos-26
+    timeout-minutes: 20
     steps:
-    - name: Read existing macOS design review
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: gh run download 48928030418 -R "$GITHUB_REPOSITORY" -n visual-review-macos-26 -D review
-    - name: Read full frames without changing pixels
+    - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: c22222665f935760f801aaa6fef4e47ae893ee13
+        fetch-depth: 2
+        persist-credentials: false
+    - uses: ./.github/actions/macos-prebuilt-core
+    - uses: ./.github/actions/setup-flutter
+    - name: Test the actual shortcut editor
       run: |
-        python3 -m pip install pillow
-        python3 - <<'PY'
+        git rev-parse HEAD
+        sw_vers
+        test "$(git rev-parse HEAD^)" = de87c96513e3691480a19e2ea01695256ea45545
+        flutter pub get --enforce-lockfile
+        cd example
+        flutter test --no-pub test/config/shortcut_editor_test.dart
+    - name: Candidate shortcut visuals
+      if: "!cancelled()"
+      working-directory: example
+      run: |
+        VISUAL_REVIEW_DIR="$RUNNER_TEMP/candidate" flutter test --no-pub test/design/settings_tab_visual_capture_test.dart test/design/settings_final_capture_test.dart --name 'shortcut'
+    - name: Same-runner main shortcut visuals
+      if: "!cancelled()"
+      working-directory: example
+      run: |
+        git restore --source=HEAD^ -- lib/features/config/shortcut_editor.dart test/config/shortcut_editor_test.dart
+        git diff --exit-code HEAD^ -- lib test
+        VISUAL_REVIEW_DIR="$RUNNER_TEMP/main" flutter test --no-pub test/design/settings_tab_visual_capture_test.dart test/design/settings_final_capture_test.dart --name 'shortcut'
+    - name: Measure changed regions without accepting differences
+      if: "!cancelled()"
+      run: |
+        python3 -m venv "$RUNNER_TEMP/inspector"
+        "$RUNNER_TEMP/inspector/bin/python3" -m pip install Pillow
+        "$RUNNER_TEMP/inspector/bin/python3" - <<'PY'
+        from PIL import Image,ImageChops
         from pathlib import Path
-        from PIL import Image
-        from hashlib import sha256
-        import base64,io
-        fixtures={"goldens/macos-26/app-surfaces/current/01-desktop-shell.png":0,"goldens/macos-26/app-surfaces/current/03-profiles-sheet.png":1,"goldens/macos-26/composer/compact-suggestion.png":3,"goldens/macos-26/composer/dark-suggestion.png":5,"goldens/macos-26/composer/light-suggestion.png":6,"goldens/macos-26/config-refresh/adaptive/profile-compact-scaled.png":7,"goldens/macos-26/config-refresh/adaptive/profile-dark-appearance.png":8,"goldens/macos-26/config-refresh/adaptive/settings-compact-scaled.png":9,"goldens/macos-26/configuration-forms-20260909/final/ssh/compact-scaled.png":11,"goldens/macos-26/configuration-forms-20260909/final/ssh/dark.png":12,"goldens/macos-26/configuration-forms-20260909/final/ssh/editor.png":13,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/category-menu-dark.png":14,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/category-menu-light.png":15,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/data-remote.png":16,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/profile-menu.png":17,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/shortcuts-dark.png":18,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/shortcuts-light.png":19,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/ssh-advanced-compact.png":20,"goldens/macos-26/configuration-forms-20260909/interaction-review/after/ssh-advanced.png":21,"goldens/macos-26/profile-tabs/current/04-appearance.png":22,"goldens/macos-26/settings-general-20260912/renders/dark-appearance.png":24,"goldens/macos-26/settings-general-20260912/renders/dark-data.png":25,"goldens/macos-26/settings-general-20260912/renders/dark-general.png":26,"goldens/macos-26/settings-general-20260912/renders/dark-security.png":27,"goldens/macos-26/settings-general-20260912/renders/dark-shortcuts.png":28,"goldens/macos-26/settings-general-20260912/renders/light-appearance.png":29,"goldens/macos-26/settings-general-20260912/renders/light-data.png":30,"goldens/macos-26/settings-general-20260912/renders/light-general.png":31,"goldens/macos-26/settings-general-20260912/renders/light-security.png":32,"goldens/macos-26/settings-general-20260912/renders/light-shortcuts.png":33,"goldens/macos-26/settings-general-20260912/renders/narrow-scaled.png":34,"goldens/macos-26/terminal-layout-review-20260916/implementation-dark.png":40,"goldens/macos-26/terminal-layout-review-20260916/implementation-light.png":41}
-        assert len(fixtures)==33
-        for position,(name,ident) in enumerate(fixtures.items()):
-            if position%4!=${{ matrix.batch }}: continue
-            path=Path('review/actual')/name
-            im=Image.open(path).convert('RGBA')
+        import hashlib,base64,io,os
+        root=Path(os.environ['RUNNER_TEMP'])
+        def paths(v):
+            d=root/v/'actual'
+            return sorted(p.relative_to(d) for p in d.rglob('*.png'))
+        items=paths('main')
+        assert len(items)==7 and items==paths('candidate')
+        for path in items:
+            assert (root/'main/expected'/path).read_bytes()==(root/'candidate/expected'/path).read_bytes()
+            a,b=[Image.open(root/v/'actual'/path).convert('RGBA') for v in ['main','candidate']]
+            assert a.size==b.size
+            diff=ImageChops.difference(a,b)
+            box=diff.getbbox(alpha_only=False)
+            print('AREA',path,box,hashlib.sha256(a.tobytes()).hexdigest(),hashlib.sha256(b.tobytes()).hexdigest())
             out=io.BytesIO()
-            im.save(out,format='WEBP',lossless=True,exact=True)
-            decoded=Image.open(io.BytesIO(out.getvalue())).convert('RGBA')
-            assert decoded.tobytes()==im.tobytes()
+            b.save(out,format='WEBP',lossless=True,exact=True)
             data=base64.b64encode(out.getvalue()).decode()
-            print("DIGEST",ident,sha256(im.tobytes()).hexdigest(),name)
             for offset in range(0,len(data),4000):
-                print('FRAME',ident,data[offset:offset+4000])
+                print('SHORTCUT',path,data[offset:offset+4000])
         PY
