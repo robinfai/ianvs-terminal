@@ -1,100 +1,13 @@
 import 'dart:io';
 
 import 'package:app/data/configuration/data_api_configuration.dart';
-import 'package:app/features/config/local_terminal_config_models.dart';
-import 'package:app/features/preferences/app_preferences_models.dart';
-import 'package:app/features/profiles/profile_models.dart';
-import 'package:app/features/shell/defaults_appearance_dialog.dart';
-import 'package:app/l10n/generated/app_localizations.dart';
-import 'package:app/ui/foundation/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'configuration_capture_binding.dart';
+import 'settings_capture.dart';
 import 'visual_capture_fonts.dart';
-
-const _surfaceSize = Size(1440, 1024);
-
-Future<void> _pumpSettings(
-  WidgetTester tester, {
-  Size surfaceSize = _surfaceSize,
-  Brightness brightness = Brightness.light,
-  TextScaler textScaler = TextScaler.noScaling,
-  DataApiConfiguration dataApiConfiguration =
-      const DataApiConfiguration.disabled(),
-}) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = surfaceSize;
-  addTearDown(tester.view.resetDevicePixelRatio);
-  addTearDown(tester.view.resetPhysicalSize);
-
-  final profile = defaultTerminalProfile();
-  final baseTheme = buildIanvsTerminalTheme(
-    brightness,
-    platform: TargetPlatform.macOS,
-  );
-
-  await tester.pumpWidget(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-        child: child!,
-      ),
-      locale: const Locale('zh'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      theme: withVisualCaptureFonts(baseTheme),
-      home: Scaffold(
-        body: DefaultsAndAppearanceDialog(
-          profiles: [profile],
-          configuredDefaultProfileId: profile.id,
-          effectiveDefaultProfileId: profile.id,
-          themeMode: TerminalThemeMode.system,
-          languageMode: TerminalLanguageMode.system,
-          terminalViewportPadding:
-              TerminalAppAppearance.defaultTerminalViewportPadding,
-          restoreLayout: true,
-          osc52Policy: LocalTerminalOsc52Policy.profile,
-          openUrlPolicy: LocalTerminalOpenUrlPolicy.ask,
-          requestAttentionPolicy: LocalTerminalRequestAttentionPolicy.disabled,
-          reportVariableDecisions: const {},
-          dataApiConfiguration: dataApiConfiguration,
-          localDataApiAvailable: true,
-        ),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
-
-Future<void> _captureTab(
-  WidgetTester tester, {
-  required String tabKey,
-  required String goldenName,
-  Size surfaceSize = _surfaceSize,
-  Brightness brightness = Brightness.light,
-  TextScaler textScaler = TextScaler.noScaling,
-  String? goldenPath,
-}) async {
-  await _pumpSettings(
-    tester,
-    surfaceSize: surfaceSize,
-    brightness: brightness,
-    textScaler: textScaler,
-  );
-  if (tabKey != 'general') {
-    await tester.tap(find.byKey(Key('defaults-section-$tabKey')));
-    await tester.pumpAndSettle();
-  }
-  await expectLater(
-    find.byKey(const Key('defaults-dialog')),
-    matchesGoldenFile(
-      goldenPath ?? 'goldens/settings-tabs/current/$goldenName.png',
-    ),
-  );
-}
 
 void main() {
   ConfigurationCaptureBinding();
@@ -115,7 +28,7 @@ void main() {
     testWidgets('captures compact desktop shortcut menu ${brightness.name}', (
       tester,
     ) async {
-      await _pumpSettings(
+      await pumpSettingsForCapture(
         tester,
         surfaceSize: const Size(800, 600),
         brightness: brightness,
@@ -138,7 +51,7 @@ void main() {
   }
 
   testWidgets('captures profile menu with descriptive rows', (tester) async {
-    await _pumpSettings(tester, surfaceSize: const Size(800, 600));
+    await pumpSettingsForCapture(tester, surfaceSize: const Size(800, 600));
     await tester.tap(find.byKey(const Key('defaults-profile-select')));
     await tester.pumpAndSettle();
     await expectLater(
@@ -150,7 +63,7 @@ void main() {
   });
 
   testWidgets('captures remote settings with external labels', (tester) async {
-    await _pumpSettings(
+    await pumpSettingsForCapture(
       tester,
       dataApiConfiguration: DataApiConfiguration.remote(
         'https://api.example.com/',
@@ -165,34 +78,49 @@ void main() {
   });
 
   testWidgets('captures General settings tab', (tester) async {
-    await _captureTab(tester, tabKey: 'general', goldenName: '01-general');
+    await captureSettingsTab(
+      tester,
+      tabKey: 'general',
+      goldenPath: 'goldens/settings-tabs/current/01-general.png',
+    );
   });
 
   testWidgets('captures Appearance settings tab', (tester) async {
-    await _captureTab(
+    await captureSettingsTab(
       tester,
       tabKey: 'appearance',
-      goldenName: '02-appearance',
+      goldenPath: 'goldens/settings-tabs/current/02-appearance.png',
     );
   });
 
   testWidgets('captures Keyboard shortcuts settings tab', (tester) async {
-    await _captureTab(tester, tabKey: 'shortcuts', goldenName: '03-shortcuts');
+    await captureSettingsTab(
+      tester,
+      tabKey: 'shortcuts',
+      goldenPath: 'goldens/settings-tabs/current/03-shortcuts.png',
+    );
   });
 
   testWidgets('captures Security and permissions settings tab', (tester) async {
-    await _captureTab(tester, tabKey: 'security', goldenName: '04-security');
+    await captureSettingsTab(
+      tester,
+      tabKey: 'security',
+      goldenPath: 'goldens/settings-tabs/current/04-security.png',
+    );
   });
 
   testWidgets('captures Data service settings tab', (tester) async {
-    await _captureTab(tester, tabKey: 'data', goldenName: '05-data');
+    await captureSettingsTab(
+      tester,
+      tabKey: 'data',
+      goldenPath: 'goldens/settings-tabs/current/05-data.png',
+    );
   });
 
   testWidgets('captures dark Appearance settings tab', (tester) async {
-    await _captureTab(
+    await captureSettingsTab(
       tester,
       tabKey: 'appearance',
-      goldenName: 'settings-dark-appearance',
       brightness: Brightness.dark,
       goldenPath:
           'goldens/config-refresh/adaptive/settings-dark-appearance.png',
@@ -200,10 +128,9 @@ void main() {
   });
 
   testWidgets('captures compact scaled settings layout', (tester) async {
-    await _captureTab(
+    await captureSettingsTab(
       tester,
       tabKey: 'general',
-      goldenName: 'settings-compact-scaled',
       surfaceSize: const Size(540, 900),
       textScaler: const TextScaler.linear(1.25),
       goldenPath: 'goldens/config-refresh/adaptive/settings-compact-scaled.png',
