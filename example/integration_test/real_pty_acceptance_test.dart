@@ -108,6 +108,8 @@ exit 7
   testWidgets(
     'returning from the command palette and Defaults is quiet and restores real PTY input',
     (tester) async {
+      tester.testTextInput.register();
+      addTearDown(tester.testTextInput.unregister);
       final profile = _scriptProfile(
         id: 'return-to-shell',
         name: 'Return to shell',
@@ -153,7 +155,11 @@ sleep 2
         );
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.byKey(const Key('shell-layout-focus-cue')), findsNothing);
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyV, platform: 'macos');
+        expect(tester.testTextInput.hasAnyClients, isTrue);
+        // macOS delivers printable text separately from the key event.
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyV, character: 'v');
+        tester.testTextInput.enterText('v');
+        await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter, platform: 'macos');
         await _waitForTerminalText(
           tester,
