@@ -5,7 +5,6 @@ import '../../platform/local_file_collision.dart';
 import '../sessions/shell_integration_capabilities.dart';
 import '../terminal/terminal.dart' as terminal;
 
-const _maxSafeBasenameLength = 120;
 const _maxDiagnosticsResourceSamples = 60;
 const _maxDiagnosticsEvents = 200;
 const _maxDiagnosticsSummaryEntries = 32;
@@ -54,7 +53,9 @@ class LocalTerminalDiagnosticsExporter {
 
     await directory.create(recursive: true);
     final target = await nextAvailableDirectory(
-      Directory('${directory.path}/${_safeBasename(basename)}'),
+      Directory(
+        '${directory.path}/${safeExportBasename(basename, LocalExportKind.diagnostics)}',
+      ),
     );
     await target.create(recursive: true);
 
@@ -450,29 +451,5 @@ class LocalTerminalDiagnosticsExporter {
       return text;
     }
     return text.substring(0, maxLength);
-  }
-
-  static String _safeBasename(String basename) {
-    final safe = basename
-        .replaceAll(RegExp('[^A-Za-z0-9._-]+'), '-')
-        .replaceAll(RegExp('-+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    if (safe.isEmpty || RegExp(r'^\.+$').hasMatch(safe)) {
-      return _fallbackBasename();
-    }
-    if (safe.length <= _maxSafeBasenameLength) {
-      return safe;
-    }
-    final truncated = safe
-        .substring(0, _maxSafeBasenameLength)
-        .replaceAll(RegExp(r'[._-]+$'), '');
-    if (truncated.isEmpty || RegExp(r'^\.+$').hasMatch(truncated)) {
-      return _fallbackBasename();
-    }
-    return truncated;
-  }
-
-  static String _fallbackBasename() {
-    return 'diagnostics-${DateTime.now().millisecondsSinceEpoch}';
   }
 }
