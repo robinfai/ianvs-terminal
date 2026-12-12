@@ -6776,7 +6776,7 @@ void main() {
         final writes = fakeBindings.writes.length;
         await tester.sendKeyEvent(LogicalKeyboardKey.keyV, platform: 'macos');
         await tester.pump();
-        expect(fakeBindings.writes.length, greaterThan(writes));
+        expect(fakeBindings.writes.length, writes + 1);
         expect(fakeBindings.writes.last, 'v'.codeUnits);
       }
     },
@@ -6801,10 +6801,11 @@ void main() {
 
       expect(find.byKey(const Key('shell-layout-focus-cue')), findsNothing);
 
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyV, platform: 'macos');
+      final writes = fakeBindings.writes.length;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV, platform: 'macos');
       await tester.pump();
 
-      expect(fakeBindings.writes, isNotEmpty);
+      expect(fakeBindings.writes.length, writes + 1);
       expect(fakeBindings.writes.last, 'v'.codeUnits);
     },
   );
