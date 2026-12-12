@@ -11,7 +11,7 @@ jobs:
     steps:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
-        ref: 64264afbe171e131f46b021302d0eea9bae9f9f8
+        ref: 84e593da17aaa9418391344de6a823bffd301e91
         persist-credentials: false
     - uses: ./.github/actions/setup-flutter
     - name: Capture six existing optional setup scenes with Chinese labels
@@ -20,7 +20,7 @@ jobs:
         sw_vers
         flutter pub get
         cd example
-        flutter test --no-pub --dart-define=FULL_UI_EVIDENCE_DIR="$RUNNER_TEMP/welcome" test/startup/app_startup_host_test.dart --name 'UI review startup .* onboarding$'
+        flutter test --no-pub --dart-define=FULL_UI_EVIDENCE_DIR="$RUNNER_TEMP/welcome" test/startup/app_startup_host_test.dart --name 'UI review startup .* onboarding( |$)'
         python3 - <<'PY'
         from pathlib import Path
         import subprocess, base64, os
