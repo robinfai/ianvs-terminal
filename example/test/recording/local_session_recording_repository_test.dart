@@ -2774,23 +2774,12 @@ void main() {
           'ianvs terminal-recording-observer-abandon',
         );
         addTearDown(() => directory.delete(recursive: true));
-        final finalizeDelayEntered = Completer<void>();
-        final releaseFinalizeDelay = Completer<void>();
         final persistenceEntered = Completer<void>();
         final releasePersistence = Completer<void>();
-        var delayCalls = 0;
         final repository = LocalSessionRecordingRepository(
           directoryResolver: () async => directory,
           finalizeTimeout: const Duration(milliseconds: 1),
           finalizePollInterval: const Duration(milliseconds: 1),
-          delay: (_) {
-            delayCalls += 1;
-            if (delayCalls == 1) {
-              finalizeDelayEntered.complete();
-              return releaseFinalizeDelay.future;
-            }
-            return Future<void>.value();
-          },
           settlementPersistenceBarrier: (_) async {
             persistenceEntered.complete();
             await releasePersistence.future;
@@ -2847,8 +2836,8 @@ void main() {
             ),
           ),
         );
-        await finalizeDelayEntered.future;
-        releaseFinalizeDelay.complete();
+        // The initial filesystem probes can consume the entire finalize deadline.
+        // The observer write is the boundary that must race with abandon.
         await finalizeExpectation;
         await persistenceEntered.future;
         final abandon = repository.abandonNativeRecordingJobReservation(job);

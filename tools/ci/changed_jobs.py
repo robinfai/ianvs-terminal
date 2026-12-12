@@ -5,6 +5,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from apple_verification_scope import changed_paths as tested_merge_paths
+
 RUST_CHECKS = ('core', 'completion', 'terminal', 'zmodem')
 JOBS = frozenset((
     'apple_full',
@@ -178,12 +180,8 @@ def jobs_for_event(paths, event):
 
 def changed_paths(event_name, event):
     if event_name == 'pull_request':
-        base = event['pull_request']['base']['sha']
-        head = event['pull_request']['head']['sha']
-        base = subprocess.check_output(
-            ['git', 'merge-base', base, head], text=True,
-        ).strip()
-    elif event_name == 'push' and event.get('before', '').strip('0'):
+        return tested_merge_paths(Path.cwd(), event)
+    if event_name == 'push' and event.get('before', '').strip('0'):
         base, head = event['before'], event['after']
     else:
         return None
@@ -195,15 +193,15 @@ def changed_paths(event_name, event):
 
 def main():
     event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
-    try:
-        paths = changed_paths(os.environ['GITHUB_EVENT_NAME'], event)
-    except (KeyError, subprocess.CalledProcessError):
-        # Missing bases (e.g. force pushes) expand coverage rather than narrow it.
-        paths = None
     if os.environ.get('VERIFY_FULL_MATRIX') == '1':
-        selected, rust_checks = set(JOBS), list(RUST_CHECKS)
+        paths = None
     else:
-        selected, rust_checks = selection_for_event(paths, event)
+        try:
+            paths = changed_paths(os.environ['GITHUB_EVENT_NAME'], event)
+        except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+            # Missing or mismatched merge parents expand coverage.
+            paths = None
+    selected, rust_checks = selection_for_event(paths, event)
     output = ''.join(f'{job}={str(job in selected).lower()}\n' for job in sorted(JOBS))
     terminal_shards = [s for s, flag in (('pty', 'pty_pkg'), ('terminal', 'terminal_pkg')) if flag in selected]
     output += f'rust_checks={json.dumps(rust_checks)}\n'

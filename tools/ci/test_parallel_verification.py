@@ -14,6 +14,8 @@ import subprocess
 import tempfile
 import unittest
 
+import run_example_parallel as example_runner
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/verify.yml"
 
@@ -193,9 +195,18 @@ esac
         self.assertIn("full-design: 'false'", job_source('flutter-full'))
         linux_action = (ROOT / '.github/actions/verify-example-linux/action.yml').read_text()
         widgets = linux_action.split('  - name: Verify PR widget interaction contracts', 1)[1].split('  - name:', 1)[0]
-        for target in ('mobile_workspace_alignment', 'SSH failure keeps AI draft and output',
-                       'command menu supports keyboard-only focus', 'structured rule editor'):
+        for target in ('mobile_workspace_alignment', 'structured rule editor'):
             self.assertIn(target, widgets)
+        portable = example_runner.discover(ROOT / 'example', suite='portable')
+        files = [path for i in range(2) for path in example_runner.shard_tests(portable, i, 2)]
+        for path, name in (
+            ('test/shell/mobile_terminal_modes_test.dart', 'SSH failure keeps AI draft and output'),
+            ('test/widget_test.dart', 'command menu supports keyboard-only focus traversal to actions'),
+        ):
+            self.assertEqual(files.count(path), 1)
+            self.assertIn(name, (ROOT / 'example' / path).read_text())
+            self.assertNotIn(path, widgets)
+        self.assertIn('--suite portable', linux_action)
         ui = (ROOT / '.github/actions/verify-ui-contracts/action.yml').read_text()
         smoke = ui.split('  - name: Verify PR visual smoke', 1)[1].split('  - name:', 1)[0]
         self.assertIn("inputs.visual-smoke == 'true'", smoke)
