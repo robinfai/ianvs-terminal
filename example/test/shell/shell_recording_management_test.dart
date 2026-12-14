@@ -7,8 +7,37 @@ import 'package:app/platform/app_shutdown_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ianvs_terminal/ianvs_terminal.dart';
 
+import '../support/sampled_recording_files.dart';
 import '../support/sampled_recording_shell.dart';
+
+class _DelayedSeekFiles extends SampledTestFiles {
+  final release = Completer<void>();
+  RecordingFileCancellation? reading;
+  bool holdSeek = false;
+  int? lastByte;
+
+  @override
+  Future<Map<String, Object?>> run(
+    String operation,
+    Map<String, Object?> payload, {
+    RecordingFileCancellation? cancellation,
+  }) async {
+    if (operation == 'seek' && holdSeek) {
+      final path = payload['bundle_path']! as String;
+      final file = await File('$path/records.bin').open();
+      try {
+        reading = cancellation;
+        await release.future;
+        lastByte = await file.readByte();
+      } finally {
+        await file.close();
+      }
+    }
+    return super.run(operation, payload, cancellation: cancellation);
+  }
+}
 
 class _MaintenanceLibrary extends SampledRecordingLibrary {
   _MaintenanceLibrary({required super.files, required super.directoryResolver});
@@ -48,6 +77,70 @@ Future<void> _openActions(
 }
 
 void main() {
+  sampledShellTest(
+    'one confirmed delete after closing replay waits for the last file read',
+    (tester) async {
+      final files = _DelayedSeekFiles();
+      final harness = await pumpSampledShell(tester, recordingFiles: files);
+      final path = harness.entry.path;
+      final data = File('$path/records.bin');
+      await tester.runAsync(() => data.writeAsBytes([42], flush: true));
+      await openSampledEntry(tester, harness);
+      await pumpSampledFuture(
+        tester,
+        () => expectLater(
+          harness.library.deleteRecording(path),
+          throwsA(isA<RecordingLibraryBusy>()),
+        ),
+      );
+
+      files.holdSeek = true;
+      try {
+        await tester.tap(find.byTooltip('Commands'));
+        await tester.pump();
+        await tester.tap(find.textContaining('quoted 雪').first);
+        await pumpSampledUntil(tester, () => files.reading != null);
+        final replay = find.byKey(const Key('recording-replay-layout'));
+        await tester.tap(
+          find.descendant(of: replay, matching: find.byTooltip('Close')),
+        );
+        await tester.pump();
+        expect(replay, findsNothing);
+        expect(files.reading!.isCancelled, isTrue);
+        await openSampledShelf(tester);
+        await _openActions(tester, harness);
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('recording-delete-confirm')));
+        await tester.pumpAndSettle();
+
+        // An unrelated library operation must finish while deletion is pending.
+        await pumpSampledFuture(tester, harness.library.loadRetentionPolicy);
+        expect(await tester.runAsync(data.exists), isTrue);
+        final actions = find.byKey(ValueKey('recording-actions-$path'));
+        expect(
+          tester.widget<PopupMenuButton<String>>(actions).enabled,
+          isFalse,
+        );
+      } finally {
+        files.release.complete();
+      }
+      await pumpSampledUntil(
+        tester,
+        () => find
+            .byKey(const Key('recording-library-empty'))
+            .evaluate()
+            .isNotEmpty,
+      );
+      expect(files.lastByte, 42);
+      expect(await tester.runAsync(() => Directory(path).exists()), isFalse);
+      expect(
+        await pumpSampledFuture(tester, harness.library.listRecordings),
+        isEmpty,
+      );
+    },
+  );
+
   sampledShellTest(
     'shutdown waits for pending periodic cleanup and schedules no further cleanup',
     (tester) async {
