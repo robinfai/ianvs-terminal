@@ -773,10 +773,14 @@ extension _ShellScreenStateSessions on _ShellScreenState {
     if (tab == null || tab.paneFor(sessionId) == null) {
       return context.l10n.noActivePaneAvailable;
     }
-    final frame = ref
-        .read(sessionControllerProvider.notifier)
-        .existingViewportFor(sessionId)
-        ?.frame;
+    final controller = ref.read(sessionControllerProvider.notifier);
+    final frame =
+        controller.existingViewportFor(sessionId)?.frame ??
+        (sessionState.activeSessionId == null
+            ? null
+            : controller
+                  .existingViewportFor(sessionState.activeSessionId!)
+                  ?.frame);
     if (frame == null) return context.l10n.noActivePaneAvailable;
     final primarySize = requestedAxis == TerminalSplitAxis.horizontal
         ? frame.viewportCols
