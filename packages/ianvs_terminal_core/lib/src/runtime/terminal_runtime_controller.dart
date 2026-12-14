@@ -3735,14 +3735,9 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
       sessionId,
       event: 'frame_applied',
       frame: frame,
-      fields: <String, Object?>{
-        'pending_frames_before': pendingFramesBefore,
-        'pending_frames_after': pendingFramesAfter,
-        'applied_graphics_count': viewport.frame.graphics.length,
-        'applied_graphics_signature': terminalGraphicsSignature(
-          viewport.frame.graphics,
-        ),
-      },
+      appliedFrame: viewport.frame,
+      pendingFramesBefore: pendingFramesBefore,
+      pendingFramesAfter: pendingFramesAfter,
     );
     _emitRuntimeBenchmarkEvent(
       sessionId: sessionId,
@@ -4005,14 +4000,6 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
         sessionId,
         event: 'frame_skipped_synchronized',
         frame: frame,
-        fields: <String, Object?>{
-          'applied_graphics_count': _runtimeViewportFor(
-            sessionId,
-          ).frame.graphics.length,
-          'applied_graphics_signature': terminalGraphicsSignature(
-            _runtimeViewportFor(sessionId).frame.graphics,
-          ),
-        },
       );
       return;
     }
@@ -4026,10 +4013,18 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
     String sessionId, {
     required String event,
     required TerminalFrameDiff frame,
-    Map<String, Object?> fields = const <String, Object?>{},
+    TerminalFrameDiff? appliedFrame,
+    int? pendingFramesBefore,
+    int? pendingFramesAfter,
   }) {
+    final sink = benchmarkEventSink;
+    if (sink == null) {
+      return;
+    }
+    final appliedGraphics =
+        (appliedFrame ?? _runtimeViewportFor(sessionId).frame).graphics;
     emitTerminalGraphicsDiagnostic(
-      benchmarkEventSink,
+      sink,
       layer: 'runtime',
       event: event,
       sessionId: sessionId,
@@ -4041,7 +4036,12 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
         'incoming_graphics_signature': terminalGraphicsSignature(
           frame.graphics,
         ),
-        ...fields,
+        'pending_frames_before': ?pendingFramesBefore,
+        'pending_frames_after': ?pendingFramesAfter,
+        'applied_graphics_count': appliedGraphics.length,
+        'applied_graphics_signature': terminalGraphicsSignature(
+          appliedGraphics,
+        ),
       },
     );
   }
