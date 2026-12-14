@@ -383,8 +383,7 @@ extension _ShellSshConnectionsHome on _ShellScreenState {
         onResumeSession: (id) => _activateSession(sessionController, id),
         onManageProfiles: () =>
             _openProfilesSheet(sessionController, _sessionState),
-        onOpenProfile: (profile) =>
-            _createSession(sessionController, profile, returningToLayout: true),
+        onOpenProfile: (profile) => _createSession(sessionController, profile),
         onCreateProfile: () =>
             unawaited(_openSshProfileCreator(sessionController, _sessionState)),
       );

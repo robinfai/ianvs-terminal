@@ -3930,9 +3930,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get backInShell => '返回终端';
-
-  @override
   String get newOutput => '新输出';
 
   @override
