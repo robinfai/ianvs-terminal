@@ -1,0 +1,12 @@
+// Benchmark-only entry to the unchanged production queue and apply methods.
+extension Probe55 on TerminalRuntimeController {
+  void probe55(String id, List<TerminalFrameDiff> frames, int cycles) {
+    final queue = <TerminalFrameDiff>[];
+    for (var i = 0; i < cycles; i++) {
+      for (final frame in frames) {
+        _queuePendingFrame(id, queue, frame);
+        _applyPendingFrames(id, queue);
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+name: PR 55 paired terminal profile
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  paired:
+    if: github.event.pull_request.number == 55 && github.head_ref == 'perf/skip-disabled-frame-diagnostics'
+    runs-on: macos-26
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/cache-pods
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
+        with:
+          toolchain: 1.90.0
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: ./.github/actions/setup-flutter
+      - uses: ./.github/actions/cache-rust
+        with:
+          workspaces: |
+            native/core
+            packages/ianvs_terminal_core/native/core
+      - name: Prepare native macOS workspace
+        run: |
+          sw_vers
+          sysctl -n machdep.cpu.brand_string
+          xcodebuild -version
+          flutter --version
+          flutter config --enable-macos-desktop
+          flutter pub get --enforce-lockfile
+          python3 tools/ci/prepare_example_dependencies.py
+      - name: Paired AOT PTY profile
+        run: bash tools/bench/pr55/run.sh
+      - name: Print profile samples
+        if: always()
+        run: |
+          if test -f build/pr55.ndjson; then cat build/pr55.ndjson; fi

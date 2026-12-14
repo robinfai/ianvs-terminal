@@ -1,0 +1,242 @@
+import 'dart:ffi' hide Size;
+import 'package:ffi/ffi.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ianvs_pty/ianvs_pty.dart';
+import 'package:ianvs_terminal/pr55_side/ianvs_terminal.dart' as t;
+import 'package:ianvs_terminal/pr55_side/src/runtime/terminal_runtime_controller.dart'
+    show Probe55;
+
+// Darwin rusage: timeval consists of a 64-bit second and 32-bit microsecond
+// count padded to 16 bytes on arm64. RUSAGE_SELF includes all app threads.
+final _usage = DynamicLibrary.process()
+    .lookupFunction<
+      Int32 Function(Int32, Pointer<Uint8>),
+      int Function(int, Pointer<Uint8>)
+    >('getrusage');
+int cpu() {
+  final p = calloc<Uint8>(512);
+  try {
+    if (_usage(0, p) != 0) throw StateError('getrusage');
+    return (p.cast<Int64>()[0] + p.cast<Int64>()[2]) * 1000000 +
+        p.cast<Int32>()[2] +
+        p.cast<Int32>()[6];
+  } finally {
+    calloc.free(p);
+  }
+}
+
+int p95(Iterable<int> items) {
+  final s = items.toList()..sort();
+  return s[(s.length * 0.95).ceil() - 1];
+}
+
+Future<Map<String, Object>> run(
+  WidgetTester tester,
+  String load,
+  String mode,
+  List<List<String>> corpus,
+  bool capture,
+) async {
+  final frames = <FrameTiming>[];
+  var collecting = true;
+  var observed = 0;
+  var suppressed = 0;
+  void sink(Map<String, Object?> event) {
+    if (event['layer'] != 'runtime' || event['event'] != 'frame_applied')
+      return;
+    if (!collecting) {
+      suppressed++;
+      return;
+    }
+    if (event['applied_graphics_signature'] != '' ||
+        event['incoming_graphics_signature'] != '' ||
+        !event.containsKey('pending_frames_before') ||
+        !event.containsKey('pending_frames_after')) {
+      throw StateError('Invalid diagnostic schema: $event');
+    }
+    observed++;
+  }
+
+  final runtime = t.TerminalRuntimeController(
+    backend: NativePtyBackend.load(),
+    copyToClipboard: (_) async {},
+    readClipboard: () async => '',
+    enableSessionPolling: true,
+    benchmarkEventSink: mode == 'off' ? null : sink,
+  );
+  final session = runtime.createSession(
+    const t.TerminalSessionConfig(
+      launch: t.TerminalLaunchConfig(
+        program: '/bin/sh',
+        args: ['-c', 'stty -echo; echo PR55READY; exec /bin/cat'],
+        env: {'LC_ALL': 'C'},
+      ),
+      shellIntegration: t.TerminalShellIntegrationConfig(enabled: false),
+      graphics: t.TerminalGraphicsConfig(enabled: false),
+    ),
+  );
+  final viewport = runtime.viewportFor(session);
+  final selection = t.SelectionController();
+  final input = t.TerminalInputController(
+    sessionId: session,
+    runtime: runtime,
+    readSelection: () => '',
+    copySelection: (_) async {},
+    readClipboard: () async => '',
+  );
+  final timings = frames.addAll;
+  SchedulerBinding.instance.addTimingsCallback(timings);
+  bool visible(String s) => viewport.frame.rows.any((r) => r.text.contains(s));
+  Future<void> waitFor(String s) async {
+    for (var i = 0; i < 120 && !visible(s); i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    expect(visible(s), isTrue, reason: 'PTY token $s absent');
+  }
+
+  void scroll(int offset) => runtime.scrollViewportTo(session, offset);
+  try {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 1000,
+              height: 540,
+              child: t.TerminalViewport(
+                controller: viewport,
+                selectionController: selection,
+                inputController: input,
+                onScrollLines: (n) => runtime.scrollViewport(session, n),
+                onScrollToOffset: scroll,
+                backgroundColor: const Color(0xff05070a),
+                foregroundColor: const Color(0xffe5e7eb),
+                benchmarkEventSink: mode == 'off' ? null : sink,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    runtime.resizeSessionCells(
+      session,
+      cols: 100,
+      rows: 30,
+      devicePixelRatio: 2,
+      cellSize: const Size(10, 18),
+    );
+    await waitFor('PR55READY');
+    input.sendText(List.generate(90, (i) => 'prelude-$i\n').join());
+    await waitFor('prelude-89');
+    await tester.pump(const Duration(milliseconds: 300));
+    final sync = t.TerminalFrameDiff(
+      rows: const [],
+      cursor: viewport.frame.cursor,
+      viewportRows: 30,
+      viewportCols: 100,
+      dirtyRanges: const [],
+      scrollbackOffset: 0,
+      scrollbackMaxOffset: 0,
+      modes: const t.TerminalFrameModes(synchronizedOutput: true),
+    );
+    expect(() => runtime.probe55('never-active', [sync], 1), throwsStateError);
+    final version = viewport.frameVersion;
+    runtime.probe55(session, [sync], 1);
+    expect(viewport.frameVersion, version);
+    final burst = load == 'burst';
+    final writes = List.generate(
+      72,
+      (i) => List.generate(
+        burst ? 12 : 1,
+        (line) =>
+            'pr55.$i.$line payload0123456789 abcdefghijklmnopqrstuvwxyz 01234567890\n',
+      ).join(),
+    );
+    var moved = 0;
+    observed = 0;
+    suppressed = 0;
+    frames.clear();
+    final first = viewport.frameVersion;
+    final sw = Stopwatch()..start();
+    final start = cpu();
+    for (var i = 0; i < writes.length; i++) {
+      if (mode == 'toggle') collecting = i < 24 || i >= 48;
+      if (!burst && i % 3 == 1) {
+        scroll(15);
+      } else if (!burst && i % 3 == 2) {
+        scroll(0);
+      } else {
+        input.sendText(writes[i]);
+      }
+      await tester.pump(const Duration(milliseconds: 34));
+      if (viewport.frame.scrollbackOffset > 0) moved++;
+      if (capture) corpus.add([for (final r in viewport.frame.rows) r.text]);
+    }
+    input.sendText('PR55FINISHED\n');
+    await waitFor('PR55FINISHED');
+    final elapsed = cpu() - start;
+    sw.stop();
+    final count = viewport.frameVersion - first;
+    expect(count, greaterThan(30));
+    if (!burst) expect(moved, greaterThan(8));
+    if (mode == 'off') {
+      expect(observed, 0);
+    } else {
+      expect(observed, greaterThan(0));
+    }
+    if (mode == 'toggle') expect(suppressed, greaterThan(0));
+    final hash = t.terminalBenchmarkViewportHash(viewport.frame);
+    expect(visible(burst ? 'pr55.71.11 ' : 'pr55.69.0 '), isTrue);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    SchedulerBinding.instance.removeTimingsCallback(timings);
+    expect(frames.length, greaterThan(20));
+    final result = <String, Object>{
+      'cpu_us': elapsed,
+      'elapsed_us': sw.elapsedMicroseconds,
+      'hash': hash,
+      'applied': count,
+      'scroll': moved,
+      'events': observed,
+      'paused': suppressed,
+      'timings': frames.length,
+      'p95': p95(frames.map((f) => f.totalSpan.inMicroseconds)),
+      'build95': p95(frames.map((f) => f.buildDuration.inMicroseconds)),
+      'raster95': p95(frames.map((f) => f.rasterDuration.inMicroseconds)),
+    };
+    await tester.pumpWidget(const SizedBox.shrink());
+    // Secondary measurement: use identical snapshots of the first A run's
+    // text. Excludes transport, decoding and painting, includes notification.
+    final copies = [
+      for (final lines in corpus)
+        t.TerminalFrameDiff(
+          rows: [
+            for (var i = 0; i < lines.length; i++)
+              t.TerminalRow(index: i, text: lines[i]),
+          ],
+          cursor: const t.TerminalCursor(row: 0, col: 0, visible: true),
+          viewportRows: 30,
+          viewportCols: 100,
+          dirtyRanges: const [],
+          scrollbackOffset: 0,
+          scrollbackMaxOffset: 0,
+        ),
+    ];
+    final n = mode == 'off' ? 400 : 60;
+    runtime.probe55(session, copies, 4);
+    final before = cpu();
+    runtime.probe55(session, copies, n);
+    result['replay_ns'] = (cpu() - before) * 1000 / (copies.length * n);
+    result['replay_hash'] = t.terminalBenchmarkViewportHash(viewport.frame);
+    return result;
+  } finally {
+    SchedulerBinding.instance.removeTimingsCallback(timings);
+    await tester.pumpWidget(const SizedBox.shrink());
+    runtime.closeSession(session);
+    runtime.dispose();
+    selection.dispose();
+    await tester.pump();
+  }
+}
