@@ -178,7 +178,7 @@ extension _ShellScreenRecordingLibraryState on _ShellScreenState {
   void _releaseSelectedRecording() {
     final owner = _selectedRecordingOwner;
     _selectedRecordingOwner = null;
-    if (owner != null) unawaited(owner.close());
+    if (owner != null) unawaited(owner.closeReplay());
   }
 
   void _recordingOpenFailed(Object error, int generation) {

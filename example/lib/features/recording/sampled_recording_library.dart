@@ -104,10 +104,28 @@ final class SampledRecordingClaim {
 }
 
 final class SampledOpenedRecording {
-  SampledOpenedRecording._(this.entry, this.recording, this._lease);
+  SampledOpenedRecording._(
+    this.entry,
+    this.recording,
+    this._lease,
+    this._library,
+  );
+  final SampledRecordingLibrary _library;
   final SampledRecordingEntry entry;
   final SampledRecordingFile recording;
   final _Lease _lease;
+
+  /// Register the outgoing player before the shell exposes Delete again.
+  Future<void> closeReplay() async {
+    final closing = close();
+    _library._closingReplays[closing] = entry.path;
+    try {
+      await closing;
+    } finally {
+      _library._closingReplays.remove(closing);
+    }
+  }
+
   Future<void> close() async {
     await recording.close();
     await _lease.close();
@@ -147,6 +165,7 @@ class SampledRecordingLibrary {
   int get maximumBytes => (_lastReadPolicy ?? _defaultPolicy).maximumBytes;
   Future<Directory>? _rootFuture;
   Future<void> _tail = Future<void>.value();
+  final _closingReplays = <Future<void>, String>{};
   final Map<Future<void>, RecordingFileCancellation> _pendingImports = {};
   bool _importsClosed = false;
   final Map<String, SampledRecordingClaim> _active =
@@ -524,7 +543,7 @@ class SampledRecordingLibrary {
         await _write(lockedRoot, updated);
         return updated;
       });
-      return SampledOpenedRecording._(entry, file, lease);
+      return SampledOpenedRecording._(entry, file, lease, this);
     } on Object {
       await lease.close();
       rethrow;
@@ -613,7 +632,18 @@ class SampledRecordingLibrary {
       await lease.close();
     }
   });
-  Future<void> deleteRecording(String path) => _withLibraryLock((root) async {
+  Future<void> deleteRecording(String path) async {
+    // Drain only dismissed players for this path, outside the mutation queue.
+    // Other viewers, searches and captures still have to pass the lease check.
+    final closing = [
+      for (final replay in _closingReplays.entries)
+        if (replay.value == path) replay.key,
+    ];
+    if (closing.isNotEmpty) await Future.wait(closing);
+    await _deleteRecording(path);
+  }
+
+  Future<void> _deleteRecording(String path) => _withLibraryLock((root) async {
     final id = _ownedId(root, path);
     final lease = await _Lease.acquire('${root.path}/claims/$id.lock');
     try {
@@ -652,6 +682,7 @@ class SampledRecordingLibrary {
   Future<void> drain() async {
     // Include picker reads after publication as well as the serialized mutation.
     await Future.wait(_pendingImports.keys.toList(growable: false));
+    await Future.wait(_closingReplays.keys.toList(growable: false));
     await _tail;
   }
 
