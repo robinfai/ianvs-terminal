@@ -85,7 +85,7 @@ void main() {
       expect(find.byKey(const Key('shell-status-bar')), findsNothing);
       expect(
         tester.getSize(find.byKey(const Key('shell-chrome-bar'))).height,
-        44,
+        appWindowTitleBarHeight,
       );
       expect(find.byKey(const Key('shell-chrome-window-title')), findsNothing);
       expect(
