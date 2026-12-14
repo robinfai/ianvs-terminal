@@ -36,6 +36,7 @@ class _ShellWindowTitleBar extends StatefulWidget {
 class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
   final GlobalKey _boundsKey = GlobalKey();
   final GlobalKey _titleKey = GlobalKey();
+  final GlobalKey _tabsSlotKey = GlobalKey();
   final GlobalKey _trailingGapKey = GlobalKey();
   final GlobalKey _sidebarModeKey = GlobalKey();
   bool _layoutScheduled = false;
@@ -81,11 +82,31 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
 
       final bounds = rect(_boundsKey);
       if (bounds == null) return;
+      final tabsRect = widget.tabs == null ? null : rect(_tabsSlotKey);
       final regions = <Rect>[
         // Native traffic lights are excluded again by their actual NSRects.
         Rect.fromLTWH(bounds.left, bounds.top, 90, bounds.height),
         if (widget.tabs == null)
           if (rect(_titleKey) case final Rect title) title,
+        // Top and bottom strips surrounding the tab capsule height remain
+        // continuous native window-drag regions even when tabs fill the bar.
+        if (tabsRect != null) ...[
+          if (tabsRect.top > bounds.top && tabsRect.right > bounds.left + 90)
+            Rect.fromLTWH(
+              bounds.left + 90,
+              bounds.top,
+              tabsRect.right - (bounds.left + 90),
+              tabsRect.top - bounds.top,
+            ),
+          if (bounds.bottom > tabsRect.bottom &&
+              tabsRect.right > bounds.left + 90)
+            Rect.fromLTWH(
+              bounds.left + 90,
+              tabsRect.bottom,
+              tabsRect.right - (bounds.left + 90),
+              bounds.bottom - tabsRect.bottom,
+            ),
+        ],
         if (rect(_trailingGapKey) case final Rect gap) gap,
         if (widget.tabStripKey?.currentState?.nativeDragGap case final Rect gap)
           gap,
@@ -180,9 +201,12 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
                           child: widget.tabs != null
                               ? Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
+                                    vertical: _desktopTabPerimeterVerticalInset,
                                   ),
-                                  child: widget.tabs,
+                                  child: KeyedSubtree(
+                                    key: _tabsSlotKey,
+                                    child: widget.tabs!,
+                                  ),
                                 )
                               : Center(
                                   key: _titleKey,
@@ -206,11 +230,7 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
                         if (widget.tabs != null)
                           SizedBox(
                             key: _trailingGapKey,
-                            width:
-                                defaultTargetPlatform == TargetPlatform.macOS &&
-                                    MediaQuery.sizeOf(context).width >= 1000
-                                ? 40
-                                : 16,
+                            width: 16,
                             height: double.infinity,
                           ),
                         if (widget.aiAction != null && !widget.sidebarOpen)

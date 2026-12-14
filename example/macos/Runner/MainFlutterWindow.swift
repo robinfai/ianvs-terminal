@@ -99,7 +99,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
     let dataByMimeType: [String: Data]
   }
 
-  private static let chromeBarHeight: CGFloat = 44
+  private static let chromeBarHeight: CGFloat = 46
   // Matches Flutter's 90 pt inset, 28 pt buttons and 12 pt trailing padding.
   private static let sidebarControlRange: ClosedRange<CGFloat> = 90...118
   private static let maxOsc72DropBytes = 64 * 1024 * 1024
@@ -109,7 +109,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
   private var windowBridgeChannel: FlutterMethodChannel?
   private var shutdownChannel: FlutterMethodChannel?
   private var sidebarChromeWidth: CGFloat?
-  private var configuredChromeHeight: CGFloat = 44
+  private var configuredChromeHeight: CGFloat = 46
   private var chromeDragRegions: [NSRect]? = []
   private var trafficLightLayoutObservers: [NSObjectProtocol] = []
   private var observedTrafficLightViews: [NSView] = []
@@ -137,7 +137,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
     contentSize: NSSize,
     standardButtonFrames: [NSRect] = [],
     sidebarWidth: CGFloat? = nil,
-    chromeHeight: CGFloat = 44,
+    chromeHeight: CGFloat = 46,
     draggableRegions: [NSRect]? = nil
   ) -> Bool {
     guard contentSize.width > 0, contentSize.height > 0 else {
@@ -166,7 +166,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
     windowFrame: NSRect,
     standardButtonFrames: [NSRect] = [],
     sidebarWidth: CGFloat? = nil,
-    chromeHeight: CGFloat = 44,
+    chromeHeight: CGFloat = 46,
     draggableRegions: [NSRect]? = nil
   ) -> Bool {
     guard windowFrame.width > 0, windowFrame.height > 0 else {
@@ -302,7 +302,10 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
   ) -> Bool {
     titleVisibility = .hidden
     titlebarAppearsTransparent = true
-    isMovable = true
+    // Keep AppKit/WindowServer from claiming the transparent titlebar (y 0..28)
+    // as an out-of-process window drag region over Flutter tabs. Native window
+    // dragging is enabled exclusively inside performNativeWindowDragIfNeeded.
+    isMovable = false
     isMovableByWindowBackground = false
     styleMask.insert(.fullSizeContentView)
     contentMinSize = NSSize(width: 640, height: 400)
@@ -784,6 +787,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
     // reorder, even when the pointer subsequently crosses a measured gap.
     movableBeforeChromeGesture = isMovable
     isMovable = false
+    if !isKeyWindow {
+      makeKeyAndOrderFront(nil)
+    }
     chromeMouseResponder = controller
     controller.mouseDown(with: event)
     return true
@@ -799,6 +805,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate, ASWebAuthenticationPresenta
       return false
     }
 
+    let previousMovable = isMovable
+    isMovable = true
+    defer { isMovable = previousMovable }
     performDrag(with: event)
     return true
   }
