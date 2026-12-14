@@ -1,5 +1,23 @@
 import 'dart:io';
 
+enum LocalExportKind { theme, scrollback, diagnostics }
+
+/// Builds a single bounded path component for a local export.
+String safeExportBasename(String basename, LocalExportKind kind) {
+  const maxLength = 120;
+  var safe = basename
+      .replaceAll(RegExp('[^A-Za-z0-9._-]+'), '-')
+      .replaceAll(RegExp('-+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  if (safe.length > maxLength) {
+    safe = safe.substring(0, maxLength).replaceAll(RegExp(r'[._-]+$'), '');
+  }
+  if (safe.isEmpty || RegExp(r'^\.+$').hasMatch(safe)) {
+    return '${kind.name}-${DateTime.now().millisecondsSinceEpoch}';
+  }
+  return safe;
+}
+
 Future<File> nextAvailableFile(File file) async {
   if (await _pathIsAvailable(file.path)) {
     return file;
