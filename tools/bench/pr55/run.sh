@@ -23,7 +23,12 @@ cd example
 dart analyze integration_test/pr55*.dart
 mode=${1:-release}
 flutter build macos --"$mode" --target=integration_test/pr55.dart --dart-define="PR55_OUT=$out"
-app="$(find build/macos/Build/Products -path '*/Trail.app/Contents/MacOS/Trail' |head -1)"
-test -x "$app"
-"$app"
+case "$mode" in
+  debug) bundle="build/macos/Build/Products/Debug/Trail Development.app" ;;
+  release) bundle="build/macos/Build/Products/Release/Trail.app" ;;
+  *) exit 64 ;;
+esac
+exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist")
+echo "Launching $bundle/Contents/MacOS/$exe"
+"$bundle/Contents/MacOS/$exe"
 test "$(wc -l < "$out")" -eq 84
