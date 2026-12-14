@@ -2,11 +2,12 @@ import 'dart:ffi' hide Size;
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'pr55_host.dart';
 import 'package:ianvs_pty/ianvs_pty.dart';
 import 'package:ianvs_terminal/pr55_side/ianvs_terminal.dart' as t;
 import 'package:ianvs_terminal/pr55_side/src/runtime/terminal_runtime_controller.dart'
     show Probe55;
+
+import 'pr55_host.dart';
 
 // Darwin rusage: timeval consists of a 64-bit second and 32-bit microsecond
 // count padded to 16 bytes on arm64. RUSAGE_SELF includes all app threads.

@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrintSynchronously;
 import 'package:flutter/material.dart';
-import 'pr55_host.dart';
 import 'pr55_a.dart' as a;
 import 'pr55_b.dart' as b;
+import 'pr55_host.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,7 +15,7 @@ Future<void> main() async {
   try {
     await runPairs().timeout(const Duration(minutes: 23));
     exit(0);
-  } catch (e, st) {
+  } on Object catch (e, st) {
     stderr.writeln('PR55 failed: $e $st');
     exit(1);
   }
