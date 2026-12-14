@@ -104,7 +104,7 @@ void main() {
         await tester.tap(
           find.descendant(of: replay, matching: find.byTooltip('Close')),
         );
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(replay, findsNothing);
         expect(files.reading!.isCancelled, isTrue);
         await openSampledShelf(tester);
