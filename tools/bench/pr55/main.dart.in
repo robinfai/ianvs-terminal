@@ -2,58 +2,56 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrintSynchronously;
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
-import '../test/support/macos_integration_test_lifecycle.dart';
+import 'pr55_host.dart';
 import 'pr55_a.dart' as a;
 import 'pr55_b.dart' as b;
 
-void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets(
-    'native PTY and Flutter profile matched pairs',
-    (tester) async {
-      ensureMacosIntegrationTestFramesEnabled(tester.binding);
-      tester.view.devicePixelRatio = 2;
-      tester.view.physicalSize = const Size(2560, 1440);
-      final log = File(const String.fromEnvironment('PR55_OUT'));
-      final hashes = <String, Set<Object>>{};
-      for (final load in ['burst', 'interactive']) {
-        final corpus = <List<String>>[];
-        for (final mode in ['off', 'on', 'toggle']) {
-          for (var pair = 0; pair <= (mode == 'off' ? 10 : 4); pair++) {
-            for (final side in pair.isEven ? ['A', 'B'] : ['B', 'A']) {
-              final row = await (side == 'A' ? a.run : b.run)(
-                tester,
-                load,
-                mode,
-                corpus,
-                corpus.isEmpty,
-              );
-              final line = jsonEncode({
-                'load': load,
-                'mode': mode,
-                'pair': pair,
-                'side': side,
-                ...row,
-              });
-              log.writeAsStringSync(
-                '$line\n',
-                mode: FileMode.append,
-                flush: true,
-              );
-              debugPrintSynchronously('PR55 $line');
-              for (final key in ['hash', 'replay_hash']) {
-                (hashes['$load-$key'] ??= <Object>{}).add(row[key]!);
-              }
-            }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  FlutterError.onError = (details) {
+    stderr.writeln(details);
+    exit(1);
+  };
+  try {
+    await runPairs().timeout(const Duration(minutes: 23));
+    exit(0);
+  } catch (e, st) {
+    stderr.writeln('PR55 failed: $e $st');
+    exit(1);
+  }
+}
+
+Future<void> runPairs() async {
+  final log = File(const String.fromEnvironment('PR55_OUT'));
+  final hashes = <String, Set<Object>>{};
+  for (final load in ['burst', 'interactive']) {
+    final corpus = <List<String>>[];
+    for (final mode in ['off', 'on', 'toggle']) {
+      for (var pair = 0; pair <= (mode == 'off' ? 10 : 4); pair++) {
+        for (final side in pair.isEven ? ['A', 'B'] : ['B', 'A']) {
+          final row = await (side == 'A' ? a.run : b.run)(
+            load,
+            mode,
+            corpus,
+            corpus.isEmpty,
+          );
+          final line = jsonEncode({
+            'load': load,
+            'mode': mode,
+            'pair': pair,
+            'side': side,
+            ...row,
+          });
+          log.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+          debugPrintSynchronously('PR55 $line');
+          for (final key in ['hash', 'replay_hash']) {
+            (hashes['$load-$key'] ??= <Object>{}).add(row[key]!);
           }
         }
       }
-      for (final entry in hashes.entries) {
-        expect(entry.value, hasLength(1), reason: entry.key);
-      }
-    },
-    timeout: const Timeout(Duration(minutes: 25)),
-  );
+    }
+  }
+  for (final entry in hashes.entries) {
+    check55(entry.value.length == 1, 'hashes differ: $entry');
+  }
 }

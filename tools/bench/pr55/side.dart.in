@@ -2,7 +2,7 @@ import 'dart:ffi' hide Size;
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'pr55_host.dart';
 import 'package:ianvs_pty/ianvs_pty.dart';
 import 'package:ianvs_terminal/pr55_side/ianvs_terminal.dart' as t;
 import 'package:ianvs_terminal/pr55_side/src/runtime/terminal_runtime_controller.dart'
@@ -33,7 +33,6 @@ int p95(Iterable<int> items) {
 }
 
 Future<Map<String, Object>> run(
-  WidgetTester tester,
   String load,
   String mode,
   List<List<String>> corpus,
@@ -92,14 +91,17 @@ Future<Map<String, Object>> run(
   bool visible(String s) => viewport.frame.rows.any((r) => r.text.contains(s));
   Future<void> waitFor(String s) async {
     for (var i = 0; i < 120 && !visible(s); i++) {
-      await tester.pump(const Duration(milliseconds: 25));
+      await pause55(const Duration(milliseconds: 25));
     }
-    expect(visible(s), isTrue, reason: 'PTY token $s absent');
+    check55(
+      visible(s),
+      'PTY token $s absent: ${viewport.frame.rows.map((r) => r.text).toList()}',
+    );
   }
 
   void scroll(int offset) => runtime.scrollViewportTo(session, offset);
   try {
-    await tester.pumpWidget(
+    await mount55(
       MaterialApp(
         home: Scaffold(
           body: Center(
@@ -131,7 +133,7 @@ Future<Map<String, Object>> run(
     await waitFor('PR55READY');
     input.sendText(List.generate(90, (i) => 'prelude-$i\n').join());
     await waitFor('prelude-89');
-    await tester.pump(const Duration(milliseconds: 300));
+    await pause55(const Duration(milliseconds: 1150));
     final sync = t.TerminalFrameDiff(
       rows: const [],
       cursor: viewport.frame.cursor,
@@ -142,10 +144,19 @@ Future<Map<String, Object>> run(
       scrollbackMaxOffset: 0,
       modes: const t.TerminalFrameModes(synchronizedOutput: true),
     );
-    expect(() => runtime.probe55('never-active', [sync], 1), throwsStateError);
+    var rejected = false;
+    try {
+      runtime.probe55('never-active', [sync], 1);
+    } on StateError catch (e) {
+      rejected = e.message == 'Active terminal session has no viewport.';
+    }
+    check55(rejected, 'missing session did not throw');
     final version = viewport.frameVersion;
     runtime.probe55(session, [sync], 1);
-    expect(viewport.frameVersion, version);
+    check55(
+      viewport.frameVersion == version,
+      'viewport.frameVersion == version',
+    );
     final burst = load == 'burst';
     final writes = List.generate(
       72,
@@ -171,7 +182,7 @@ Future<Map<String, Object>> run(
       } else {
         input.sendText(writes[i]);
       }
-      await tester.pump(const Duration(milliseconds: 34));
+      await pause55(const Duration(milliseconds: 34));
       if (viewport.frame.scrollbackOffset > 0) moved++;
       if (capture) corpus.add([for (final r in viewport.frame.rows) r.text]);
     }
@@ -180,20 +191,20 @@ Future<Map<String, Object>> run(
     final elapsed = cpu() - start;
     sw.stop();
     final count = viewport.frameVersion - first;
-    expect(count, greaterThan(30));
-    if (!burst) expect(moved, greaterThan(8));
+    check55(count > 30, 'count > 30');
+    if (!burst) check55(moved > 8, 'moved > 8');
     if (mode == 'off') {
-      expect(observed, 0);
+      check55(observed == 0, 'observed == 0');
     } else {
-      expect(observed, greaterThan(0));
+      check55(observed > 0, 'observed > 0');
     }
-    if (mode == 'toggle') expect(suppressed, greaterThan(0));
+    if (mode == 'toggle') check55(suppressed > 0, 'suppressed > 0');
     final hash = t.terminalBenchmarkViewportHash(viewport.frame);
-    expect(visible(burst ? 'pr55.71.11 ' : 'pr55.69.0 '), isTrue);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
+    check55(visible(burst ? 'pr55.71.11 ' : 'pr55.69.0 '), 'missing last line');
+    await pause55(const Duration(milliseconds: 1200));
+    await pause55();
     SchedulerBinding.instance.removeTimingsCallback(timings);
-    expect(frames.length, greaterThan(20));
+    check55(frames.length > 20, 'frames.length > 20');
     final result = <String, Object>{
       'cpu_us': elapsed,
       'elapsed_us': sw.elapsedMicroseconds,
@@ -207,7 +218,7 @@ Future<Map<String, Object>> run(
       'build95': p95(frames.map((f) => f.buildDuration.inMicroseconds)),
       'raster95': p95(frames.map((f) => f.rasterDuration.inMicroseconds)),
     };
-    await tester.pumpWidget(const SizedBox.shrink());
+    await mount55(const SizedBox.shrink());
     // Secondary measurement: use identical snapshots of the first A run's
     // text. Excludes transport, decoding and painting, includes notification.
     final copies = [
@@ -234,10 +245,10 @@ Future<Map<String, Object>> run(
     return result;
   } finally {
     SchedulerBinding.instance.removeTimingsCallback(timings);
-    await tester.pumpWidget(const SizedBox.shrink());
+    await mount55(const SizedBox.shrink());
     runtime.closeSession(session);
     runtime.dispose();
     selection.dispose();
-    await tester.pump();
+    await pause55();
   }
 }

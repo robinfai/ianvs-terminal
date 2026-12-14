@@ -17,7 +17,13 @@ for side in a b; do
   cat tools/bench/pr55/replay.dart.in >> "$path/src/runtime/terminal_runtime_controller.dart"
   sed "s/pr55_side/pr55_$side/g" tools/bench/pr55/side.dart.in > "example/integration_test/pr55_$side.dart"
 done
+cp tools/bench/pr55/host.dart.in example/integration_test/pr55_host.dart
 cp tools/bench/pr55/main.dart.in example/integration_test/pr55.dart
 cd example
 dart analyze integration_test/pr55*.dart
-flutter drive --driver=test_driver/integration_test.dart --target=integration_test/pr55.dart -d macos --profile --dart-define="PR55_OUT=$out"
+mode=${1:-release}
+flutter build macos --"$mode" --target=integration_test/pr55.dart --dart-define="PR55_OUT=$out"
+app="$(find build/macos/Build/Products -path '*/Trail.app/Contents/MacOS/Trail' |head -1)"
+test -x "$app"
+"$app"
+test "$(wc -l < "$out")" -eq 84

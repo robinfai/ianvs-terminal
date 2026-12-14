@@ -9,7 +9,11 @@ jobs:
   paired:
     if: github.event.pull_request.number == 55 && github.head_ref == 'perf/skip-disabled-frame-diagnostics'
     runs-on: macos-26
-    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [release, debug]
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
@@ -35,8 +39,8 @@ jobs:
           flutter config --enable-macos-desktop
           flutter pub get --enforce-lockfile
           python3 tools/ci/prepare_example_dependencies.py
-      - name: Paired AOT PTY profile
-        run: bash tools/bench/pr55/run.sh
+      - name: Paired native PTY profile
+        run: bash tools/bench/pr55/run.sh ${{ matrix.mode }}
       - name: Print profile samples
         if: always()
         run: |

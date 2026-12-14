@@ -1,0 +1,14 @@
+import 'package:flutter/widgets.dart';
+
+void check55(bool ok, String message) {
+  if (!ok) throw StateError(message);
+}
+
+Future<void> mount55(Widget child) async {
+  runApp(child);
+  await Future<void>.delayed(const Duration(milliseconds: 50));
+  await WidgetsBinding.instance.endOfFrame.timeout(const Duration(seconds: 15));
+}
+
+Future<void> pause55([Duration delay = Duration.zero]) =>
+    Future<void>.delayed(delay);
