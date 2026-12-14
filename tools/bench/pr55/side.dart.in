@@ -204,7 +204,6 @@ Future<Map<String, Object>> run(
     check55(visible(burst ? 'pr55.71.11 ' : 'pr55.69.0 '), 'missing last line');
     await pause55(const Duration(milliseconds: 1200));
     await pause55();
-    SchedulerBinding.instance.removeTimingsCallback(timings);
     check55(frames.length > 20, 'frames.length > 20');
     final result = <String, Object>{
       'cpu_us': elapsed,

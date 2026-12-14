@@ -33,8 +33,8 @@ Future<void> runPairs() async {
   for (final load in ['burst', 'interactive']) {
     final corpus = <List<String>>[];
     for (final mode in ['off', 'on', 'toggle']) {
-      for (var pair = 0; pair <= (mode == 'off' ? 10 : 4); pair++) {
-        for (final side in pair.isEven ? ['A', 'B'] : ['B', 'A']) {
+      for (var pair = 0; pair <= (mode == 'off' ? 16 : 6); pair++) {
+        for (final side in pair.isEven ? ['B', 'A'] : ['A', 'B']) {
           final row = await (side == 'A' ? a.run : b.run)(
             load,
             mode,

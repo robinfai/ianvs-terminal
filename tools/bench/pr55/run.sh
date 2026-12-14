@@ -31,4 +31,4 @@ esac
 exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist")
 echo "Launching $bundle/Contents/MacOS/$exe"
 "$bundle/Contents/MacOS/$exe"
-test "$(wc -l < "$out")" -eq 84
+test "$(wc -l < "$out")" -eq 124
