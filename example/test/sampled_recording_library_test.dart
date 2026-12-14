@@ -650,6 +650,35 @@ void main() {
     },
   );
 
+  test(
+    'queued replay deletion rechecks the lease if another viewer opens',
+    () async {
+      final id = 'a' * 32;
+      await _seed(root, id);
+      final path = '${root.path}/$id.trailrec';
+      final player = await library.openRecording(path);
+      files.reading = Completer<void>();
+      final cancelled = expectLater(
+        player.recording.seek(Duration.zero),
+        throwsA(isA<RecordingFileCancelled>()),
+      );
+      final closing = player.closeReplay();
+      final refused = expectLater(
+        library.deleteRecording(path),
+        throwsA(isA<RecordingLibraryBusy>()),
+      );
+      final viewer = await library.openRecording(path);
+      files.reading!.complete();
+      await cancelled;
+      await closing;
+      await refused;
+      expect(await Directory(path).exists(), isTrue);
+      await viewer.close();
+      await library.deleteRecording(path);
+      expect(await Directory(path).exists(), isFalse);
+    },
+  );
+
   test('read lease survives close until native reads complete', () async {
     final id = 'a' * 32;
     await _seed(root, id);

@@ -7,6 +7,8 @@ const double _iosShellChromeTabRailHeight = 52;
 const double _shellChromeHorizontalInset = 12;
 const double _compactMobileChromeBreakpoint = 600;
 
+const double _desktopTabPerimeterVerticalInset = 9;
+
 double desktopShellChromeHeight(BuildContext context) {
   if (defaultTargetPlatform == TargetPlatform.iOS ||
       defaultTargetPlatform == TargetPlatform.android) {
@@ -20,7 +22,10 @@ double desktopShellChromeHeight(BuildContext context) {
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
   )..layout();
-  final height = math.max(_shellChromeTitleHeight, line.height + 12);
+  final height = math.max(
+    _shellChromeTitleHeight,
+    math.min(64.0, line.height + _desktopTabPerimeterVerticalInset * 2),
+  );
   line.dispose();
   return height;
 }

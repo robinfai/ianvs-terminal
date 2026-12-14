@@ -405,7 +405,12 @@ void main() {
           'visible application failure and pending save',
         );
         final failure = scope.read(sessionControllerProvider).lastError!;
+        expect(find.byKey(const Key('shell-runtime-error')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('shell-runtime-error-details')));
+        await tester.pumpAndSettle();
         expect(find.text(failure), findsWidgets);
+        Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+        await tester.pumpAndSettle();
         report['visible_error'] = failure;
         report['still_marked_recording'] = scope
             .read(sessionControllerProvider)

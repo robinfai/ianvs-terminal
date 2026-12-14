@@ -4,7 +4,6 @@ import 'dart:io';
 import '../../platform/local_file_collision.dart';
 import 'local_terminal_visual_models.dart';
 
-const _maxSafeBasenameLength = 120;
 const _maxMetadataEntries = 32;
 const _maxMetadataNestedEntries = 32;
 const _maxMetadataListEntries = 20;
@@ -158,7 +157,10 @@ class LocalTerminalScrollbackExporter {
     }
 
     await directory.create(recursive: true);
-    final safeBasename = _safeBasename(basename);
+    final safeBasename = safeExportBasename(
+      basename,
+      LocalExportKind.scrollback,
+    );
     final file = await nextAvailableFile(
       File('${directory.path}/$safeBasename.${export.fileExtension()}'),
     );
@@ -166,33 +168,5 @@ class LocalTerminalScrollbackExporter {
       export.encode(includeMetadata: policy.includeMetadata),
     );
     return file;
-  }
-
-  static String _safeBasename(String basename) {
-    final safe = basename
-        .replaceAll(RegExp('[^A-Za-z0-9._-]+'), '-')
-        .replaceAll(RegExp('-+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    return _normalizeSafeBasename(safe);
-  }
-
-  static String _normalizeSafeBasename(String safe) {
-    if (safe.isEmpty || RegExp(r'^\.+$').hasMatch(safe)) {
-      return _fallbackBasename();
-    }
-    if (safe.length <= _maxSafeBasenameLength) {
-      return safe;
-    }
-    final truncated = safe
-        .substring(0, _maxSafeBasenameLength)
-        .replaceAll(RegExp(r'[._-]+$'), '');
-    if (truncated.isEmpty || RegExp(r'^\.+$').hasMatch(truncated)) {
-      return _fallbackBasename();
-    }
-    return truncated;
-  }
-
-  static String _fallbackBasename() {
-    return 'scrollback-${DateTime.now().millisecondsSinceEpoch}';
   }
 }
