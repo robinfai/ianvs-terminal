@@ -4000,6 +4000,8 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
         sessionId,
         event: 'frame_skipped_synchronized',
         frame: frame,
+        // A skipped frame still requires an active session and viewport.
+        appliedFrame: _runtimeViewportFor(sessionId).frame,
       );
       return;
     }
@@ -4013,7 +4015,7 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
     String sessionId, {
     required String event,
     required TerminalFrameDiff frame,
-    TerminalFrameDiff? appliedFrame,
+    required TerminalFrameDiff appliedFrame,
     int? pendingFramesBefore,
     int? pendingFramesAfter,
   }) {
@@ -4021,8 +4023,7 @@ class TerminalRuntimeController implements TerminalProtocolInputSink {
     if (sink == null) {
       return;
     }
-    final appliedGraphics =
-        (appliedFrame ?? _runtimeViewportFor(sessionId).frame).graphics;
+    final appliedGraphics = appliedFrame.graphics;
     emitTerminalGraphicsDiagnostic(
       sink,
       layer: 'runtime',
