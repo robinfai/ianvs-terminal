@@ -10,7 +10,7 @@ import 'package:ianvs_terminal/pr55_side/src/runtime/terminal_runtime_controller
 
 // Darwin rusage: timeval consists of a 64-bit second and 32-bit microsecond
 // count padded to 16 bytes on arm64. RUSAGE_SELF includes all app threads.
-final _usage = DynamicLibrary.process()
+final int Function(int, Pointer<Uint8>) _usage = DynamicLibrary.process()
     .lookupFunction<
       Int32 Function(Int32, Pointer<Uint8>),
       int Function(int, Pointer<Uint8>)
@@ -44,8 +44,9 @@ Future<Map<String, Object>> run(
   var observed = 0;
   var suppressed = 0;
   void sink(Map<String, Object?> event) {
-    if (event['layer'] != 'runtime' || event['event'] != 'frame_applied')
+    if (event['layer'] != 'runtime' || event['event'] != 'frame_applied') {
       return;
+    }
     if (!collecting) {
       suppressed++;
       return;
