@@ -1,0 +1,71 @@
+name: Welcome 57 evidence
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  evidence:
+    if: github.event.pull_request.number == 57 && github.head_ref == 'ui/local-first-welcome'
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: ./.github/actions/cache-pods
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
+        with:
+          toolchain: 1.88.0
+      - uses: ./.github/actions/setup-flutter
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+      - uses: ./.github/actions/cache-rust
+        with:
+          workspaces: |
+            native/core
+            packages/ianvs_terminal_core/native/core
+      - name: Prepare isolated runner
+        run: |
+          git show -s --format='%H %P %T'
+          git diff --stat HEAD^1 HEAD
+          flutter pub get --enforce-lockfile
+          python3 -m venv "$RUNNER_TEMP/fixture"
+          "$RUNNER_TEMP/fixture/bin/pip" install asyncssh==2.22.0
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import sys,json;print(next(d["udid"] for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if "iPhone" in d["name"]))')
+          echo "SIM=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+      - name: iPhone simulator local-first real SSH
+        working-directory: example
+        run: |
+          xcrun simctl list devices | grep "$SIM"
+          clean=(/usr/bin/env -i "HOME=$HOME" "PATH=$PATH" "TMPDIR=$TMPDIR" "LANG=en_US.UTF-8" "LC_ALL=en_US.UTF-8" "PUB_CACHE=$PUB_CACHE" "DEVELOPER_DIR=$(xcode-select -p)" "RUSTUP_TOOLCHAIN=1.88.0")
+          "${clean[@]}" "$RUNNER_TEMP/fixture/bin/python" tool/welcome_ssh.py "$SIM"
+      - name: Compare six isolated welcome scenes on the same runner
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/images"
+          if [ -e "$TMPDIR/sim-welcome.png" ]; then
+            cp "$TMPDIR/sim-welcome.png" "$RUNNER_TEMP/images/"
+            sips -Z 650 -s format jpeg -s formatOptions 90 "$TMPDIR/sim-welcome.png" --out "$RUNNER_TEMP/small.jpg" >/dev/null
+            echo "Preview simulator/welcome"
+            base64 -i "$RUNNER_TEMP/small.jpg" -b 1024
+            echo EndPreview
+          fi
+          for rev in candidate main; do
+            if [ "$rev" = main ]; then
+              git restore --source=HEAD^1 -- example/lib/startup/app_startup_host.dart example/test/startup/app_startup_host_test.dart
+            fi
+            (cd example && flutter test --no-pub --reporter=expanded --dart-define="FULL_UI_EVIDENCE_DIR=$RUNNER_TEMP/images/$rev" test/startup/app_startup_host_test.dart --name 'UI review startup .* onboarding$')
+            for img in "$RUNNER_TEMP/images/$rev"/*.png; do
+              sips -Z 420 -s format jpeg -s formatOptions 85 "$img" --out "$RUNNER_TEMP/small.jpg" >/dev/null
+              echo "Preview $rev/$(basename "$img")"
+              base64 -i "$RUNNER_TEMP/small.jpg" -b 1024
+              echo EndPreview
+            done
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: welcome-comparison
+          path: ${{ runner.temp }}/images/
+          retention-days: 7
