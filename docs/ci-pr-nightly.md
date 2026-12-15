@@ -17,11 +17,11 @@ first-run and warm-cache p50/p95 before treating the target as achieved.
 
 | Check | PR behavior | Nightly / release tags |
 | --- | --- | --- |
-| Select affected checks | Always; Ubuntu (`fetch-depth: 0`); complete git diff including deletions/moves | Always; force full scope |
+| Select affected checks | Always; Ubuntu (`fetch-depth: 2`); compare the tested merge to its validated base parent, including deletions/moves | Always; force full scope |
 | Rust checks (Linux, `<check>`) | Dynamic crate shards (`core`, `completion`, `terminal`, `zmodem`) only when `native/` or package native hooks change | All 4 Rust shards plus macOS `Rust native and bindings (macos-26)` |
 | Go backend checks (Linux) | `backend/` changes only (`gofmt`, `go vet`, `go test -race`); decoupled from Rust | Always |
 | Dart and Flutter checks (Linux) | Always (`ubuntu-latest`, cached Flutter SDK): formatting, analysis, single-invocation repo contract tests | Always |
-| Example widget tests (Linux, shard `0..1`) | Default on `example/`, `packages/`, `native/`, or root `pubspec.*` changes: 2 Linux shards running 305+ portable `example/test/` files + the 4 PR UI interaction contracts (zero macOS runners, zero Rust compilation) | Always (non-blocking off tags, blocking on `v*` tags) |
+| Example widget tests (Linux, shard `0..1`) | Default on `example/`, `packages/`, `native/`, or root `pubspec.*` changes: 2 Linux shards running 305+ portable `example/test/` files including SSH recovery and keyboard traversal, plus the design-only PR contracts (zero macOS runners, zero Rust compilation) | Always (non-blocking off tags, blocking on `v*` tags) |
 | Example native tests (macos-26) | Single `macos-26` runner for the 7 macOS-only FFI/ACP/recording `example/test/` files, triggered only on native/ACP/recording/dependency changes; reuses SHA-256 verified prebuilt `libianvs_core.dylib` and cached ACP dylib | Always (non-blocking off tags, blocking on `v*` tags) |
 | Visual smoke (macos-26) | Only on shared UI/shell/layout/composer/terminal/assets/design changes: runs the 2 macOS 26 golden comparisons using the SHA-256 verified prebuilt `libianvs_core.dylib` cache | Full 53-image golden suite runs in `Flutter terminal (macos-26)` |
 | Flutter terminal (macos-26, `pty` / `terminal`) | Only when `packages/` or `native/` or root `pubspec.*` changes (never triggered by `example/`-only PRs); runs real Cargo Hook + `sccache`, 20-minute timeout | Full native Flutter suite + 53 visual baselines; 90-minute timeout |
@@ -45,13 +45,13 @@ and `native-cache-acceptance` retain real Cargo Hook compilation.
 
 | Change or event | Blocking visual coverage |
 | --- | --- |
-| Ordinary Flutter/application PR | Dedicated UI job runs widget contracts for 320-point layout, input menu state across keyboard resize, SSH recovery with draft and output, keyboard-only command palette traversal, and the 12-point rule-editor gap. |
+| Ordinary Flutter/application PR | Linux Example shards run widget contracts for 320-point layout, input menu state across keyboard resize, SSH recovery with draft and output, keyboard-only command palette traversal, and the 12-point rule-editor gap. |
 | Shared UI, shell/layout, composer, terminal painting, assets or design fixtures | Same contracts plus two screenshots on macOS 26, Flutter 3.44.2: the desktop command palette (shared chrome, typography and icons) and narrow four-pane terminal (paint, active pane and scaled titles). |
 | PR with full CI scope | Runs the two PR screenshots and widget contracts. The full native verification and Example matrix run independently. |
 | Nightly, manual full run or release tag after preflight | All 53 image comparisons and the full design suite. The visual-review-macos-26 artifact pairs expected and actual images by their full relative paths. Rejections also retain Flutter’s isolated and masked diffs. |
 
 Paths are selected by `tools/ci/changed_jobs.py`. The UI job runs independently of the PTY and terminal package jobs. It sets up
-the pinned SDK and uses the application’s normal native build hooks. The same **PR Gate** aggregates it.
+the pinned SDK and verifies the prebuilt native core before loading it. The same **PR Gate** aggregates it.
 See [baseline policy](../example/test/design/goldens/README.md) for OS-specific
 expectations and the unchanged comparator limits.
 

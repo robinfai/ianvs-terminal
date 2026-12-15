@@ -148,6 +148,29 @@ void main() {
     );
   });
 
+  testWidgets(
+    'unassigned desktop shortcut shows its state only on the action',
+    (tester) async {
+      await _pumpEditor(tester);
+      await tester.enterText(
+        find.byKey(const Key('shortcut-editor-filter')),
+        'profiles',
+      );
+      await tester.pump();
+
+      final edit = find.byKey(const Key('shortcut-edit-profiles'));
+      expect(find.text('App'), findsOneWidget);
+      expect(find.textContaining('Unassigned'), findsOneWidget);
+      expect(
+        find.descendant(of: edit, matching: find.text('Unassigned')),
+        findsOneWidget,
+      );
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shortcut-capture-dialog')), findsOneWidget);
+    },
+  );
+
   testWidgets('supports per-action and all-default restoration', (
     tester,
   ) async {
@@ -183,6 +206,7 @@ void main() {
     await tester.tap(find.byKey(const Key('shortcut-disable-newTab')));
     await tester.pump();
     expect(latest!.overrides[TerminalActionId.newTab]?.enabled, isFalse);
+    expect(find.text('App · Disabled'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const Key('shortcut-edit-newTab')),

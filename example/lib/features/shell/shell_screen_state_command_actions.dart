@@ -313,7 +313,6 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
             (_profileForPane(currentPane, currentState.profiles) ??
                     defaultProfile)
                 .copyWith(cwd: currentDirectory),
-            returningToLayout: activeSessionIdBeforeOpen == null,
           );
           final duplicateSessionId = ref
               .read(sessionControllerProvider)
@@ -1262,7 +1261,6 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
           (_profileForPane(currentPane, currentState.profiles) ??
                   defaultProfile)
               .copyWith(cwd: currentDirectory),
-          returningToLayout: false,
         );
         return;
       case TerminalActionId.splitRight:
