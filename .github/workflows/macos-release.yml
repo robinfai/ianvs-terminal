@@ -5,13 +5,37 @@ concurrency:
   group: macos-release
   cancel-in-progress: false
 jobs:
-  release-preflight:
-    name: Release preflight
+  candidate-verification:
+    name: Verify release candidate evidence
     if: |-
       github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
        (vars.MACOS_RELEASE_ENABLED == 'true' &&
         github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v1.1.') &&
         github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+    - name: Check out release policy
+      uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - name: Require successful full verification for this commit
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ github.event.workflow_run.id || inputs.verification_run_id }}
+        CANDIDATE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        VERIFY_REF: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+        VERIFY_EVENT: ${{ github.event.workflow_run.event || github.event_name }}
+      run: |
+        python3 tools/release/verify_candidate.py --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" \
+          --sha "$CANDIDATE_SHA" --ref "$VERIFY_REF" --event "$VERIFY_EVENT"
+  release-preflight:
+    name: Release preflight
+    needs: candidate-verification
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -258,6 +282,10 @@ jobs:
     - completed
   workflow_dispatch:
     inputs:
+      verification_run_id:
+        description: Successful manual Nightly Verify run on this main commit
+        type: string
+        required: true
       version:
         description: Test release version (major.minor.patch)
         type: string

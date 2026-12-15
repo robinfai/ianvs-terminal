@@ -128,7 +128,7 @@ jobs:
     - release-preflight
     if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
       == 'skipped') }}
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    continue-on-error: ${{ github.event_name == 'schedule' }}
   example-checks:
     name: Example native tests (macos-26)
     runs-on: macos-26
@@ -148,7 +148,7 @@ jobs:
     - release-preflight
     if: ${{ always() && needs.changes.result == 'success' && (needs.release-preflight.result == 'success' || needs.release-preflight.result
       == 'skipped') }}
-    continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    continue-on-error: ${{ github.event_name == 'schedule' }}
   flutter-checks:
     name: Flutter terminal (macos-26)
     runs-on: macos-26
@@ -164,7 +164,10 @@ jobs:
     - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
       with:
         persist-credentials: false
-    - uses: ./.github/actions/verify-flutter-checks
+    - name: Verify terminal packages and full design suite
+      uses: ./.github/actions/verify-flutter-checks
+      with:
+        full-design: 'true'
     needs:
     - changes
     - release-preflight
