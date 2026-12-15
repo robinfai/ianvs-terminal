@@ -434,7 +434,7 @@ final class _AppStartupDataSetupViewState
     final pinActions = isMobile || MediaQuery.sizeOf(context).height < 700;
     return Scaffold(
       key: const Key('app-startup-data-api-setup'),
-      appBar: isMobile && canSkip
+      appBar: canSkip
           ? AppBar(
               title: Text(context.l10n.mobileSync),
               leading: BackButton(
