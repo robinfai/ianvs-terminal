@@ -131,8 +131,15 @@ void main() {
       Future<void> tap(String key) async {
         final target = find.byKey(Key(key));
         await until(() => target.evaluate().isNotEmpty, key);
-        await tester.ensureVisible(target);
-        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        if (target.hitTestable().evaluate().isEmpty) {
+          await Scrollable.ensureVisible(
+            tester.element(target),
+            alignment: 0.5,
+          );
+          await tester.pumpAndSettle();
+        }
+        debugPrint('Tap $key at ${tester.getRect(target)}');
         expect(target.hitTestable(), findsOneWidget, reason: key);
         await tester.tap(target);
         await tester.pump(const Duration(milliseconds: 500));
@@ -141,26 +148,32 @@ void main() {
       await tap('ios-ssh-create-profile');
       for (final entry in {
         'ssh-host': '127.0.0.1',
-        'ssh-port': '$port',
         'ssh-user': 'trail-fixture',
+        'ssh-port': '$port',
         'ssh-password': password,
       }.entries) {
         await tap(entry.key);
-        tester
-            .state<EditableTextState>(
-              find.descendant(
-                of: find.byKey(Key(entry.key)),
-                matching: find.byType(EditableText),
-              ),
-            )
-            .updateEditingValue(
-              TextEditingValue(
-                text: entry.value,
-                selection: TextSelection.collapsed(offset: entry.value.length),
-              ),
-            );
+        final editor = tester.state<EditableTextState>(
+          find.descendant(
+            of: find.byKey(Key(entry.key)),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editor.widget.focusNode.hasFocus, isTrue, reason: entry.key);
+        editor.updateEditingValue(
+          TextEditingValue(
+            text: entry.value,
+            selection: TextSelection.collapsed(offset: entry.value.length),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          editor.widget.controller.text == entry.value,
+          isTrue,
+          reason: entry.key,
+        );
         FocusManager.instance.primaryFocus?.unfocus();
-        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
       }
       await tap('ssh-connect');
       final accept = find.byKey(const Key('ssh-host-key-accept'));
@@ -207,6 +220,8 @@ void main() {
       debugPrint(
         'Verified fresh local entry, saved SSH connection and interactive TRAIL_PONG in native viewport',
       );
+      debugPrint('CAPTURE_SIM_TERMINAL');
+      await tester.pump(const Duration(seconds: 4));
       await sessions.closeSession(
         container.read(sessionControllerProvider).activeSessionId!,
       );

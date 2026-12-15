@@ -6,7 +6,7 @@ jobs:
   evidence:
     if: github.event.pull_request.number == 57 && github.head_ref == 'ui/local-first-welcome'
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
         with:
@@ -44,18 +44,20 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/images"
-          if [ -e "$TMPDIR/sim-welcome.png" ]; then
-            cp "$TMPDIR/sim-welcome.png" "$RUNNER_TEMP/images/"
-            sips -Z 650 -s format jpeg -s formatOptions 90 "$TMPDIR/sim-welcome.png" --out "$RUNNER_TEMP/small.jpg" >/dev/null
-            echo "Preview simulator/welcome"
+          for which in welcome terminal; do
+            if [ -e "$TMPDIR/sim-$which.png" ]; then
+            cp "$TMPDIR/sim-$which.png" "$RUNNER_TEMP/images/"
+            sips -Z 650 -s format jpeg -s formatOptions 90 "$TMPDIR/sim-$which.png" --out "$RUNNER_TEMP/small.jpg" >/dev/null
+            echo "Preview simulator/$which"
             base64 -i "$RUNNER_TEMP/small.jpg" -b 1024
             echo EndPreview
-          fi
+            fi
+          done
           for rev in candidate main; do
             if [ "$rev" = main ]; then
               git restore --source=HEAD^1 -- example/lib/startup/app_startup_host.dart example/test/startup/app_startup_host_test.dart
             fi
-            (cd example && flutter test --no-pub --reporter=expanded --dart-define="FULL_UI_EVIDENCE_DIR=$RUNNER_TEMP/images/$rev" test/startup/app_startup_host_test.dart --name 'UI review startup .* onboarding$')
+            (cd example && flutter test --no-pub --reporter=expanded --dart-define="FULL_UI_EVIDENCE_DIR=$RUNNER_TEMP/images/$rev" test/startup/app_startup_host_test.dart --name 'UI review startup .* onboarding \(variant:')
             for img in "$RUNNER_TEMP/images/$rev"/*.png; do
               sips -Z 420 -s format jpeg -s formatOptions 85 "$img" --out "$RUNNER_TEMP/small.jpg" >/dev/null
               echo "Preview $rev/$(basename "$img")"

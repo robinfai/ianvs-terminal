@@ -63,10 +63,11 @@ async def main():
             'integration_test/ios_local_first_startup_acceptance_test.dart', stdout=asyncio.subprocess.PIPE, limit=1048576)
         async for line in child.stdout:
             print(line.decode(errors='replace').rstrip().replace(PASSWORD,'***'), flush=True)
-            if b'CAPTURE_SIM_WELCOME' in line:
+            if b'CAPTURE_SIM_WELCOME' in line or b'CAPTURE_SIM_TERMINAL' in line:
+                filename = 'sim-terminal.png' if b'TERMINAL' in line else 'sim-welcome.png'
                 shot = await asyncio.create_subprocess_exec(
                     'xcrun','simctl','io',sys.argv[1],'screenshot',
-                    os.path.join(os.environ['TMPDIR'], 'sim-welcome.png'))
+                    os.path.join(os.environ['TMPDIR'], filename))
                 assert await shot.wait() == 0
         result = await child.wait()
         assert result == 0 and verified, (result, verified)
