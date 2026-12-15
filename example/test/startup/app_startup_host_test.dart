@@ -43,7 +43,7 @@ void main() {
           final landscape = size.height == 390;
           final insets = landscape
               ? const FakeViewPadding(left: 47, right: 47, bottom: 21)
-              : const FakeViewPadding();
+              : FakeViewPadding.zero;
           tester.view
             ..devicePixelRatio = 1
             ..physicalSize = size
@@ -53,9 +53,10 @@ void main() {
           dispatcher.platformBrightnessTestValue = brightness;
           addTearDown(dispatcher.clearPlatformBrightnessTestValue);
           dispatcher.localesTestValue = [
-            brightness == Brightness.light
-                ? const Locale('en')
-                : const Locale('zh'),
+            if (brightness == Brightness.light)
+              const Locale('en')
+            else
+              const Locale('zh'),
           ];
           addTearDown(dispatcher.clearLocalesTestValue);
           final harness = _HostHarness.create(
