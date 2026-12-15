@@ -876,8 +876,7 @@ class _ShortcutActionRow extends StatelessWidget {
                               context.l10n,
                               descriptor.category,
                             ),
-                          if (conflicted || customized || binding == null)
-                            stateLabel,
+                          if (conflicted || customized) stateLabel,
                           if (binding != null)
                             LocalTerminalShortcutFormatter.scopeLabel(
                               context.l10n,
