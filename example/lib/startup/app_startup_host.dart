@@ -197,6 +197,10 @@ final class _AppStartupDataSetupViewState
       await (widget.settings as AppStartupMasterKeyCapability)
           .importPortableMasterKey(portableMasterKey);
     }
+    await _reconnectAndRetry(request);
+  }
+
+  Future<void> _reconnectAndRetry(DataApiRemoteLoginRequest request) async {
     try {
       await widget.settings.reconnect(request);
     } on DataApiRemoteRevocationPendingWarning {
@@ -345,80 +349,83 @@ final class _AppStartupDataSetupViewState
     },
   );
 
-  Widget _buildMobileWelcome(ThemeData theme) => Scaffold(
-    key: const Key('app-startup-mobile-welcome'),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(24),
-            children: [
-              Text('Trail', style: theme.textTheme.headlineLarge),
-              const SizedBox(height: 32),
-              if (_supportsStartupApple)
-                OAuthSignInPanel(
-                  baseUri: Uri.parse(defaultRemoteDataApiBaseUrl),
-                  onBusyChanged: (busy) {
-                    if (mounted) {
-                      setState(() {
-                        _runningAction = busy;
-                        _oauthBusy = busy;
-                      });
-                    }
-                  },
-                  onAuthenticated: (request) async {
-                    try {
-                      await widget.settings.reconnect(request);
-                    } on DataApiRemoteRevocationPendingWarning {
-                      /* New session is committed. */
-                    } on DataApiSecureSessionMutationException catch (warning) {
-                      if (!warning.configurationSaved) rethrow;
-                    }
-                    await widget.coordinator.retry();
-                  },
-                ),
-              const SizedBox(height: 24),
-              TextButton(
-                key: const Key('mobile-setup-sync'),
-                onPressed: _runningAction
-                    ? null
-                    : () => setState(() {
-                        _showMobileSyncSetup = true;
-                        _urlController.clear();
-                      }),
-                child: Text(
-                  Localizations.localeOf(context).languageCode == 'zh'
-                      ? '使用第三方同步服务'
-                      : 'Use another sync service',
-                ),
+  Widget _buildMobileWelcome(ThemeData theme) {
+    final compact = MediaQuery.sizeOf(context).height < 600;
+    final gap = SizedBox(height: compact ? 8 : 16);
+    return Scaffold(
+      key: const Key('app-startup-mobile-welcome'),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: compact ? 680 : 480),
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: compact ? 8 : 12,
               ),
-              const SizedBox(height: 8),
-              if (widget.settings.localDataApiAvailable)
+              children: [
+                Text('Trail', style: theme.textTheme.headlineLarge),
+                if (_isMobile) ...[
+                  const SizedBox(height: 8),
+                  Text(context.l10n.mobileLocalWelcomeDetail),
+                ],
+                gap,
+                FilledButton(
+                  key: const Key('app-startup-skip-data-api'),
+                  onPressed: _runningAction ? null : _skip,
+                  child: Text(context.l10n.mobileStartLocally),
+                ),
+                gap,
+                if (_supportsStartupApple)
+                  OAuthSignInPanel(
+                    baseUri: Uri.parse(defaultRemoteDataApiBaseUrl),
+                    onBusyChanged: (busy) {
+                      if (mounted) {
+                        setState(() {
+                          _runningAction = busy;
+                          _oauthBusy = busy;
+                        });
+                      }
+                    },
+                    onAuthenticated: _reconnectAndRetry,
+                  ),
                 TextButton(
-                  key: const Key('app-startup-use-local-api'),
-                  onPressed: _runningAction ? null : _useLocalApi,
-                  child: Text(context.l10n.useBundledLocalApi),
+                  key: const Key('mobile-setup-sync'),
+                  onPressed: _runningAction
+                      ? null
+                      : () => setState(() {
+                          _showMobileSyncSetup = true;
+                          _urlController.clear();
+                        }),
+                  child: Text(
+                    Localizations.localeOf(context).languageCode == 'zh'
+                        ? '使用第三方同步服务'
+                        : 'Use another sync service',
+                  ),
                 ),
-              TextButton(
-                key: const Key('app-startup-skip-data-api'),
-                onPressed: _runningAction ? null : _skip,
-                child: Text(context.l10n.mobileStartLocally),
-              ),
-              if (_runningAction && !_oauthBusy)
-                const LinearProgressIndicator(),
-              if (_actionError != null)
-                Text(
-                  _actionError!,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-            ],
+                if (widget.settings.localDataApiAvailable) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    key: const Key('app-startup-use-local-api'),
+                    onPressed: _runningAction ? null : _useLocalApi,
+                    child: Text(context.l10n.useBundledLocalApi),
+                  ),
+                ],
+                if (_runningAction && !_oauthBusy)
+                  const LinearProgressIndicator(),
+                if (_actionError != null)
+                  Text(
+                    _actionError!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -433,7 +440,7 @@ final class _AppStartupDataSetupViewState
     final pinActions = isMobile || MediaQuery.sizeOf(context).height < 700;
     return Scaffold(
       key: const Key('app-startup-data-api-setup'),
-      appBar: isMobile && canSkip
+      appBar: canSkip
           ? AppBar(
               title: Text(context.l10n.mobileSync),
               leading: BackButton(

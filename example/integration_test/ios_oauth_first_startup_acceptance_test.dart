@@ -109,6 +109,20 @@ void main() {
     expect(find.byKey(const Key('app-startup-configure-llm')), findsNothing);
     await binding.takeScreenshot('first-launch-sign-in');
 
+    final local = find.byKey(const Key('app-startup-skip-data-api'));
+    final sync = find.byKey(const Key('mobile-setup-sync'));
+    expect(local.hitTestable(), findsOneWidget);
+    expect(sync.hitTestable(), findsOneWidget);
+    await tester.tap(sync);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('app-startup-initial-data-api-url')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(local.hitTestable(), findsOneWidget);
+
     final panel = tester.widget<OAuthSignInPanel>(
       find.byType(OAuthSignInPanel),
     );

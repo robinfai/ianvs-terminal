@@ -23,12 +23,117 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ianvs_pty/ianvs_pty.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../ai/terminal_ai_test.dart' show MemoryAiStore;
 import '../design/ui_review_capture.dart';
 import '../design/visual_capture_fonts.dart';
 
 void main() {
+  for (final (platform, size) in [
+    (TargetPlatform.iOS, const Size(320, 568)),
+    (TargetPlatform.iOS, const Size(844, 390)),
+    (TargetPlatform.macOS, const Size(1024, 768)),
+  ]) {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'optional welcome actions and return: $platform $size $brightness',
+        (tester) async {
+          final desktop = platform == TargetPlatform.macOS;
+          final landscape = size.height == 390;
+          final insets = landscape
+              ? const FakeViewPadding(left: 47, right: 47, bottom: 21)
+              : FakeViewPadding.zero;
+          tester.view
+            ..devicePixelRatio = 1
+            ..physicalSize = size
+            ..padding = insets;
+          addTearDown(tester.view.reset);
+          final dispatcher = tester.platformDispatcher;
+          dispatcher.platformBrightnessTestValue = brightness;
+          addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+          dispatcher.localesTestValue = [
+            if (brightness == Brightness.light)
+              const Locale('en')
+            else
+              const Locale('zh'),
+          ];
+          addTearDown(dispatcher.clearLocalesTestValue);
+          final harness = _HostHarness.create(
+            initialSetupRequirement: AppStartupDataSetupRequirement.optional,
+            localDataApiAvailable: desktop,
+          );
+          addTearDown(() => _disposeHarness(tester, harness));
+          await tester.pumpWidget(harness.host());
+          await harness.coordinator.start();
+          await tester.pumpAndSettle();
+
+          final local = find.byKey(const Key('app-startup-skip-data-api'));
+          final panel = find.byType(OAuthSignInPanel);
+          final apple = find.byType(SignInWithAppleButton);
+          final google = find.descendant(
+            of: panel,
+            matching: find.byType(OutlinedButton),
+          );
+          final sync = find.byKey(const Key('mobile-setup-sync'));
+          expect(Theme.of(tester.element(local)).brightness, brightness);
+          expect(tester.widget(local), isA<FilledButton>());
+          expect(
+            tester.getBottomLeft(local).dy,
+            lessThan(tester.getTopLeft(apple).dy),
+          );
+          for (final action in [
+            local,
+            apple,
+            google,
+            sync,
+            if (desktop) find.byKey(const Key('app-startup-use-local-api')),
+          ]) {
+            expect(action.hitTestable(), findsOneWidget);
+            final rect = tester.getRect(action);
+            expect(rect.top, greaterThanOrEqualTo(insets.top));
+            expect(rect.bottom, lessThanOrEqualTo(size.height - insets.bottom));
+            expect(rect.left, greaterThanOrEqualTo(insets.left));
+            expect(rect.right, lessThanOrEqualTo(size.width - insets.right));
+          }
+
+          // Stop at the first configuration request, before any provider UI.
+          for (final provider in [apple, google]) {
+            var requested = false;
+            await HttpOverrides.runZoned(
+              () => tester.tap(provider),
+              createHttpClient: (_) {
+                requested = true;
+                throw const SocketException('offline sign-in test');
+              },
+            );
+            await tester.pumpAndSettle();
+            expect(requested, isTrue);
+            expect(
+              harness.coordinator.state,
+              isA<AppStartupDataSetupRequired>(),
+            );
+            await tester.ensureVisible(sync);
+            await tester.tap(sync);
+            await tester.pumpAndSettle();
+            expect(
+              find.byKey(const Key('app-startup-initial-data-api-url')),
+              findsOneWidget,
+            );
+            await tester.tap(find.byType(BackButton));
+            await tester.pumpAndSettle();
+            expect(local.hitTestable(), findsOneWidget);
+          }
+          await tester.tap(local);
+          await tester.pumpAndSettle();
+          expect(harness.coordinator.state, isA<AppStartupReady>());
+          expect(harness.settings.disableCount, 1);
+        },
+        variant: TargetPlatformVariant.only(platform),
+      );
+    }
+  }
+
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
     testWidgets(
       'first install skips without requiring LLM configuration: $platform',
@@ -46,7 +151,12 @@ void main() {
           findsNothing,
         );
         expect(find.byType(TextField), findsNothing);
-        await tester.tap(find.byKey(const Key('app-startup-skip-data-api')));
+        final local = find.byKey(const Key('app-startup-skip-data-api'));
+        final detail = tester.element(local).l10n.mobileLocalWelcomeDetail;
+        expect(find.text(detail), findsOneWidget);
+        expect(tester.widget(local), isA<FilledButton>());
+        expect(local.hitTestable(), findsOneWidget);
+        await tester.tap(local);
         await tester.pumpAndSettle();
         expect(harness.coordinator.state, isA<AppStartupReady>());
         expect(
@@ -452,9 +562,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(TextField), findsNothing);
+      final local = find.byKey(const Key('app-startup-skip-data-api'));
+      expect(tester.widget(local), isA<FilledButton>());
       expect(
-        tester.widget(find.byKey(const Key('app-startup-skip-data-api'))),
-        isA<TextButton>(),
+        tester.getBottomLeft(local).dy,
+        lessThan(tester.getTopLeft(find.byType(OAuthSignInPanel)).dy),
       );
       await tester.tap(find.byKey(const Key('mobile-setup-sync')));
       await tester.pumpAndSettle();
@@ -494,7 +606,10 @@ void main() {
       await tester.pumpWidget(harness.host());
       await harness.coordinator.start();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('mobile-setup-sync')));
+      final sync = find.byKey(const Key('mobile-setup-sync'));
+      expect(sync.hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(sync).dy, lessThanOrEqualTo(390));
+      await tester.tap(sync);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('app-startup-initial-data-api-url')),
