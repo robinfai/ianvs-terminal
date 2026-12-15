@@ -30,6 +30,7 @@ import '../support/memory_paste_history_repository.dart';
 import '../support/memory_profile_repository.dart';
 import '../support/no_io_local_terminal_layout_repository.dart';
 import '../support/no_io_sampled_recording_library.dart';
+import '../support/recording_close_fixture.dart';
 import '../support/sampled_recording_backend.dart';
 
 class _Store implements AiConfigurationStore {
@@ -125,9 +126,6 @@ class _Backend extends FakePtyBackend {
 
 class _RecordingBackend extends _Backend with SampledTestCapture {}
 
-Future<T?> _recordingIo<T>(WidgetTester tester, Future<T> Function() action) =>
-    action();
-
 bool _hasRecordingIo = false;
 void _testWithRecordingIo(
   String description,
@@ -145,67 +143,6 @@ void _testWithRecordingIo(
   });
 }
 
-class _BlockingRecordingRepository extends SampledRecordingLibrary {
-  _BlockingRecordingRepository(this.tester)
-    : super(
-        files: NoSampledFileReads(),
-        directoryResolver: () async =>
-            Directory.systemTemp.createTempSync('recording-close-test-'),
-      );
-  final WidgetTester tester;
-  final saveStarted = Completer<void>();
-  final allowSave = Completer<void>();
-  bool rejectSave = false;
-
-  @override
-  Future<SampledRecordingRecovery> recover() async =>
-      const SampledRecordingRecovery(0, 0, []);
-  @override
-  Future<void> applyRetention() async {}
-  @override
-  Future<SampledRecordingClaim> reserve({
-    required String sessionId,
-    required int sessionEpoch,
-    required String title,
-    String? hostname,
-  }) async => (await _recordingIo(
-    tester,
-    () => super.reserve(
-      sessionId: sessionId,
-      sessionEpoch: sessionEpoch,
-      title: title,
-      hostname: hostname,
-    ),
-  ))!;
-  @override
-  Future<SampledCaptureStatus> start(
-    SampledRecordingClaim claim,
-    SampledRecordingCaptureClient client,
-  ) async => (await _recordingIo(tester, () => super.start(claim, client)))!;
-  @override
-  Future<void> update(
-    SampledRecordingClaim claim,
-    SampledCaptureStatus status,
-  ) async {
-    await _recordingIo(tester, () => super.update(claim, status));
-  }
-
-  @override
-  Future<String> finish(
-    SampledRecordingClaim claim,
-    SampledRecordingCaptureClient client, {
-    Duration timeout = const Duration(seconds: 5),
-  }) async {
-    if (!saveStarted.isCompleted) saveStarted.complete();
-    await allowSave.future;
-    if (rejectSave) throw StateError('Recording save cancelled');
-    return (await _recordingIo(
-      tester,
-      () => super.finish(claim, client, timeout: timeout),
-    ))!;
-  }
-}
-
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -221,6 +158,7 @@ _pump(
   _Backend backend, {
   TargetPlatform platform = TargetPlatform.macOS,
   SampledRecordingLibrary? recordingRepository,
+  ObservedCloseController? closeController,
   LocalTerminalConfigDocument? config,
 }) async {
   debugDefaultTargetPlatformOverride = platform;
@@ -248,6 +186,8 @@ _pump(
     platform: platform,
     wrapper: (app) => ProviderScope(
       overrides: [
+        if (closeController != null)
+          sessionControllerProvider.overrideWith(() => closeController),
         aiSettingsProvider.overrideWithValue(settings),
         ptySessionBackendProvider.overrideWithValue(backend),
         profileRepositoryProvider.overrideWithValue(
@@ -1325,10 +1265,8 @@ void main() {
         '$change changes during recording finalization reject stale close and resume recording',
         (tester) async {
           final backend = _RecordingBackend();
-          final recordings = (await _recordingIo(
-            tester,
-            () async => _BlockingRecordingRepository(tester),
-          ))!;
+          final closeController = ObservedCloseController();
+          final recordings = BlockingRecordingRepository();
           addTearDown(() {
             if (!recordings.allowSave.isCompleted) {
               recordings.allowSave.complete();
@@ -1338,6 +1276,7 @@ void main() {
             tester,
             backend,
             recordingRepository: recordings,
+            closeController: closeController,
           );
           final ai = await _openAi(tester, id);
           await _propose(tester, ai);
@@ -1362,6 +1301,7 @@ void main() {
           }
           final preserved = ai.pending;
           recordings.allowSave.complete();
+          expect(await closeController.attempts.single, isFalse);
           await _settle(tester);
           expect(backend.closedSessionIds, isEmpty);
           expect(ai.pending, same(preserved));
@@ -1387,10 +1327,8 @@ void main() {
       'recording save rejection preserves the approved close target AI state',
       (tester) async {
         final backend = _RecordingBackend();
-        final recordings = (await _recordingIo(
-          tester,
-          () async => _BlockingRecordingRepository(tester),
-        ))!..rejectSave = true;
+        final closeController = ObservedCloseController();
+        final recordings = BlockingRecordingRepository()..rejectSave = true;
         addTearDown(() {
           if (!recordings.allowSave.isCompleted) {
             recordings.allowSave.complete();
@@ -1400,6 +1338,7 @@ void main() {
           tester,
           backend,
           recordingRepository: recordings,
+          closeController: closeController,
         );
         final ai = await _openAi(tester, id);
         await _propose(tester, ai);
@@ -1416,6 +1355,7 @@ void main() {
         await _confirm(tester);
         expect(recordings.saveStarted.isCompleted, isTrue);
         recordings.allowSave.complete();
+        expect(await closeController.attempts.single, isFalse);
         await _settle(tester);
         expect(backend.closedSessionIds, isEmpty);
         expect(ai.pending, same(pending));
@@ -1512,10 +1452,8 @@ void main() {
       'pane close repeats proposal check after recording finalization',
       (tester) async {
         final backend = _RecordingBackend();
-        final recordings = (await _recordingIo(
-          tester,
-          () async => _BlockingRecordingRepository(tester),
-        ))!;
+        final closeController = ObservedCloseController();
+        final recordings = BlockingRecordingRepository();
         addTearDown(() {
           if (!recordings.allowSave.isCompleted) {
             recordings.allowSave.complete();
@@ -1525,6 +1463,7 @@ void main() {
           tester,
           backend,
           recordingRepository: recordings,
+          closeController: closeController,
         );
         final ai = await _openAi(tester, id);
         await _propose(tester, ai);
@@ -1544,6 +1483,7 @@ void main() {
         );
         final revised = ai.pending;
         recordings.allowSave.complete();
+        expect(await closeController.attempts.single, isFalse);
         await _settle(tester);
         expect(backend.closedSessionIds, isEmpty);
         expect(ai.pending, same(revised));
@@ -1630,10 +1570,8 @@ void main() {
         'asynchronous ${partial ? 'partial' : 'complete'} close preserves a newly opened modal focus',
         (tester) async {
           final backend = _RecordingBackend();
-          final recordings = (await _recordingIo(
-            tester,
-            () async => _BlockingRecordingRepository(tester),
-          ))!;
+          final closeController = ObservedCloseController();
+          final recordings = BlockingRecordingRepository();
           addTearDown(() {
             if (!recordings.allowSave.isCompleted) {
               recordings.allowSave.complete();
@@ -1643,6 +1581,7 @@ void main() {
             tester,
             backend,
             recordingRepository: recordings,
+            closeController: closeController,
           );
           final sessions = container.read(sessionControllerProvider.notifier);
           final ai = await _openAi(tester, id);
@@ -1678,6 +1617,7 @@ void main() {
           await _settle(tester);
           expect(focus.hasFocus, isTrue);
           recordings.allowSave.complete();
+          expect(await closeController.attempts.single, !partial);
           await _settle(tester);
           expect(backend.closedSessionIds, [id]);
           expect(

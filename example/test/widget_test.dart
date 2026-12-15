@@ -5311,7 +5311,7 @@ void main() {
 
     expect(find.bySemanticsIdentifier('shell-tab-2'), findsOneWidget);
     expect(find.byType(TerminalViewport), findsOneWidget);
-    expect(find.text('Back in shell'), findsOneWidget);
+    expect(find.byKey(const Key('shell-layout-focus-cue')), findsNothing);
   });
 
   desktopTestWidgets('closing the last tab can recover via Reopen closed tab', (

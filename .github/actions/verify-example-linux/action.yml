@@ -23,8 +23,6 @@ runs:
     working-directory: example
     run: |
       flutter test --no-pub test/design/mobile_workspace_alignment_test.dart
-      flutter test --no-pub test/shell/mobile_terminal_modes_test.dart --plain-name 'SSH failure keeps AI draft and output'
-      flutter test --no-pub test/widget_test.dart --plain-name 'command menu supports keyboard-only focus traversal to actions'
       flutter test --no-pub test/design/profile_tab_visual_capture_test.dart --plain-name 'audit Chinese profile field search and structured rule editor'
     shell: bash
   - name: Run portable Example widget tests

@@ -1070,7 +1070,6 @@
   "commandFinishedInSession": "{session} 中的命令已完成",
   "commandFinishedOnRemoteInSession": "{session} 中 {remote} 上的命令已完成",
   "terminalSettingsCouldNotLoad": "无法加载终端设置：{error}",
-  "backInShell": "返回终端",
   "newOutput": "新输出",
   "clickFocusFirstPaneWithNewOutput": "点击以聚焦第一个有新输出的窗格。",
   "newOutputInSplitPane": "分屏窗格中有新输出。",

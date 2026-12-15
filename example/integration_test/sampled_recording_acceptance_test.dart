@@ -429,6 +429,40 @@ void main() {
         expect(runtime.hasSession(sessionId), isTrue);
         expect(liveText(), isNot(contains('READ-ONLY-FAILED')));
         expect(container.read(sessionControllerProvider).tabs, hasLength(1));
+        // The live player owns the recording until its last read has settled.
+        await expectLater(
+          library.deleteRecording(entry.path),
+          throwsA(isA<RecordingLibraryBusy>()),
+        );
+        await tester.tap(
+          find.descendant(of: player, matching: find.byTooltip('Close')),
+        );
+        await _wait(tester, () => player.evaluate().isEmpty, 'player closed');
+        await _action(tester, 'shell-open-recording');
+        final actions = find.byKey(ValueKey('recording-actions-${entry.path}'));
+        await _wait(
+          tester,
+          () => actions.evaluate().isNotEmpty,
+          'saved recording actions',
+        );
+        await tester.ensureVisible(actions);
+        await tester.pumpAndSettle();
+        await tester.tap(actions);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Delete'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('recording-delete-confirm')));
+        await _wait(
+          tester,
+          () => find
+              .byKey(const Key('recording-library-empty'))
+              .evaluate()
+              .isNotEmpty,
+          'one confirmation deletes the dismissed recording',
+        );
+        expect(await Directory(entry.path).exists(), isFalse);
+        expect(await library.listRecordings(), isEmpty);
+        report['deleted_after_replay'] = true;
         expect(tester.takeException(), isNull);
         report['passed'] = true;
       } finally {
