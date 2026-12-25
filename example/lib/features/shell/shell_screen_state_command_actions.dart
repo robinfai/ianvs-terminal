@@ -97,7 +97,7 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
         isActiveRecordingBusy: isActiveRecordingBusy,
         modeSelection:
             context.usesTouchControlDensity && activeSessionIdBeforeOpen != null
-            ? _MobileTerminalModes(
+            ? MobileTerminalModes(
                 sessionId: activeSessionIdBeforeOpen,
                 hasUnifiedWorkspace: () =>
                     _mobileRequiresLlm &&
@@ -163,7 +163,7 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
         useSafeArea: true,
         isScrollControlled: true,
         showDragHandle: true,
-        builder: (_) => _MobileSessionMenu(
+        builder: (_) => MobileSessionMenu(
           sessionId: activeSessionIdBeforeOpen,
           hasUnifiedWorkspace: () =>
               _mobileRequiresLlm &&
@@ -193,18 +193,18 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
       return;
     }
 
-    if (selection is _MobileConnectionMenuAction) {
+    if (selection is MobileConnectionMenuAction) {
       if (activeSessionIdBeforeOpen != null) {
         switch (selection) {
-          case _MobileConnectionMenuAction.reconnect:
+          case MobileConnectionMenuAction.reconnect:
             await _reconnectMobileSession(activeSessionIdBeforeOpen);
-          case _MobileConnectionMenuAction.close:
+          case MobileConnectionMenuAction.close:
             await _closeMobileSession(activeSessionIdBeforeOpen);
         }
       }
       return;
     }
-    if (selection == _TerminalModeMenuAction.recheck) {
+    if (selection == TerminalModeMenuAction.recheck) {
       if (activeSessionIdBeforeOpen != null) {
         _refreshTerminalSupport(
           activeSessionIdBeforeOpen,
@@ -1041,7 +1041,7 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
             ),
           TerminalModeMenuEntry(
             sessionId: targetSessionId,
-            value: _TerminalModeMenuAction.recheck,
+            value: TerminalModeMenuAction.recheck,
           ),
           const PopupMenuDivider(),
         ],
@@ -1135,12 +1135,12 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
     )) {
       return;
     }
-    if (action == _TerminalModeMenuAction.recheck ||
+    if (action == TerminalModeMenuAction.recheck ||
         action is TerminalViewMode) {
       final currentTab = _tabForSession(currentState, targetSessionId);
       if (currentTab?.sessionId != tab.sessionId) return;
     }
-    if (action == _TerminalModeMenuAction.recheck) {
+    if (action == TerminalModeMenuAction.recheck) {
       _refreshTerminalSupport(targetSessionId, recheckSupport: true);
       return;
     }

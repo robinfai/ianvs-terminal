@@ -574,24 +574,7 @@ extension _ShellScreenStateTerminalLayout on _ShellScreenState {
     final hasHoveredLink = _hoveredTerminalLinkSessionId == sessionId;
     final showSearch =
         isActive && _isSearchOpen && !_openAiSessions.contains(sessionId);
-    Widget buildSearchBar() => _TerminalSearchBar(
-      query: _searchQuery,
-      matches: _searchHits.length,
-      activeIndex: _activeSearchIndex,
-      searchScope: _searchScope,
-      searchMode: _searchMode,
-      errorText: _searchErrorText,
-      palette: palette,
-      focusNode: _searchFocusNode,
-      focusRequestSerial: _searchFocusRequestSerial,
-      onChanged: _searchScrollback,
-      onClear: _clearSearch,
-      onScopeChanged: _setSearchScope,
-      onModeChanged: _setSearchMode,
-      onPrevious: () => _moveSearchMatch(1),
-      onNext: () => _moveSearchMatch(-1),
-      onClose: _closeSearch,
-    );
+    Widget buildSearchBar() => _buildTerminalSearchBar(palette);
     final paneView = LayoutBuilder(
       key: _paneDropTargetKey(activeTab.sessionId, sessionId),
       builder: (context, constraints) {
@@ -1162,7 +1145,7 @@ extension _ShellScreenStateTerminalLayout on _ShellScreenState {
                                         bottom: _ShellScreenState
                                             ._terminalOverlayPadding
                                             .bottom,
-                                        child: _TerminalAnnotationBadge(
+                                        child: TerminalAnnotationBadge(
                                           key: Key(
                                             'terminal-annotation-badge-$sessionId',
                                           ),
@@ -1184,7 +1167,7 @@ extension _ShellScreenStateTerminalLayout on _ShellScreenState {
                                             ._terminalOverlayPadding
                                             .right,
                                         child: IgnorePointer(
-                                          child: _ShellLayoutCue(
+                                          child: ShellLayoutCue(
                                             title: _layoutCueTitle,
                                             palette: palette,
                                           ),
@@ -2816,7 +2799,7 @@ class _TerminalPaneHeaderAction extends StatelessWidget {
         : enabled
         ? palette.textMuted
         : palette.textSubtle.withValues(alpha: 0.54);
-    return _buildCompactActionButton(
+    return buildCompactActionButton(
       key: buttonKey,
       tooltip: tooltip,
       icon: Icon(icon, color: color),

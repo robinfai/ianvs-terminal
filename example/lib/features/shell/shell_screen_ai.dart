@@ -769,4 +769,20 @@ extension _ShellScreenAi on _ShellScreenState {
       _reinputAiCommand(sessionId, command);
     }
   }
+
+  void _revealApproval(String sessionId) {
+    final ai = _aiSessions[sessionId];
+    if (!mounted ||
+        !_sessionExists(sessionId) ||
+        ai?.pending == null ||
+        ai?.phase != AiPhase.awaitingApproval) {
+      return;
+    }
+    _activateSession(
+      ref.read(sessionControllerProvider.notifier),
+      sessionId,
+      requestFocus: false,
+    );
+    _openAi(sessionId);
+  }
 }

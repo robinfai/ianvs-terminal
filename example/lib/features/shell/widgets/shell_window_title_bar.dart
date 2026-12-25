@@ -1,19 +1,30 @@
-part of 'shell_screen.dart';
+import 'dart:async';
+import 'dart:math' as math;
 
-class _ShellWindowTitleBar extends StatefulWidget {
-  const _ShellWindowTitleBar({
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../../../ui/app_ui.dart';
+import '../window_bridge.dart';
+import 'shell_action_buttons.dart';
+
+class ShellWindowTitleBar extends StatefulWidget {
+  const ShellWindowTitleBar({
+    super.key,
     required this.height,
     required this.sidebarOpen,
     required this.sidebarWidth,
     required this.onToggleSidebar,
     required this.palette,
-    required this.tone,
+    required this.hoverBackgroundColor,
+    required this.mutedTextColor,
     required this.backgroundColor,
     required this.terminalBackgroundColor,
     required this.onShowCommandMenu,
+    required this.tabPerimeterVerticalInset,
     this.aiAction,
     this.tabs,
-    this.tabStripKey,
+    this.readTabStripDragGap,
   });
 
   final bool sidebarOpen;
@@ -21,19 +32,21 @@ class _ShellWindowTitleBar extends StatefulWidget {
   final VoidCallback? onToggleSidebar;
   final double height;
   final AppThemeTokens palette;
-  final _ShellTabTone tone;
+  final Color hoverBackgroundColor;
+  final Color mutedTextColor;
   final Color backgroundColor;
   final Color terminalBackgroundColor;
   final VoidCallback? onShowCommandMenu;
+  final double tabPerimeterVerticalInset;
   final Widget? aiAction;
   final Widget? tabs;
-  final GlobalKey<_ShellTabStripState>? tabStripKey;
+  final Rect? Function()? readTabStripDragGap;
 
   @override
-  State<_ShellWindowTitleBar> createState() => _ShellWindowTitleBarState();
+  State<ShellWindowTitleBar> createState() => _ShellWindowTitleBarState();
 }
 
-class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
+class _ShellWindowTitleBarState extends State<ShellWindowTitleBar> {
   final GlobalKey _boundsKey = GlobalKey();
   final GlobalKey _titleKey = GlobalKey();
   final GlobalKey _tabsSlotKey = GlobalKey();
@@ -41,6 +54,7 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
   final GlobalKey _sidebarModeKey = GlobalKey();
   bool _layoutScheduled = false;
   String? _lastLayout;
+
   @override
   void initState() {
     super.initState();
@@ -48,7 +62,7 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
   }
 
   @override
-  void didUpdateWidget(_ShellWindowTitleBar oldWidget) {
+  void didUpdateWidget(ShellWindowTitleBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Session restoration and the AI action can change the occupied area
     // without changing the window or sidebar size. Revoke the old gaps first.
@@ -108,8 +122,7 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
             ),
         ],
         if (rect(_trailingGapKey) case final Rect gap) gap,
-        if (widget.tabStripKey?.currentState?.nativeDragGap case final Rect gap)
-          gap,
+        if (widget.readTabStripDragGap?.call() case final Rect gap) gap,
         if (widget.sidebarOpen && bounds.width > widget.sidebarWidth)
           Rect.fromLTWH(
             bounds.left + widget.sidebarWidth,
@@ -179,19 +192,19 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
                         if (widget.onToggleSidebar != null)
                           SizedBox.square(
                             dimension: buttonExtent,
-                            child: _buildChromeIconButton(
+                            child: buildChromeIconButton(
                               key: const Key('shell-toggle-sidebar'),
                               tooltip: widget.sidebarOpen
                                   ? context.l10n.switchToTopTabs
                                   : context.l10n.switchToSidebarTabs,
                               onPressed: widget.onToggleSidebar,
                               iconSize: 18,
-                              hoverBackgroundColor: widget.tone.hoverBackground,
+                              hoverBackgroundColor: widget.hoverBackgroundColor,
                               icon: AppTabLayoutIcon(
                                 layout: widget.sidebarOpen
                                     ? AppTabLayout.top
                                     : AppTabLayout.sidebar,
-                                color: widget.tone.mutedText,
+                                color: widget.mutedTextColor,
                               ),
                             ),
                           )
@@ -200,8 +213,8 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
                         Expanded(
                           child: widget.tabs != null
                               ? Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: _desktopTabPerimeterVerticalInset,
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: widget.tabPerimeterVerticalInset,
                                   ),
                                   child: KeyedSubtree(
                                     key: _tabsSlotKey,
@@ -253,16 +266,16 @@ class _ShellWindowTitleBarState extends State<_ShellWindowTitleBar> {
                           SizedBox.square(
                             dimension: buttonExtent,
                             child: TextFieldTapRegion(
-                              child: _buildChromeIconButton(
+                              child: buildChromeIconButton(
                                 key: const Key('shell-chrome-menu'),
                                 tooltip: context.l10n.openCommandPalette,
                                 onPressed: widget.onShowCommandMenu,
                                 iconSize: 18,
                                 hoverBackgroundColor:
-                                    widget.tone.hoverBackground,
+                                    widget.hoverBackgroundColor,
                                 icon: Icon(
                                   AppIcons.commandPanel,
-                                  color: widget.tone.mutedText,
+                                  color: widget.mutedTextColor,
                                 ),
                               ),
                             ),

@@ -24,7 +24,7 @@ extension _ShellScreenMobileInput on _ShellScreenState {
     final exited =
         _paneForSession(_sessionState, activeSessionId)?.isExited == true;
     return !keyboardVisible || exited
-        ? _MobileTerminalToolbar(
+        ? MobileTerminalToolbar(
             onKeyboard: exited ? null : () => _focusSession(activeSessionId),
             onSearch: _openSearch,
             onReplay: () => unawaited(_openRecordingLibrary()),

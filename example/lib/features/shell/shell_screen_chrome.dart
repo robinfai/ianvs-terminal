@@ -1,359 +1,5 @@
 part of 'shell_screen.dart';
 
-class _ShellConfigurationWarningsBanner extends StatelessWidget {
-  const _ShellConfigurationWarningsBanner({
-    required this.palette,
-    required this.warnings,
-    required this.onReviewProfiles,
-    required this.onDismiss,
-  });
-
-  final AppThemeTokens palette;
-  final List<TerminalProfileLoadWarning> warnings;
-  final Future<void> Function() onReviewProfiles;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      key: const Key('shell-configuration-warnings'),
-      decoration: BoxDecoration(
-        color: palette.warningContainer,
-        border: Border(bottom: BorderSide(color: palette.warning)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.warning_amber_rounded, color: palette.warning),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.l10n.configurationWarningsSummary,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: palette.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      for (final warning in warnings)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Text(
-                            terminalProfileLoadWarningMessage(warning),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: palette.textSubtle),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                _buildCompactActionButton(
-                  key: const Key('shell-configuration-warnings-dismiss'),
-                  tooltip: context.l10n.dismissConfigurationWarnings,
-                  onPressed: onDismiss,
-                  icon: Icon(Icons.close_rounded, color: palette.textSubtle),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                FilledButton.tonal(
-                  key: const Key('shell-configuration-warnings-review'),
-                  onPressed: () => unawaited(onReviewProfiles()),
-                  child: Text(context.l10n.reviewProfiles),
-                ),
-                const SizedBox(width: 6),
-                TextButton(
-                  onPressed: onDismiss,
-                  child: Text(context.l10n.dismiss),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ShellRuntimeErrorBanner extends StatelessWidget {
-  const _ShellRuntimeErrorBanner({
-    required this.palette,
-    required this.message,
-    required this.onDismiss,
-    this.onUseCurrentLayout,
-    this.summary,
-  });
-
-  final AppThemeTokens palette;
-  final String message;
-  final String? summary;
-  final VoidCallback onDismiss;
-  final VoidCallback? onUseCurrentLayout;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: context.l10n.terminalRuntimeError,
-      child: DecoratedBox(
-        key: const Key('shell-runtime-error'),
-        decoration: BoxDecoration(
-          color: palette.dangerContainer,
-          border: Border(bottom: BorderSide(color: palette.danger)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-          child: Row(
-            children: [
-              Icon(Icons.error_outline_rounded, color: palette.danger),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  onUseCurrentLayout != null
-                      ? context.l10n.layoutRestoreIncomplete
-                      : summary ?? context.l10n.mobileOperationFailed,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: palette.textPrimary),
-                ),
-              ),
-              if (onUseCurrentLayout != null)
-                TextButton(
-                  onPressed: onUseCurrentLayout,
-                  child: Text(context.l10n.useCurrentLayout),
-                ),
-              AppActionButton(
-                buttonKey: const Key('shell-runtime-error-details'),
-                tone: AppActionTone.ghost,
-                tooltip: context.l10n.mobileErrorDetails,
-                label: context.usesMobileNavigation
-                    ? null
-                    : context.l10n.mobileErrorDetails,
-                icon: Icons.info_outline_rounded,
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  animationStyle: appDialogAnimation(context),
-                  builder: (context) => AlertDialog(
-                    title: Text(context.l10n.terminalRuntimeError),
-                    content: SingleChildScrollView(
-                      child: SelectableText(message),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text(context.l10n.closeDialog),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              _buildCompactActionButton(
-                key: const Key('shell-runtime-error-dismiss'),
-                tooltip: context.l10n.dismissRuntimeError,
-                onPressed: onDismiss,
-                icon: Icon(Icons.close_rounded, color: palette.textSubtle),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ShellZmodemRecoveryBanner extends StatelessWidget {
-  const _ShellZmodemRecoveryBanner({
-    required this.palette,
-    required this.filename,
-    required this.sourceLabel,
-    required this.onReveal,
-    required this.onDiscard,
-  });
-
-  final AppThemeTokens palette;
-  final String filename;
-  final String sourceLabel;
-  final VoidCallback onReveal;
-  final VoidCallback onDiscard;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: l10n.zmodemPreservedSemantics(filename, sourceLabel),
-      child: DecoratedBox(
-        key: const Key('shell-zmodem-recovery'),
-        decoration: BoxDecoration(
-          color: palette.warningContainer,
-          border: Border(bottom: BorderSide(color: palette.warning)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-          child: Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, color: palette.warning),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  l10n.zmodemPublishFailedPreserved(filename, sourceLabel),
-                  key: const Key('shell-zmodem-recovery-message'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: palette.textPrimary),
-                ),
-              ),
-              TextButton(
-                key: const Key('shell-zmodem-recovery-reveal'),
-                onPressed: onReveal,
-                child: Text(l10n.reveal),
-              ),
-              Tooltip(
-                message: l10n.permanentlyDeletePreservedZmodem,
-                child: Semantics(
-                  button: true,
-                  label: l10n.permanentlyDeletePreservedZmodem,
-                  child: TextButton(
-                    key: const Key('shell-zmodem-recovery-dismiss'),
-                    onPressed: onDiscard,
-                    child: Text(l10n.discardFileEllipsis),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ShellZmodemTransferBanner extends StatelessWidget {
-  const _ShellZmodemTransferBanner({
-    required this.palette,
-    required this.transfer,
-    required this.onCancel,
-    this.onRetry,
-  });
-
-  final AppThemeTokens palette;
-  final _ShellZmodemTransferState transfer;
-  final VoidCallback? onCancel;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final progress = transfer.progress;
-    final announcePhase =
-        transfer.event.kind != terminal.TerminalZmodemEventKind.progress;
-    return Semantics(
-      container: true,
-      child: DecoratedBox(
-        key: Key('shell-zmodem-transfer-${transfer.transferId}'),
-        decoration: BoxDecoration(
-          color: palette.selected,
-          border: Border(bottom: BorderSide(color: palette.accent)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-          child: Row(
-            children: [
-              if (announcePhase)
-                Semantics(
-                  liveRegion: true,
-                  label: '${transfer.title}. ${transfer.detail}',
-                  child: const SizedBox.shrink(),
-                ),
-              Icon(
-                transfer.direction == terminal.TerminalZmodemDirection.receive
-                    ? Icons.download_rounded
-                    : Icons.upload_rounded,
-                color: palette.accent,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      transfer.title,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: palette.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      transfer.detail,
-                      key: const Key('shell-zmodem-transfer-detail'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: palette.textMuted),
-                    ),
-                    const SizedBox(height: 6),
-                    Semantics(
-                      container: true,
-                      label: l10n.zmodemProgress,
-                      value: progress == null
-                          ? l10n.indeterminate
-                          : l10n.percentValue((progress * 100).floor()),
-                      liveRegion: false,
-                      child: ExcludeSemantics(
-                        child: LinearProgressIndicator(
-                          key: const Key('shell-zmodem-transfer-progress'),
-                          value: progress,
-                          minHeight: 3,
-                          color: palette.accent,
-                          backgroundColor: palette.border,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              if (onRetry != null) ...[
-                TextButton.icon(
-                  key: const Key('shell-zmodem-transfer-retry'),
-                  onPressed: onRetry,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(l10n.retry),
-                ),
-                const SizedBox(width: 4),
-              ],
-              TextButton.icon(
-                key: const Key('shell-zmodem-transfer-cancel'),
-                onPressed: onCancel,
-                icon: const Icon(Icons.close_rounded, size: 18),
-                label: Text(
-                  transfer.cancelling ? l10n.cancelling : l10n.cancel,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ReferenceDemoTabStrip extends StatelessWidget {
   const _ReferenceDemoTabStrip({
     required this.palette,
@@ -1372,7 +1018,7 @@ class _ShellNewTabButton extends StatelessWidget {
     return SizedBox(
       width: width,
       child: Center(
-        child: _buildChromeIconButton(
+        child: buildChromeIconButton(
           key: const Key('shell-chrome-new-tab'),
           tooltip: context.l10n.newTab,
           onPressed: onPressed,
@@ -1543,11 +1189,11 @@ class _ShellTabOverflowMenuState extends State<_ShellTabOverflowMenu> {
               widget.width - _menuWidth,
               (this.context.findRenderObject()! as RenderBox).size.height + 4,
             ),
-            child: _ShellApprovalScope(
+            child: ShellApprovalScope(
               controllers:
-                  _ShellApprovalScope.of(this.context)?.controllers ?? const {},
+                  ShellApprovalScope.of(this.context)?.controllers ?? const {},
               onReveal: (id) {
-                final scope = _ShellApprovalScope.of(this.context);
+                final scope = ShellApprovalScope.of(this.context);
                 _closeMenu();
                 scope?.onReveal(id);
               },
@@ -1613,7 +1259,7 @@ class _ShellTabOverflowMenuState extends State<_ShellTabOverflowMenu> {
             orElse: () => null,
           );
     final isActive = activeHiddenTab != null;
-    final pending = _ShellApprovalScope.of(context)?.pending(widget.tabs) ?? [];
+    final pending = ShellApprovalScope.of(context)?.pending(widget.tabs) ?? [];
     final isOpen = _overlayEntry != null;
     final hiddenOutputTabs = widget.tabs
         .where(widget.tabHasNewOutput)
@@ -1651,7 +1297,9 @@ class _ShellTabOverflowMenuState extends State<_ShellTabOverflowMenu> {
           paneSignalCount: hiddenPaneSignalTargets.length,
           newOutputTabCount: hiddenOutputTabs.length,
         ) +
-        (pending.isEmpty ? '' : '\n${_approvalLabel(context, pending.length)}');
+        (pending.isEmpty
+            ? ''
+            : '\n${shellApprovalLabel(context, pending.length)}');
     final overflowSemanticsLabel =
         _hiddenTabsOverflowButtonSemanticsLabel(
           context.l10n,
@@ -1660,7 +1308,9 @@ class _ShellTabOverflowMenuState extends State<_ShellTabOverflowMenu> {
           paneSignalCount: hiddenPaneSignalTargets.length,
           newOutputTabCount: hiddenOutputTabs.length,
         ) +
-        (pending.isEmpty ? '' : ', ${_approvalLabel(context, pending.length)}');
+        (pending.isEmpty
+            ? ''
+            : ', ${shellApprovalLabel(context, pending.length)}');
 
     return CompositedTransformTarget(
       link: _layerLink,
@@ -2092,7 +1742,7 @@ class _ShellTabOverflowRowState extends State<_ShellTabOverflowRow> {
                   ),
                 ),
               ),
-              _ShellApprovalBadge(tab: widget.tab),
+              ShellApprovalBadge(tab: widget.tab),
               if (statusText != null) ...[
                 const SizedBox(width: 6),
                 _ShellTabStatusLabel(
@@ -2811,8 +2461,7 @@ class _ShellTabButtonState extends State<_ShellTabButton>
       28.0,
       MediaQuery.textScalerOf(context).scale(22),
     );
-    final pending =
-        _ShellApprovalScope.of(context)?.pending([widget.tab]) ?? [];
+    final pending = ShellApprovalScope.of(context)?.pending([widget.tab]) ?? [];
     final usesPersistentTouchClose =
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS;
@@ -2845,7 +2494,7 @@ class _ShellTabButtonState extends State<_ShellTabButton>
     final details = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (pending.isNotEmpty) _ShellApprovalBadge(tab: widget.tab),
+        if (pending.isNotEmpty) ShellApprovalBadge(tab: widget.tab),
         if (!widget.compact && widget.tab.effectivePanes.length > 1) ...[
           const SizedBox(width: 6),
           Tooltip(
@@ -2975,7 +2624,7 @@ class _ShellTabButtonState extends State<_ShellTabButton>
                       ) +
                       (pending.isEmpty
                           ? ''
-                          : ', ${_approvalLabel(context, pending.length)}'),
+                          : ', ${shellApprovalLabel(context, pending.length)}'),
                   selected: widget.isActive,
                   button: true,
                   excludeSemantics: true,
@@ -4203,4 +3852,84 @@ class _ShellHiddenTabPaneSignalTarget {
 
   final TerminalTab tab;
   final _ShellTabPaneSignalInfo signal;
+}
+
+class _ShellTabBadgeChip extends StatelessWidget {
+  const _ShellTabBadgeChip({
+    super.key,
+    required this.palette,
+    required this.text,
+    required this.tooltip,
+    required this.semanticsLabel,
+    required this.foreground,
+    required this.background,
+    required this.border,
+    this.maxWidth = 72,
+    this.semanticsButton = false,
+    this.onPressed,
+  });
+
+  final AppThemeTokens palette;
+  final String text;
+  final String tooltip;
+  final String semanticsLabel;
+  final Color foreground;
+  final Color background;
+  final Color border;
+  final double maxWidth;
+  final bool semanticsButton;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPressed = this.onPressed;
+    final chip = Tooltip(
+      message: tooltip,
+      child: Semantics(
+        container: true,
+        label: semanticsLabel,
+        button: onPressed != null || semanticsButton,
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: 48,
+            maxWidth: maxWidth < 48 ? 48 : maxWidth,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: palette.warningContainer,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: border),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: palette.warning,
+                  fontSize: 11,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (onPressed == null) {
+      return chip;
+    }
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPressed,
+        child: chip,
+      ),
+    );
+  }
 }

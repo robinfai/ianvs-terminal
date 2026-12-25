@@ -1,7 +1,10 @@
-part of 'shell_screen.dart';
+import 'package:flutter/material.dart';
 
-class _ShellStartupSurface extends StatelessWidget {
-  const _ShellStartupSurface({
+import '../../../ui/app_ui.dart';
+import 'shell_action_buttons.dart';
+
+class ShellStartupSurface extends StatelessWidget {
+  const ShellStartupSurface({
     super.key,
     required this.palette,
     required this.errorMessage,
@@ -91,8 +94,8 @@ class _ShellStartupSurface extends StatelessWidget {
   }
 }
 
-class _ShellSessionLoadingSurface extends StatelessWidget {
-  const _ShellSessionLoadingSurface({
+class ShellSessionLoadingSurface extends StatelessWidget {
+  const ShellSessionLoadingSurface({
     super.key,
     required this.sessionId,
     required this.profileName,
@@ -145,8 +148,8 @@ class _ShellSessionLoadingSurface extends StatelessWidget {
   }
 }
 
-class _ShellEmptyState extends StatelessWidget {
-  const _ShellEmptyState({
+class ShellEmptyState extends StatelessWidget {
+  const ShellEmptyState({
     super.key,
     required this.palette,
     required this.title,
@@ -181,6 +184,58 @@ class _ShellEmptyState extends StatelessWidget {
               label: context.l10n.newTabTitleCase,
               onPressed: onNewTab,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DataApiStartupWarningBanner extends StatelessWidget {
+  const DataApiStartupWarningBanner({
+    super.key,
+    required this.palette,
+    required this.message,
+    required this.onDismiss,
+  });
+
+  final AppThemeTokens palette;
+  final String message;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: context.l10n.dataServiceWarning,
+      child: DecoratedBox(
+        key: const Key('data-api-startup-warning'),
+        decoration: BoxDecoration(
+          color: palette.warningContainer,
+          border: Border(bottom: BorderSide(color: palette.warning)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          child: Row(
+            children: [
+              Icon(Icons.sync_problem_rounded, color: palette.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: palette.textPrimary),
+                ),
+              ),
+              buildCompactActionButton(
+                key: const Key('data-api-startup-warning-dismiss'),
+                tooltip: context.l10n.dismissDataServiceWarning,
+                onPressed: onDismiss,
+                icon: Icon(Icons.close_rounded, color: palette.textSubtle),
+              ),
+            ],
           ),
         ),
       ),

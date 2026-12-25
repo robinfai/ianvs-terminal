@@ -2,10 +2,6 @@ part of 'shell_screen.dart';
 
 enum _ShellZmodemRecoveryAction { authorization, cancel }
 
-enum _TerminalModeMenuAction { recheck }
-
-enum _MobileConnectionMenuAction { reconnect, close }
-
 class _ShellZmodemPickerRequest {
   _ShellZmodemPickerRequest({
     required this.requestId,
@@ -406,51 +402,11 @@ final class _InstantReplaySearchHit {
   }
 }
 
-final class _InstantReplayIdleGapMarker {
-  const _InstantReplayIdleGapMarker({
-    required this.value,
-    required this.tooltip,
-  });
-
-  final double value;
-  final String tooltip;
-}
-
 class _SearchableSession {
   const _SearchableSession({required this.sessionId, required this.title});
 
   final String sessionId;
   final String title;
-}
-
-enum _TerminalSearchScope {
-  activePane,
-  currentTab,
-  allTabs;
-
-  String get label {
-    return switch (this) {
-      _TerminalSearchScope.activePane => 'Active pane',
-      _TerminalSearchScope.currentTab => 'Current tab',
-      _TerminalSearchScope.allTabs => 'All tabs',
-    };
-  }
-
-  String get shortLabel {
-    return switch (this) {
-      _TerminalSearchScope.activePane => 'Pane',
-      _TerminalSearchScope.currentTab => 'Tab',
-      _TerminalSearchScope.allTabs => 'All',
-    };
-  }
-
-  String get wireName {
-    return switch (this) {
-      _TerminalSearchScope.activePane => 'active_pane',
-      _TerminalSearchScope.currentTab => 'current_tab',
-      _TerminalSearchScope.allTabs => 'all_tabs',
-    };
-  }
 }
 
 final class _ScopedSearchMatch {
