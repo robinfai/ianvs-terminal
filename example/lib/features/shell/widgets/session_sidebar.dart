@@ -1,16 +1,35 @@
-part of 'shell_screen.dart';
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
 
-class _SessionSidebarLayout extends StatefulWidget {
-  const _SessionSidebarLayout({required this.visible, required this.builder});
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../ui/app_ui.dart';
+import '../../ai/terminal_ai_controller.dart';
+import '../../sessions/session_controller.dart';
+import '../../sessions/session_state.dart';
+import '../session_sidebar_model.dart';
+import 'shell_action_buttons.dart';
+import 'shell_approval.dart';
+
+class SessionSidebarLayout extends StatefulWidget {
+  const SessionSidebarLayout({
+    super.key,
+    required this.visible,
+    required this.builder,
+  });
 
   final bool visible;
   final Widget Function(BuildContext context, double sidebarWidth) builder;
 
   @override
-  State<_SessionSidebarLayout> createState() => _SessionSidebarLayoutState();
+  State<SessionSidebarLayout> createState() => _SessionSidebarLayoutState();
 }
 
-class _SessionSidebarLayoutState extends State<_SessionSidebarLayout> {
+class _SessionSidebarLayoutState extends State<SessionSidebarLayout> {
   static const _minimumWidth = 240.0;
   static const _maximumWidth = 480.0;
   static const _resizeTargetWidth = 8.0;
@@ -40,7 +59,7 @@ class _SessionSidebarLayoutState extends State<_SessionSidebarLayout> {
   void _endDrag() => setState(() => _dragStartX = null);
 
   @override
-  void didUpdateWidget(_SessionSidebarLayout oldWidget) {
+  void didUpdateWidget(SessionSidebarLayout oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.visible && oldWidget.visible) {
       _hovered = false;
@@ -166,8 +185,9 @@ class _SessionGroupNode {
   final tabs = <TerminalTab>[];
 }
 
-class _SessionSidebar extends ConsumerStatefulWidget {
-  const _SessionSidebar({
+class SessionSidebar extends ConsumerStatefulWidget {
+  const SessionSidebar({
+    super.key,
     required this.visible,
     required this.activeSessionId,
     required this.onActivate,
@@ -190,10 +210,10 @@ class _SessionSidebar extends ConsumerStatefulWidget {
   final ValueChanged<String> onRevealApproval;
 
   @override
-  ConsumerState<_SessionSidebar> createState() => _SessionSidebarState();
+  ConsumerState<SessionSidebar> createState() => _SessionSidebarState();
 }
 
-class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
+class _SessionSidebarState extends ConsumerState<SessionSidebar> {
   String? _hoveredSession;
   final _collapsed = <String>{};
   final _alternate = <String, bool>{};
@@ -460,7 +480,7 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _ShellApprovalBadge(tab: tab),
+                    ShellApprovalBadge(tab: tab),
                     if (elapsed && started != null)
                       Text(
                         sessionSidebarElapsed(
@@ -636,7 +656,7 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
     }
     return ListenableBuilder(
       listenable: Listenable.merge(widget.aiSessions.values),
-      builder: (_, _) => _ShellApprovalScope(
+      builder: (_, _) => ShellApprovalScope(
         controllers: widget.aiSessions,
         onReveal: widget.onRevealApproval,
         child: Material(
@@ -658,8 +678,8 @@ class _SessionSidebarState extends ConsumerState<_SessionSidebar> {
                       Expanded(
                         child: Text(l10n.sessionSidebarTitle, style: rowText),
                       ),
-                      _ShellApprovalBadge.sidebar(tabs: tabs),
-                      _buildChromeIconButton(
+                      ShellApprovalBadge.sidebar(tabs: tabs),
+                      buildChromeIconButton(
                         key: const Key('session-sidebar-new'),
                         tooltip: l10n.newTab,
                         onPressed: widget.onNew,
@@ -766,8 +786,8 @@ class _SidebarClosePainter extends CustomPainter {
       paint,
     );
     canvas.drawLine(
-      center + Offset(-radius, radius),
       center + Offset(radius, -radius),
+      center + Offset(-radius, radius),
       paint,
     );
   }

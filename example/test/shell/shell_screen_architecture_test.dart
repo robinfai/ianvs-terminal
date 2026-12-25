@@ -333,6 +333,60 @@ export 'shell_screen_feature.dart';
 
         final graph = scanner.scan();
         expect(graph.files, contains(shellScreen.resolveSymbolicLinksSync()));
+
+        final shellSource = shellScreen.readAsStringSync();
+        for (final migratedPart in const <String>[
+          'shell_screen_recording_library.dart',
+          'shell_screen_command_menu.dart',
+          'shell_screen_chrome_empty_states.dart',
+          'shell_screen_shared_buttons.dart',
+          'shell_screen_window_title_bar.dart',
+          'shell_screen_sidebar.dart',
+          'shell_screen_search.dart',
+          'shell_screen_replay_timeline.dart',
+          'shell_screen_sheets.dart',
+          'shell_screen_ssh_empty_state.dart',
+          'shell_screen_mobile_navigation.dart',
+          'shell_screen_chrome_approval.dart',
+        ]) {
+          expect(shellSource, isNot(contains("part '$migratedPart';")));
+        }
+
+        final shellDir = shellScreen.parent;
+        final shellPath = shellScreen.resolveSymbolicLinksSync();
+        for (final relativePath in const <String>[
+          'terminal_search_scope.dart',
+          'mobile_shell_menu_actions.dart',
+          'instant_replay_driver.dart',
+          'widgets/pane_divider_handle.dart',
+          'widgets/shell_command_menu.dart',
+          'widgets/shell_action_buttons.dart',
+          'widgets/shell_empty_states.dart',
+          'widgets/shell_approval.dart',
+          'widgets/shell_window_title_bar.dart',
+          'widgets/session_sidebar.dart',
+          'widgets/terminal_search_bar.dart',
+          'widgets/replay_timeline.dart',
+          'widgets/terminal_overlay_indicators.dart',
+          'widgets/ssh_shell_empty_state.dart',
+          'widgets/mobile_shell_navigation.dart',
+          'widgets/shell_status_banners.dart',
+          'widgets/instant_replay_controls.dart',
+        ]) {
+          final file = File('${shellDir.path}/$relativePath');
+          expect(file.existsSync(), isTrue, reason: 'Missing $relativePath');
+          final resolved = file.resolveSymbolicLinksSync();
+          expect(graph.files, contains(resolved));
+          final source = file.readAsStringSync();
+          expect(source, isNot(contains('part of ')));
+          expect(source, isNot(contains("import 'shell_screen.dart';")));
+          expect(source, isNot(contains("import '../shell_screen.dart';")));
+          expect(
+            source,
+            isNot(contains('package:app/features/shell/shell_screen.dart')),
+          );
+          expect(resolved, isNot(equals(shellPath)));
+        }
       },
     );
   });
@@ -445,6 +499,9 @@ Iterable<File> _allowedShellExternalDependencies(Directory libDirectory) {
     'features/profiles/profile_editor.dart',
     'features/profiles/profile_models.dart',
     'features/profiles/profiles_sheet.dart',
+    'features/recording/recording_duration_formatter.dart',
+    'features/recording/recording_library_controller.dart',
+    'features/recording/recording_library_view.dart',
     'features/recording/sampled_recording_library.dart',
     'features/recording/sampled_recording_player.dart',
     'features/recording/sampled_recording_search_dialog.dart',

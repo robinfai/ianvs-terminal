@@ -1,7 +1,9 @@
-part of 'shell_screen.dart';
+import 'package:flutter/material.dart';
 
-class _TerminalAnnotationBadge extends StatelessWidget {
-  const _TerminalAnnotationBadge({
+import '../../../ui/app_ui.dart';
+
+class TerminalAnnotationBadge extends StatelessWidget {
+  const TerminalAnnotationBadge({
     super.key,
     required this.count,
     required this.palette,
@@ -52,8 +54,8 @@ class _TerminalAnnotationBadge extends StatelessWidget {
   }
 }
 
-class _ShellLayoutCue extends StatelessWidget {
-  const _ShellLayoutCue({required this.title, required this.palette});
+class ShellLayoutCue extends StatelessWidget {
+  const ShellLayoutCue({super.key, required this.title, required this.palette});
 
   final String title;
   final AppThemeTokens palette;

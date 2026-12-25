@@ -149,7 +149,7 @@
           ]
         },
         {
-          "path": "example/lib/features/shell/shell_screen_command_menu.dart",
+          "path": "example/lib/features/shell/widgets/shell_command_menu.dart",
           "contains": [
             "shell-toggle-session-recording",
             "TerminalActionId.toggleSessionRecording",

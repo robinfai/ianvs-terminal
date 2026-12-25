@@ -1,21 +1,27 @@
-part of 'shell_screen.dart';
+import 'dart:math' as math;
 
-enum _ReplayTimelineMarkerKind { output, input, resize, exit, idle }
+import 'package:flutter/material.dart';
 
-final class _ReplayTimelineMarker {
-  const _ReplayTimelineMarker({
+import '../../../ui/app_ui.dart';
+import '../../recording/recording_duration_formatter.dart';
+import '../../terminal/terminal.dart' as terminal;
+
+enum ReplayTimelineMarkerKind { output, input, resize, exit, idle }
+
+final class ReplayTimelineMarker {
+  const ReplayTimelineMarker({
     required this.value,
     required this.kind,
     required this.tooltip,
   });
 
   final double value;
-  final _ReplayTimelineMarkerKind kind;
+  final ReplayTimelineMarkerKind kind;
   final String tooltip;
 }
 
-final class _ReplaySemanticPoint {
-  const _ReplaySemanticPoint({
+final class ReplaySemanticPoint {
+  const ReplaySemanticPoint({
     required this.offset,
     required this.kind,
     this.command,
@@ -89,7 +95,7 @@ final class _ReplayTimelineModel {
   });
 
   final List<_ReplayTimelineSegment> segments;
-  final List<_ReplaySemanticPoint> pathMarks;
+  final List<ReplaySemanticPoint> pathMarks;
   final bool hasSemanticCommands;
 
   String contextLabelAt(Duration position, AppLocalizations l10n) {
@@ -119,7 +125,7 @@ final class _ReplayTimelineModel {
 }
 
 _ReplayTimelineModel _buildReplayTimelineModel({
-  required List<_ReplaySemanticPoint> points,
+  required List<ReplaySemanticPoint> points,
   required Duration duration,
   required String activityLabel,
 }) {
@@ -128,8 +134,8 @@ _ReplayTimelineModel _buildReplayTimelineModel({
       : duration;
   final segments = <_ReplayTimelineSegment>[];
   final open = <_OpenReplaySegment>[];
-  final pathMarks = <_ReplaySemanticPoint>[];
-  _ReplaySemanticPoint? previousPrompt;
+  final pathMarks = <ReplaySemanticPoint>[];
+  ReplaySemanticPoint? previousPrompt;
 
   for (final point in points) {
     switch (point.kind) {
@@ -215,7 +221,7 @@ _ReplayTimelineModel _buildReplayTimelineModel({
   pathMarks.sort((left, right) => left.offset.compareTo(right.offset));
   return _ReplayTimelineModel(
     segments: List<_ReplayTimelineSegment>.unmodifiable(finalizedSegments),
-    pathMarks: List<_ReplaySemanticPoint>.unmodifiable(pathMarks),
+    pathMarks: List<ReplaySemanticPoint>.unmodifiable(pathMarks),
     hasSemanticCommands: finalizedSegments.any(
       (segment) => segment.kind != _ReplayTimelineSegmentKind.activity,
     ),
@@ -241,7 +247,7 @@ final class _OpenReplaySegment {
 void _openReplayCommand(
   List<_OpenReplaySegment> open,
   List<_ReplayTimelineSegment> segments,
-  _ReplaySemanticPoint point,
+  ReplaySemanticPoint point,
 ) {
   final candidate = _OpenReplaySegment(
     start: point.offset,
@@ -271,7 +277,7 @@ void _openReplayCommand(
 void _openReplayRemoteSession(
   List<_OpenReplaySegment> open,
   List<_ReplayTimelineSegment> segments,
-  _ReplaySemanticPoint point,
+  ReplaySemanticPoint point,
 ) {
   var candidate = _OpenReplaySegment(
     start: point.offset,
@@ -348,7 +354,7 @@ _ReplayTimelineSegment _closedReplaySegment(
 void _closeReplaySegment(
   List<_OpenReplaySegment> open,
   List<_ReplayTimelineSegment> segments,
-  _ReplaySemanticPoint point, {
+  ReplaySemanticPoint point, {
   required _ReplayTimelineSegmentKind kind,
 }) {
   final commandLabel = point.command == null
@@ -533,15 +539,16 @@ List<_ReplayTimelineSegment> _finalizeReplaySegments(
   ];
 }
 
-class _ReplaySemanticTimeline extends StatelessWidget {
-  const _ReplaySemanticTimeline({
+class ReplaySemanticTimeline extends StatelessWidget {
+  const ReplaySemanticTimeline({
+    super.key,
     required this.timelineKey,
     required this.effectsKey,
     required this.value,
     required this.max,
     required this.position,
     required this.duration,
-    required this.model,
+    required this.points,
     required this.markers,
     required this.onChanged,
     required this.palette,
@@ -563,8 +570,8 @@ class _ReplaySemanticTimeline extends StatelessWidget {
   final Duration duration;
   final Duration? displayPosition;
   final Duration? displayDuration;
-  final _ReplayTimelineModel model;
-  final List<_ReplayTimelineMarker> markers;
+  final List<ReplaySemanticPoint> points;
+  final List<ReplayTimelineMarker> markers;
   final ValueChanged<double>? onChanged;
   final AppThemeTokens palette;
 
@@ -572,6 +579,11 @@ class _ReplaySemanticTimeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final safeMax = max <= 0 ? 1.0 : max;
     final safeValue = value.clamp(0.0, safeMax);
+    final model = _buildReplayTimelineModel(
+      points: points,
+      duration: duration,
+      activityLabel: context.l10n.activity,
+    );
     final path = model.pathAt(position);
     final contextLabel = model.contextLabelAt(position, context.l10n);
     final visiblePosition = displayPosition ?? position;
@@ -581,8 +593,8 @@ class _ReplaySemanticTimeline extends StatelessWidget {
       explicitChildNodes: true,
       label: context.l10n.replayTimelineSemantics(
         contextLabel,
-        _formatRecordingDuration(visiblePosition),
-        _formatRecordingDuration(visibleDuration),
+        formatRecordingDuration(visiblePosition),
+        formatRecordingDuration(visibleDuration),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -610,8 +622,8 @@ class _ReplaySemanticTimeline extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${_formatRecordingDuration(visiblePosition)} / '
-                  '${_formatRecordingDuration(visibleDuration)}',
+                  '${formatRecordingDuration(visiblePosition)} / '
+                  '${formatRecordingDuration(visibleDuration)}',
                   key: const Key('replay-timeline-time'),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: palette.textMuted,
@@ -700,7 +712,7 @@ class _ReplaySemanticTimeline extends StatelessWidget {
                               color: _markerColor(marker.kind),
                               borderRadius: BorderRadius.circular(99),
                               border:
-                                  marker.kind == _ReplayTimelineMarkerKind.idle
+                                  marker.kind == ReplayTimelineMarkerKind.idle
                                   ? Border.all(
                                       color: palette.canvas,
                                       width: 1.5,
@@ -753,7 +765,7 @@ class _ReplaySemanticTimeline extends StatelessWidget {
                       ),
                     ),
                     for (final marker in markers)
-                      if (marker.kind == _ReplayTimelineMarkerKind.idle)
+                      if (marker.kind == ReplayTimelineMarkerKind.idle)
                         Positioned(
                           left:
                               (inset +
@@ -786,24 +798,24 @@ class _ReplaySemanticTimeline extends StatelessWidget {
     );
   }
 
-  Color _markerColor(_ReplayTimelineMarkerKind kind) {
+  Color _markerColor(ReplayTimelineMarkerKind kind) {
     return switch (kind) {
-      _ReplayTimelineMarkerKind.output => palette.textSubtle,
-      _ReplayTimelineMarkerKind.input => palette.success,
-      _ReplayTimelineMarkerKind.resize => palette.warning,
-      _ReplayTimelineMarkerKind.exit => palette.danger,
-      _ReplayTimelineMarkerKind.idle => palette.borderStrong,
+      ReplayTimelineMarkerKind.output => palette.textSubtle,
+      ReplayTimelineMarkerKind.input => palette.success,
+      ReplayTimelineMarkerKind.resize => palette.warning,
+      ReplayTimelineMarkerKind.exit => palette.danger,
+      ReplayTimelineMarkerKind.idle => palette.borderStrong,
     };
   }
 
-  static double _markerWidth(_ReplayTimelineMarkerKind kind) =>
-      kind == _ReplayTimelineMarkerKind.idle ? 8 : 3;
+  static double _markerWidth(ReplayTimelineMarkerKind kind) =>
+      kind == ReplayTimelineMarkerKind.idle ? 8 : 3;
 
-  static double _markerHeight(_ReplayTimelineMarkerKind kind) =>
-      kind == _ReplayTimelineMarkerKind.idle ? 13 : 9;
+  static double _markerHeight(ReplayTimelineMarkerKind kind) =>
+      kind == ReplayTimelineMarkerKind.idle ? 13 : 9;
 
-  static double _markerTop(_ReplayTimelineMarkerKind kind) =>
-      kind == _ReplayTimelineMarkerKind.idle ? 40.5 : 42.5;
+  static double _markerTop(ReplayTimelineMarkerKind kind) =>
+      kind == ReplayTimelineMarkerKind.idle ? 40.5 : 42.5;
 }
 
 class _ReplaySegmentLane extends StatelessWidget {
@@ -899,7 +911,7 @@ class _ReplaySegmentLane extends StatelessWidget {
           button: onSeek != null,
           label: context.l10n.jumpToReplaySegment(
             segmentLabel,
-            _formatRecordingDuration(segment.start),
+            formatRecordingDuration(segment.start),
           ),
           child: Material(
             color: Colors.transparent,
@@ -962,9 +974,9 @@ class _ReplaySegmentLane extends StatelessWidget {
                                   [
                                     if (segment.remoteActivity)
                                       context.l10n.remoteActivity,
-                                    '${_formatRecordingDuration(segment.start)}'
+                                    '${formatRecordingDuration(segment.start)}'
                                         ' – '
-                                        '${_formatRecordingDuration(segment.end)}',
+                                        '${formatRecordingDuration(segment.end)}',
                                   ].join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1093,8 +1105,9 @@ class _ReplayLegendItem extends StatelessWidget {
   }
 }
 
-class _ReplayDockLayout extends StatefulWidget {
-  const _ReplayDockLayout({
+class ReplayDockLayout extends StatefulWidget {
+  const ReplayDockLayout({
+    super.key,
     required this.timeline,
     required this.metadata,
     required this.transport,
@@ -1113,10 +1126,10 @@ class _ReplayDockLayout extends StatefulWidget {
   final AppThemeTokens palette;
 
   @override
-  State<_ReplayDockLayout> createState() => _ReplayDockLayoutState();
+  State<ReplayDockLayout> createState() => _ReplayDockLayoutState();
 }
 
-class _ReplayDockLayoutState extends State<_ReplayDockLayout> {
+class _ReplayDockLayoutState extends State<ReplayDockLayout> {
   // Keep text, selection and focus when the dock moves between width layouts.
   final GlobalKey _searchKey = GlobalKey();
 

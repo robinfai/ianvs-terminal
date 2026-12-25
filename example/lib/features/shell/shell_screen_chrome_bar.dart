@@ -105,7 +105,7 @@ class _ShellChromeBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => ListenableBuilder(
     listenable: Listenable.merge(aiSessions.values),
-    builder: (_, _) => _ShellApprovalScope(
+    builder: (_, _) => ShellApprovalScope(
       controllers: aiSessions,
       onReveal: onRevealApproval,
       child: _buildChrome(context, ref),
@@ -181,19 +181,23 @@ class _ShellChromeBar extends ConsumerWidget {
       return DecoratedBox(
         key: const Key('shell-chrome-bar'),
         decoration: BoxDecoration(color: terminalBackgroundColor),
-        child: _ShellWindowTitleBar(
+        child: ShellWindowTitleBar(
           height: desktopShellChromeHeight(context),
           sidebarOpen: sidebarOpen,
           sidebarWidth: sidebarWidth,
           onToggleSidebar: onToggleSidebar,
           palette: palette,
-          tone: chromeTone,
+          hoverBackgroundColor: chromeTone.hoverBackground,
+          mutedTextColor: chromeTone.mutedText,
           backgroundColor: chromeSurface,
           terminalBackgroundColor: terminalBackgroundColor,
           onShowCommandMenu: referenceDemoMode ? null : onShowCommandMenu,
+          tabPerimeterVerticalInset: _desktopTabPerimeterVerticalInset,
           aiAction: aiAction,
           tabs: sidebarOpen ? null : track,
-          tabStripKey: sidebarOpen ? null : tabStripKey,
+          readTabStripDragGap: sidebarOpen
+              ? null
+              : () => tabStripKey.currentState?.nativeDragGap,
         ),
       );
     }
@@ -218,18 +222,20 @@ class _ShellChromeBar extends ConsumerWidget {
           child: Column(
             children: [
               if (!usesCompactMobileChrome)
-                _ShellWindowTitleBar(
+                ShellWindowTitleBar(
                   height: titleHeight,
                   sidebarOpen: sidebarOpen,
                   sidebarWidth: sidebarWidth,
                   onToggleSidebar: onToggleSidebar,
                   palette: palette,
-                  tone: chromeTone,
+                  hoverBackgroundColor: chromeTone.hoverBackground,
+                  mutedTextColor: chromeTone.mutedText,
                   backgroundColor: chromeSurface,
                   terminalBackgroundColor: terminalBackgroundColor,
                   onShowCommandMenu: referenceDemoMode
                       ? null
                       : onShowCommandMenu,
+                  tabPerimeterVerticalInset: _desktopTabPerimeterVerticalInset,
                   aiAction: aiAction,
                 ),
               if (!sidebarOpen)
@@ -259,7 +265,7 @@ class _ShellChromeBar extends ConsumerWidget {
                         children: [
                           if (usesCompactMobileChrome &&
                               !referenceDemoMode) ...[
-                            _buildChromeIconButton(
+                            buildChromeIconButton(
                               key: const Key('shell-chrome-menu'),
                               tooltip: context.l10n.openCommandPalette,
                               onPressed: onShowCommandMenu,
@@ -334,7 +340,7 @@ class _ShellChromeBar extends ConsumerWidget {
                             ?aiAction,
                             if (onOpenReplay != null)
                               TextFieldTapRegion(
-                                child: _buildChromeIconButton(
+                                child: buildChromeIconButton(
                                   key: const Key('shell-toolbar-replay'),
                                   iconSize: 20,
                                   tooltip: context.l10n.replayHubTitle,

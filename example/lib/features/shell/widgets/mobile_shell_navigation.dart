@@ -1,7 +1,17 @@
-part of 'shell_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class _MobileShellHeader extends StatelessWidget {
-  const _MobileShellHeader({
+import '../../../ui/app_ui.dart';
+import '../../preferences/app_preferences_models.dart';
+import '../../sessions/session_controller.dart';
+import '../../terminal_composer/terminal_mode.dart';
+import '../../terminal_composer/terminal_mode_indicator.dart';
+import '../mobile_shell_menu_actions.dart';
+import '../shell_action_registry.dart';
+
+class MobileShellHeader extends StatelessWidget {
+  const MobileShellHeader({
+    super.key,
     required this.title,
     required this.onReplay,
     required this.onSettings,
@@ -96,8 +106,9 @@ class _MobileShellHeader extends StatelessWidget {
   );
 }
 
-class _MobileTerminalToolbar extends StatelessWidget {
-  const _MobileTerminalToolbar({
+class MobileTerminalToolbar extends StatelessWidget {
+  const MobileTerminalToolbar({
+    super.key,
     required this.onKeyboard,
     required this.onSearch,
     required this.onReplay,
@@ -195,8 +206,9 @@ class _MobileTerminalToolbar extends StatelessWidget {
 String _mobileModeNotice(BuildContext context, TerminalModeState mode) =>
     terminalModeNoticeMessage(context.l10n, mode, mobile: true);
 
-class _MobileTerminalModes extends ConsumerWidget {
-  const _MobileTerminalModes({
+class MobileTerminalModes extends ConsumerWidget {
+  const MobileTerminalModes({
+    super.key,
     required this.sessionId,
     this.hasUnifiedWorkspace,
   });
@@ -271,7 +283,7 @@ class _MobileTerminalModes extends ConsumerWidget {
           enabled:
               mode.unavailableReason != BlockUnavailableReason.exited &&
               mode.unavailableReason != BlockUnavailableReason.readOnly,
-          onTap: () => Navigator.pop(context, _TerminalModeMenuAction.recheck),
+          onTap: () => Navigator.pop(context, TerminalModeMenuAction.recheck),
         ),
         const Divider(),
       ],
@@ -279,8 +291,9 @@ class _MobileTerminalModes extends ConsumerWidget {
   }
 }
 
-class _MobileSessionMenu extends ConsumerWidget {
-  const _MobileSessionMenu({
+class MobileSessionMenu extends ConsumerWidget {
+  const MobileSessionMenu({
+    super.key,
     required this.sessionId,
     required this.readOnly,
     required this.canReopen,
@@ -357,7 +370,7 @@ class _MobileSessionMenu extends ConsumerWidget {
                   ),
                   onTap: () => Navigator.pop(
                     context,
-                    _MobileConnectionMenuAction.reconnect,
+                    MobileConnectionMenuAction.reconnect,
                   ),
                 ),
               ListTile(
@@ -373,11 +386,11 @@ class _MobileSessionMenu extends ConsumerWidget {
                       : context.l10n.mobileSessionDisconnect,
                 ),
                 onTap: () =>
-                    Navigator.pop(context, _MobileConnectionMenuAction.close),
+                    Navigator.pop(context, MobileConnectionMenuAction.close),
               ),
               const Divider(),
               if (!pane.isExited)
-                _MobileTerminalModes(
+                MobileTerminalModes(
                   sessionId: sessionId!,
                   hasUnifiedWorkspace: hasUnifiedWorkspace,
                 ),
@@ -443,100 +456,5 @@ class _MobileSessionMenu extends ConsumerWidget {
         ),
       ),
     );
-  }
-}
-
-extension _ShellMobileNavigation on _ShellScreenState {
-  void _showMobileConnections() {
-    FocusManager.instance.primaryFocus?.unfocus();
-    _mutateState(() => _mobileConnectionsOpen = true);
-  }
-
-  Future<void> _showMobileSessions(SessionController controller) async {
-    if (_mobileSessionsOpen) return;
-    _mobileSessionsOpen = true;
-    FocusManager.instance.primaryFocus?.unfocus();
-    final Object? selected;
-    try {
-      selected = await showModalBottomSheet<Object>(
-        context: context,
-        sheetAnimationStyle: appDialogAnimation(context),
-        useSafeArea: true,
-        isScrollControlled: true,
-        showDragHandle: true,
-        backgroundColor: context.groupedBackground,
-        builder: (sheetContext) => Consumer(
-          builder: (context, ref, _) {
-            final state = ref.watch(sessionControllerProvider);
-            return SafeArea(
-              top: false,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .75,
-                ),
-                child: ListView(
-                  key: const Key('mobile-sessions-sheet'),
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            context.l10n.mobileSessionsTitle,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: context.l10n.dismiss,
-                          onPressed: () => Navigator.pop(sheetContext),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                    MobileSessionList(
-                      tabs: state.tabs,
-                      activeSessionId: state.activeSessionId,
-                      liveReconnections: _liveMobileReconnections(state),
-                      protectedSessionIds: _protectedMobileSessionIds(state),
-                      onSelect: (pane) =>
-                          Navigator.pop(sheetContext, pane.sessionId),
-                      onReconnect: (pane) => Navigator.pop(sheetContext, (
-                        reconnect: pane.sessionId,
-                      )),
-                      onDisconnect: (pane) =>
-                          unawaited(_closeMobileSession(pane.sessionId)),
-                      onRemove: (pane) =>
-                          unawaited(_closeMobileSession(pane.sessionId)),
-                      onClearDisconnected: () =>
-                          unawaited(_clearDisconnectedMobileSessions()),
-                    ),
-                    const Divider(),
-                    ListTile(
-                      leading: const Icon(Icons.add_rounded),
-                      title: Text(context.l10n.newSshConnection),
-                      onTap: () => Navigator.pop(sheetContext, '__new__'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      );
-    } finally {
-      _mobileSessionsOpen = false;
-    }
-    if (!mounted || selected == null) return;
-    if (selected case (:final String reconnect)) {
-      await _reconnectMobileSession(reconnect);
-    } else if (selected == '__new__') {
-      await _openNewSessionLauncher(
-        controller,
-        ref.read(sessionControllerProvider),
-      );
-    } else if (selected is String && _sessionExists(selected)) {
-      _activateSession(controller, selected);
-    }
   }
 }

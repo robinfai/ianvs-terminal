@@ -120,7 +120,7 @@ void readAcpProcessEnvironment() {
       ('lib/features/profiles/profile_models.dart', profileSource),
       ('lib/features/sessions/session_controller.dart', sessionSource),
       ('lib/features/ssh/ssh_profile_import_service.dart', sshImportSource),
-      ('lib/features/shell/shell_screen_sidebar.dart', sshImportSource),
+      ('lib/features/shell/widgets/session_sidebar.dart', sshImportSource),
       ('lib/features/ai/acp/acp_environment.dart', acpSource),
     ]) {
       final result = parseString(
@@ -147,7 +147,7 @@ void readAcpProcessEnvironment() {
     );
     expect(
       violations,
-      contains(contains('features/shell/shell_screen_sidebar.dart')),
+      contains(contains('features/shell/widgets/session_sidebar.dart')),
     );
   });
 
@@ -375,7 +375,7 @@ bool _isAllowedNonDataEnvironmentUse(String path, AstNode node) {
   if (path.endsWith('features/ssh/ssh_profile_import_service.dart')) {
     return key == 'HOME';
   }
-  if (path.endsWith('features/shell/shell_screen_sidebar.dart')) {
+  if (path.endsWith('features/shell/widgets/session_sidebar.dart')) {
     // Local cwd display abbreviates HOME to ~; this cannot configure the API.
     return key == 'HOME';
   }

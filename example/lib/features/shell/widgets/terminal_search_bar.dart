@@ -1,4 +1,15 @@
-part of 'shell_screen.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../platform/clipboard_bridge.dart';
+import '../../../ui/app_ui.dart';
+import '../../terminal/terminal.dart' as terminal;
+import '../terminal_search_scope.dart';
+import 'shell_action_buttons.dart';
 
 /// macOS HIG body/control metrics, with app-owned spacing for this composite
 /// search field. See output/search-review-20260925/apple-hig.md for sources.
@@ -13,8 +24,9 @@ abstract final class _SearchMetrics {
   static const menuVerticalPadding = 6.0;
 }
 
-class _TerminalSearchBar extends StatefulWidget {
-  const _TerminalSearchBar({
+class TerminalSearchBar extends StatefulWidget {
+  const TerminalSearchBar({
+    super.key,
     required this.query,
     required this.matches,
     required this.activeIndex,
@@ -36,7 +48,7 @@ class _TerminalSearchBar extends StatefulWidget {
   final String query;
   final int matches;
   final int activeIndex;
-  final _TerminalSearchScope searchScope;
+  final TerminalSearchScope searchScope;
   final terminal.TerminalSearchMode searchMode;
   final String? errorText;
   final AppThemeTokens palette;
@@ -44,17 +56,17 @@ class _TerminalSearchBar extends StatefulWidget {
   final int focusRequestSerial;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
-  final ValueChanged<_TerminalSearchScope> onScopeChanged;
+  final ValueChanged<TerminalSearchScope> onScopeChanged;
   final ValueChanged<terminal.TerminalSearchMode> onModeChanged;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final VoidCallback onClose;
 
   @override
-  State<_TerminalSearchBar> createState() => _TerminalSearchBarState();
+  State<TerminalSearchBar> createState() => _TerminalSearchBarState();
 }
 
-class _TerminalSearchBarState extends State<_TerminalSearchBar> {
+class _TerminalSearchBarState extends State<TerminalSearchBar> {
   static const _searchBarMaxWidth = 520.0;
   static const _searchBarIdleWidth = 520.0;
   static const _searchBarCompactBreakpoint = 340.0;
@@ -116,7 +128,7 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
   }
 
   @override
-  void didUpdateWidget(_TerminalSearchBar oldWidget) {
+  void didUpdateWidget(TerminalSearchBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.query != _controller.text) {
       _controller.value = _controller.value.copyWith(
@@ -213,19 +225,19 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
     };
   }
 
-  String _searchScopeLabel(_TerminalSearchScope scope) {
+  String _searchScopeLabel(TerminalSearchScope scope) {
     return switch (scope) {
-      _TerminalSearchScope.activePane => context.l10n.activePane,
-      _TerminalSearchScope.currentTab => context.l10n.currentTab,
-      _TerminalSearchScope.allTabs => context.l10n.allTabs,
+      TerminalSearchScope.activePane => context.l10n.activePane,
+      TerminalSearchScope.currentTab => context.l10n.currentTab,
+      TerminalSearchScope.allTabs => context.l10n.allTabs,
     };
   }
 
-  String _searchScopeShortLabel(_TerminalSearchScope scope) {
+  String _searchScopeShortLabel(TerminalSearchScope scope) {
     return switch (scope) {
-      _TerminalSearchScope.activePane => context.l10n.paneShort,
-      _TerminalSearchScope.currentTab => context.l10n.tabShort,
-      _TerminalSearchScope.allTabs => context.l10n.all,
+      TerminalSearchScope.activePane => context.l10n.paneShort,
+      TerminalSearchScope.currentTab => context.l10n.tabShort,
+      TerminalSearchScope.allTabs => context.l10n.all,
     };
   }
 
@@ -415,11 +427,11 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
   Widget _searchMenuDivider() =>
       Divider(height: 9, indent: 8, endIndent: 8, color: widget.palette.border);
 
-  IconData _searchScopeIcon(_TerminalSearchScope scope) {
+  IconData _searchScopeIcon(TerminalSearchScope scope) {
     return switch (scope) {
-      _TerminalSearchScope.activePane => Icons.splitscreen_rounded,
-      _TerminalSearchScope.currentTab => Icons.tab_rounded,
-      _TerminalSearchScope.allTabs => Icons.grid_view_rounded,
+      TerminalSearchScope.activePane => Icons.splitscreen_rounded,
+      TerminalSearchScope.currentTab => Icons.tab_rounded,
+      TerminalSearchScope.allTabs => Icons.grid_view_rounded,
     };
   }
 
@@ -476,7 +488,7 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
   List<Widget> _buildSearchScopeMenuChildren(BuildContext context) {
     final palette = widget.palette;
 
-    Widget item(_TerminalSearchScope scope) {
+    Widget item(TerminalSearchScope scope) {
       final selected = scope == widget.searchScope;
       return MenuItemButton(
         key: Key('terminal-search-scope-${scope.wireName}'),
@@ -498,7 +510,7 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
 
     return [
       _searchMenuHeading(context.l10n.scope),
-      for (final scope in _TerminalSearchScope.values) item(scope),
+      for (final scope in TerminalSearchScope.values) item(scope),
     ];
   }
 
@@ -559,7 +571,7 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
   }
 
   Widget _buildInlineSearchClearButton() {
-    return _buildCompactActionButton(
+    return buildCompactActionButton(
       key: const Key('terminal-search-clear'),
       tooltip: context.l10n.clearSearchText,
       onPressed: widget.onClear,
@@ -720,7 +732,7 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
 
   List<Widget> _buildSearchNavigationButtons(BoxConstraints constraints) {
     return [
-      _buildCompactActionButton(
+      buildCompactActionButton(
         key: const Key('terminal-search-previous'),
         tooltip: context.l10n.previousMatch,
         onPressed: widget.matches == 0 ? null : widget.onPrevious,
@@ -735,7 +747,7 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
               : null,
         ),
       ),
-      _buildCompactActionButton(
+      buildCompactActionButton(
         key: const Key('terminal-search-next'),
         tooltip: context.l10n.nextMatch,
         onPressed: widget.matches == 0 ? null : widget.onNext,
@@ -754,7 +766,7 @@ class _TerminalSearchBarState extends State<_TerminalSearchBar> {
   }
 
   Widget _buildSearchCloseButton(BoxConstraints constraints) {
-    return _buildCompactActionButton(
+    return buildCompactActionButton(
       key: const Key('terminal-search-close'),
       tooltip: context.l10n.closeSearch,
       onPressed: widget.onClose,
