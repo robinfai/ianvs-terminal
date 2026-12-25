@@ -332,7 +332,7 @@ extension _ShellScreenStateTerminalLayout on _ShellScreenState {
                 mobileControls: mobileControls,
               ),
             ),
-            _PaneDividerHandle(
+            PaneDividerHandle(
               key: Key(
                 'shell-pane-divider-${first.firstLeafId}-${second.firstLeafId}',
               ),
@@ -341,8 +341,8 @@ extension _ShellScreenStateTerminalLayout on _ShellScreenState {
               terminalBackground: terminalBackground,
               palette: palette,
               ratio: node.ratio,
-              increasedRatio: ratioForDelta(_PaneDividerHandle.keyboardStep),
-              decreasedRatio: ratioForDelta(-_PaneDividerHandle.keyboardStep),
+              increasedRatio: ratioForDelta(PaneDividerHandle.keyboardStep),
+              decreasedRatio: ratioForDelta(-PaneDividerHandle.keyboardStep),
               onDragUpdate: (primaryDelta) {
                 final constrainedRatio = ratioForDelta(primaryDelta);
                 if ((constrainedRatio - node.ratio).abs() < 0.0001) {

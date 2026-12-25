@@ -333,6 +333,16 @@ export 'shell_screen_feature.dart';
 
         final graph = scanner.scan();
         expect(graph.files, contains(shellScreen.resolveSymbolicLinksSync()));
+
+        final shellSource = shellScreen.readAsStringSync();
+        expect(
+          shellSource,
+          isNot(contains("part 'shell_screen_recording_library.dart';")),
+        );
+        expect(
+          shellSource,
+          isNot(contains("part 'shell_screen_command_menu.dart';")),
+        );
       },
     );
   });
@@ -445,6 +455,9 @@ Iterable<File> _allowedShellExternalDependencies(Directory libDirectory) {
     'features/profiles/profile_editor.dart',
     'features/profiles/profile_models.dart',
     'features/profiles/profiles_sheet.dart',
+    'features/recording/recording_duration_formatter.dart',
+    'features/recording/recording_library_controller.dart',
+    'features/recording/recording_library_view.dart',
     'features/recording/sampled_recording_library.dart',
     'features/recording/sampled_recording_player.dart',
     'features/recording/sampled_recording_search_dialog.dart',

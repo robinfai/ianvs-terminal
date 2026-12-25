@@ -75,7 +75,7 @@ extension _ShellScreenStateCommandActions on _ShellScreenState {
           activeSessionIdBeforeOpen,
         );
     Widget commandMenu() {
-      return _ShellCommandMenu(
+      return ShellCommandMenu(
         launcherShortcutLabel: _launcherShortcutLabel(),
         newTabShortcutLabel: _newTabShortcutLabel(),
         searchShortcutLabel: _searchShortcutLabel(),

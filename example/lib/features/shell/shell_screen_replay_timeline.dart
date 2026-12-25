@@ -581,8 +581,8 @@ class _ReplaySemanticTimeline extends StatelessWidget {
       explicitChildNodes: true,
       label: context.l10n.replayTimelineSemantics(
         contextLabel,
-        _formatRecordingDuration(visiblePosition),
-        _formatRecordingDuration(visibleDuration),
+        formatRecordingDuration(visiblePosition),
+        formatRecordingDuration(visibleDuration),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -610,8 +610,8 @@ class _ReplaySemanticTimeline extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${_formatRecordingDuration(visiblePosition)} / '
-                  '${_formatRecordingDuration(visibleDuration)}',
+                  '${formatRecordingDuration(visiblePosition)} / '
+                  '${formatRecordingDuration(visibleDuration)}',
                   key: const Key('replay-timeline-time'),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: palette.textMuted,
@@ -899,7 +899,7 @@ class _ReplaySegmentLane extends StatelessWidget {
           button: onSeek != null,
           label: context.l10n.jumpToReplaySegment(
             segmentLabel,
-            _formatRecordingDuration(segment.start),
+            formatRecordingDuration(segment.start),
           ),
           child: Material(
             color: Colors.transparent,
@@ -962,9 +962,9 @@ class _ReplaySegmentLane extends StatelessWidget {
                                   [
                                     if (segment.remoteActivity)
                                       context.l10n.remoteActivity,
-                                    '${_formatRecordingDuration(segment.start)}'
+                                    '${formatRecordingDuration(segment.start)}'
                                         ' – '
-                                        '${_formatRecordingDuration(segment.end)}',
+                                        '${formatRecordingDuration(segment.end)}',
                                   ].join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

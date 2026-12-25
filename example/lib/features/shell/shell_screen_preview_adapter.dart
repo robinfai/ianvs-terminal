@@ -66,7 +66,7 @@ class ShellDividerComponentPreview extends StatelessWidget {
   final double? decreasedRatio;
 
   @override
-  Widget build(BuildContext context) => _PaneDividerHandle(
+  Widget build(BuildContext context) => PaneDividerHandle(
     direction: direction,
     thickness: 10,
     terminalBackground: context.appTheme.panel,

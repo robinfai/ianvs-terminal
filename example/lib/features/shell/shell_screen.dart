@@ -49,6 +49,9 @@ import '../profiles/profile_editor.dart';
 import '../profiles/profile_models.dart';
 import '../profiles/profiles_sheet.dart';
 import '../recording/mobile_replay_player.dart';
+import '../recording/recording_duration_formatter.dart';
+import '../recording/recording_library_controller.dart';
+import '../recording/recording_library_view.dart';
 import '../recording/recording_retention_dialog.dart';
 import '../recording/replay_viewport_layout.dart';
 import '../recording/sampled_recording_library.dart';
@@ -93,6 +96,8 @@ import 'terminal_file_actions.dart';
 import 'widgets/desktop_session_status.dart';
 import 'widgets/mobile_disconnected_session_notice.dart';
 import 'widgets/mobile_session_list.dart';
+import 'widgets/pane_divider_handle.dart';
+import 'widgets/shell_command_menu.dart';
 import 'window_bridge.dart';
 
 part 'shell_screen_chrome.dart';
@@ -102,13 +107,11 @@ part 'shell_screen_chrome_approval.dart';
 part 'shell_screen_ai.dart';
 part 'shell_screen_ai_observer.dart';
 part 'shell_screen_chrome_empty_states.dart';
-part 'shell_screen_command_menu.dart';
 part 'shell_screen_instant_replay.dart';
 part 'shell_screen_mobile_input.dart';
 part 'shell_screen_mobile_navigation.dart';
 part 'shell_screen_models.dart';
 part 'shell_screen_preview_adapter.dart';
-part 'shell_screen_recording_library.dart';
 part 'shell_screen_replay_timeline.dart';
 part 'shell_screen_search.dart';
 part 'shell_screen_sftp.dart';
@@ -396,10 +399,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
 
   _InstantReplayLayoutSession? _instantReplayLayoutSession;
   List<_TerminalAnnotation> _annotations = const [];
-  bool _recordingLibraryLoading = false;
+  late final RecordingLibraryController _recordingLibraryController;
   bool _recordingSelectionLoading = false;
-  String? _recordingLibraryError;
-  List<SampledRecordingEntry> _recordingEntries = const [];
+  String? _recordingActionError;
   final Set<String> _recordingMutationPaths = {};
   bool _recordingShelfOpen = false;
   bool _mobileConnectionsOpen = false;
@@ -409,7 +411,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   int _recordingOpenGeneration = 0;
   int _recordingPlaybackGeneration = 0;
   FocusNode? _recordingReturnFocus;
-  bool _recordingLibraryReloadRequested = false;
   SampledRecordingEntry? _selectedRecordingEntry;
   terminal.SampledRecordingFile? _selectedRecording;
   Duration _selectedRecordingInitialPosition = Duration.zero;
@@ -436,6 +437,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     super.initState();
     _modeAiSettings = ref.read(aiSettingsProvider);
     _modeAiSettings.addListener(_handleLlmConfigurationChanged);
+    _recordingLibraryController = RecordingLibraryController(
+      library: () => ref.read(sampledRecordingLibraryProvider),
+    );
     final runtime = ref.read(referenceDemoModeProvider)
         ? null
         : ref.read(terminalRuntimeControllerProvider);
@@ -506,6 +510,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     }
     _modeAiSettings.removeListener(_handleLlmConfigurationChanged);
     _recordingOpenCancellation?.cancel();
+    _recordingLibraryController.dispose();
     _releaseSelectedRecording();
     WindowBridge.setNativeMenuHandlers();
     _appLifecycleListener.dispose();
@@ -1520,7 +1525,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                           ),
                         ),
                         Expanded(
-                          child: _RecordingLibraryLayout(
+                          child: RecordingLibraryLayout(
                             palette: palette,
                             shelfOpen: _recordingShelfOpen,
                             onClose: _closeRecordingLibrary,
