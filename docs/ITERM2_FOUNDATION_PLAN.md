@@ -114,7 +114,7 @@ Ianvs 的同目录动作目前根据 shell hostname 判远端；SFTP 则应始�
 
 Ianvs 已有多层隔离，不能按“只有 UI 只读”评估：专用 replay backend 忽略历史 userInput/shellSemantic；回放窗口创建独立 runtime，输入控制器固定 readOnly；native 的 `spawn_replay` 不创建子进程，`replay_output` 调用 `ingest_pty_output(bytes, false)`，禁止发布宿主 callback 和写回协议响应。现有 `replay_fixture_frame` 以不存在的程序创建 replay，断言 OSC 52、OpenURL 不产生事件，手工写入返回 ReadOnlyReplaySession。分析阶段仅核对源码和断言；实施阶段完整门禁中的 native 会话测试已运行并通过该用例。
 
-应保留这些既有保护，复用原测试覆盖新增协议，而不是重新设计一套回放隔离。剩余审查集中在导入数据到 sessionConfig 的字段来源，以及自动化/配置新增字段能否越过上述边界；现有断言不能自动证明所有未来字段均安全。此项是预防性验证任务，不是已确认漏洞。详见 [native replay 与事件门禁](../native/core/src/session.rs)、[回放窗口](../example/lib/features/shell/shell_screen_recording_library.dart)、[native 回放测试](../native/core/tests/session_test.rs)。
+应保留这些既有保护，复用原测试覆盖新增协议，而不是重新设计一套回放隔离。剩余审查集中在导入数据到 sessionConfig 的字段来源，以及自动化/配置新增字段能否越过上述边界；现有断言不能自动证明所有未来字段均安全。此项是预防性验证任务，不是已确认漏洞。详见 [native replay 与事件门禁](../native/core/src/session.rs)、[回放窗口](../example/lib/features/recording/recording_library_view.dart)、[native 回放测试](../native/core/tests/session_test.rs)。
 
 ## 只改现有入口的执行顺序
 
@@ -144,10 +144,10 @@ Ianvs 已有多层隔离，不能按“只有 UI 只读”评估：专用 replay
 
 ## 代码与测试入口
 
-- [动作注册表](../example/lib/features/shell/shell_action_registry.dart)、[命令菜单](../example/lib/features/shell/shell_screen_command_menu.dart)、[动作处理与目录操作](../example/lib/features/shell/shell_screen_state_command_actions.dart)。
+- [动作注册表](../example/lib/features/shell/shell_action_registry.dart)、[命令菜单](../example/lib/features/shell/widgets/shell_command_menu.dart)、[动作处理与目录操作](../example/lib/features/shell/shell_screen_state_command_actions.dart)。
 - [会话/分屏/启动目录](../example/lib/features/sessions/session_controller.dart)、[布局序列化](../example/lib/features/layout/local_session_layout_codec.dart)、[Profile 模型](../example/lib/features/profiles/profile_models.dart)。
 - [剪贴板目标检查](../example/lib/features/shell/shell_screen_state_clipboard.dart)、[输入控制](../packages/ianvs_terminal/lib/src/terminal/terminal_input_controller.dart)、[Viewport/IME](../packages/ianvs_terminal/lib/src/terminal/terminal_viewport.dart)。
-- [搜索状态](../example/lib/features/shell/shell_screen_state_search_completion.dart)、[搜索视图](../example/lib/features/shell/shell_screen_search.dart)、[Shell 能力合同](protocols/shell_integration_capabilities.md)。
+- [搜索状态](../example/lib/features/shell/shell_screen_state_search_completion.dart)、[搜索视图](../example/lib/features/shell/widgets/terminal_search_bar.dart)、[Shell 能力合同](protocols/shell_integration_capabilities.md)。
 - [回放 backend](../packages/ianvs_terminal/lib/src/recording/terminal_replay_backend.dart)。
 - 既有验证入口：[键盘测试](../packages/ianvs_terminal/test/terminal_viewport_keyboard_test.dart)、[粘贴决策测试](../example/test/policies/local_terminal_paste_decision_test.dart)、[关闭保护测试](../example/test/shell/shell_close_protection_test.dart)、[测试说明](TESTING.md)。
 

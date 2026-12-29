@@ -1,7 +1,12 @@
-part of 'shell_screen.dart';
+import 'package:flutter/material.dart';
 
-class _SshOnlyShellEmptyState extends StatelessWidget {
-  const _SshOnlyShellEmptyState({
+import '../../../ui/app_ui.dart';
+import '../../profiles/profile_models.dart';
+import '../../sessions/session_state.dart';
+import 'mobile_session_list.dart';
+
+class SshOnlyShellEmptyState extends StatelessWidget {
+  const SshOnlyShellEmptyState({
     super.key,
     required this.palette,
     required this.profiles,
@@ -358,35 +363,4 @@ class _SshOnlyShellEmptyState extends StatelessWidget {
       ),
     );
   }
-}
-
-extension _ShellSshConnectionsHome on _ShellScreenState {
-  Widget _buildSshConnectionsHome(
-    SessionController sessionController,
-    AppThemeTokens palette, {
-    required bool mobileNavigation,
-  }) => Consumer(
-    builder: (context, ref, _) {
-      final state = ref.watch(sessionControllerProvider);
-      return _SshOnlyShellEmptyState(
-        key: const Key('shell-empty-state'),
-        palette: palette,
-        profiles: state.profiles,
-        sessions: mobileNavigation ? state.tabs : const [],
-        activeSessionId: state.activeSessionId,
-        liveReconnections: _liveMobileReconnections(state),
-        protectedSessionIds: _protectedMobileSessionIds(state),
-        onReconnectSession: (id) => unawaited(_reconnectMobileSession(id)),
-        onCloseSession: (id) => unawaited(_closeMobileSession(id)),
-        onClearDisconnected: () =>
-            unawaited(_clearDisconnectedMobileSessions()),
-        onResumeSession: (id) => _activateSession(sessionController, id),
-        onManageProfiles: () =>
-            _openProfilesSheet(sessionController, _sessionState),
-        onOpenProfile: (profile) => _createSession(sessionController, profile),
-        onCreateProfile: () =>
-            unawaited(_openSshProfileCreator(sessionController, _sessionState)),
-      );
-    },
-  );
 }

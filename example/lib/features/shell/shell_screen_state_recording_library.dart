@@ -5,36 +5,52 @@ extension _ShellScreenRecordingLibraryState on _ShellScreenState {
     required AppThemeTokens palette,
     required SessionController sessionController,
     required String? activeSessionId,
-  }) => _SavedRecordingsShelf(
-    palette: palette,
-    entries: _recordingEntries,
-    mutationPaths: _recordingMutationPaths,
-    selectedPath: _selectedRecordingEntry?.path,
-    loading: _recordingLibraryLoading,
-    selectionLoading: _recordingSelectionLoading,
-    error: _recordingLibraryError,
-    onRefresh: () => unawaited(_loadRecordingLibrary()),
-    onOpenFile: () => unawaited(_openRecordingFromPicker()),
-    onSearch: () => unawaited(_searchSavedRecordings()),
-    onRetention: () => unawaited(_editRecordingRetention()),
-    onKeep: (entry) => unawaited(_setRecordingKeep(entry)),
-    onDelete: (entry) => unawaited(_deleteSavedRecording(entry)),
-    onRecent: activeSessionId == null
-        ? null
-        : () => unawaited(_openInstantReplay(_sessionState)),
-    onToggleRecording:
-        activeSessionId == null ||
-            _sessionState.recordingBusySessionIds.contains(activeSessionId)
-        ? null
-        : () => unawaited(
-            _toggleActiveSessionRecording(sessionController, activeSessionId),
-          ),
-    recording: _sessionState.recordingSessionIds.contains(activeSessionId),
-    pendingSave: _sessionState.recordingPendingSaveSessionIds.contains(
-      activeSessionId,
-    ),
-    onSelect: (entry) => unawaited(_selectRecording(entry)),
-    onClose: _closeRecordingLibrary,
+  }) => ListenableBuilder(
+    listenable: _recordingLibraryController,
+    builder: (context, _) {
+      final state = _recordingLibraryController.state;
+      final error =
+          _recordingActionError ??
+          (state.loadError == null
+              ? null
+              : context.l10n.couldNotLoadRecordings(
+                  state.loadError.toString(),
+                ));
+      return SavedRecordingsShelf(
+        palette: palette,
+        entries: state.entries,
+        mutationPaths: _recordingMutationPaths,
+        selectedPath: _selectedRecordingEntry?.path,
+        loading: state.loading,
+        selectionLoading: _recordingSelectionLoading,
+        error: error,
+        onRefresh: () => unawaited(_loadRecordingLibrary()),
+        onOpenFile: () => unawaited(_openRecordingFromPicker()),
+        onSearch: () => unawaited(_searchSavedRecordings()),
+        onRetention: () => unawaited(_editRecordingRetention()),
+        onKeep: (entry) => unawaited(_setRecordingKeep(entry)),
+        onDelete: (entry) => unawaited(_deleteSavedRecording(entry)),
+        onRecent: activeSessionId == null
+            ? null
+            : () => unawaited(_openInstantReplay(_sessionState)),
+        onToggleRecording:
+            activeSessionId == null ||
+                _sessionState.recordingBusySessionIds.contains(activeSessionId)
+            ? null
+            : () => unawaited(
+                _toggleActiveSessionRecording(
+                  sessionController,
+                  activeSessionId,
+                ),
+              ),
+        recording: _sessionState.recordingSessionIds.contains(activeSessionId),
+        pendingSave: _sessionState.recordingPendingSaveSessionIds.contains(
+          activeSessionId,
+        ),
+        onSelect: (entry) => unawaited(_selectRecording(entry)),
+        onClose: _closeRecordingLibrary,
+      );
+    },
   );
 
   Future<void> _openRecordingLibrary({FocusNode? returnFocus}) async {
@@ -61,10 +77,11 @@ extension _ShellScreenRecordingLibraryState on _ShellScreenState {
   int _beginRecordingOpen() {
     _recordingOpenCancellation?.cancel();
     _recordingOpenCancellation = terminal.RecordingFileCancellation();
+    _recordingLibraryController.clearLoadError();
     _mutateState(() {
       _recordingOpenGeneration++;
       _recordingSelectionLoading = true;
-      _recordingLibraryError = null;
+      _recordingActionError = null;
     });
     return _recordingOpenGeneration;
   }
@@ -203,7 +220,7 @@ extension _ShellScreenRecordingLibraryState on _ShellScreenState {
         'Recording format: ${error.code.name}, line ${error.lineNumber}',
       );
     }
-    _mutateState(() => _recordingLibraryError = message);
+    _mutateState(() => _recordingActionError = message);
   }
 
   void _showSelectedRecording(
@@ -226,41 +243,11 @@ extension _ShellScreenRecordingLibraryState on _ShellScreenState {
 
   Future<void> _loadRecordingLibrary() async {
     if (!mounted) return;
-    if (_recordingLibraryLoading) {
-      _recordingLibraryReloadRequested = true;
-      return;
+    if (!_recordingLibraryController.state.loading &&
+        _recordingActionError != null) {
+      _mutateState(() => _recordingActionError = null);
     }
-    _mutateState(() {
-      _recordingLibraryLoading = true;
-      _recordingLibraryError = null;
-    });
-    try {
-      final entries = await ref
-          .read(sampledRecordingLibraryProvider)
-          .listRecordings();
-      if (!mounted) {
-        return;
-      }
-      _mutateState(() => _recordingEntries = entries);
-    } on Object catch (error) {
-      if (mounted) {
-        _mutateState(() {
-          _recordingLibraryError = context.l10n.couldNotLoadRecordings(
-            error.toString(),
-          );
-        });
-      }
-    } finally {
-      if (mounted) {
-        _mutateState(() {
-          _recordingLibraryLoading = false;
-        });
-        if (_recordingLibraryReloadRequested) {
-          _recordingLibraryReloadRequested = false;
-          unawaited(_loadRecordingLibrary());
-        }
-      }
-    }
+    await _recordingLibraryController.load();
   }
 
   Future<void> _searchSavedRecordings() async {
@@ -341,7 +328,7 @@ extension _ShellScreenRecordingLibraryState on _ShellScreenState {
     } on Object catch (error) {
       if (mounted) {
         final message = context.l10n.recordingManageError('$error');
-        _mutateState(() => _recordingLibraryError = message);
+        _mutateState(() => _recordingActionError = message);
         _showShellSnackBar(message);
       }
     } finally {

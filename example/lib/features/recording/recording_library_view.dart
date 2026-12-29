@@ -1,7 +1,15 @@
-part of 'shell_screen.dart';
+import 'dart:math' as math;
 
-class _RecordingLibraryLayout extends StatelessWidget {
-  const _RecordingLibraryLayout({
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../ui/app_ui.dart';
+import 'recording_duration_formatter.dart';
+import 'sampled_recording_library.dart';
+
+class RecordingLibraryLayout extends StatelessWidget {
+  const RecordingLibraryLayout({
+    super.key,
     required this.palette,
     required this.shelfOpen,
     required this.layout,
@@ -71,8 +79,9 @@ class _RecordingLibraryLayout extends StatelessWidget {
 
 /// A small entry point into existing replay capabilities. Recordings stay in
 /// the local library; opening this surface does not start recording a session.
-class _SavedRecordingsShelf extends StatelessWidget {
-  const _SavedRecordingsShelf({
+class SavedRecordingsShelf extends StatelessWidget {
+  const SavedRecordingsShelf({
+    super.key,
     required this.palette,
     required this.entries,
     required this.mutationPaths,
@@ -385,7 +394,7 @@ class _SavedRecordingsShelf extends StatelessWidget {
     final date = entry.createdAtUtc.toLocal();
     final material = MaterialLocalizations.of(context);
     final details = entry.isReadable
-        ? '${material.formatCompactDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))} · ${_formatRecordingDuration(entry.duration)}'
+        ? '${material.formatCompactDate(date)} · ${material.formatTimeOfDay(TimeOfDay.fromDateTime(date))} · ${formatRecordingDuration(entry.duration)}'
         : context.l10n.replayRecordingUnavailable;
     final enabled =
         entry.isReadable &&
@@ -450,17 +459,4 @@ class _SavedRecordingsShelf extends StatelessWidget {
       onTap: enabled ? () => onSelect(entry) : null,
     );
   }
-}
-
-String _twoDigits(int value) => value.toString().padLeft(2, '0');
-
-String _formatRecordingDuration(Duration value) {
-  final totalSeconds = math.max(0, value.inSeconds);
-  final hours = totalSeconds ~/ 3600;
-  final minutes = (totalSeconds % 3600) ~/ 60;
-  final seconds = totalSeconds % 60;
-  if (hours > 0) {
-    return '$hours:${_twoDigits(minutes)}:${_twoDigits(seconds)}';
-  }
-  return '${_twoDigits(minutes)}:${_twoDigits(seconds)}';
 }

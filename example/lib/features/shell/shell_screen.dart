@@ -49,6 +49,8 @@ import '../profiles/profile_editor.dart';
 import '../profiles/profile_models.dart';
 import '../profiles/profiles_sheet.dart';
 import '../recording/mobile_replay_player.dart';
+import '../recording/recording_library_controller.dart';
+import '../recording/recording_library_view.dart';
 import '../recording/recording_retention_dialog.dart';
 import '../recording/replay_viewport_layout.dart';
 import '../recording/sampled_recording_library.dart';
@@ -72,50 +74,54 @@ import '../terminal/terminal_viewport.dart';
 import '../terminal/terminal_viewport_colors.dart';
 import '../terminal_composer/command_blocks_pane.dart';
 import '../terminal_composer/composer_pane.dart';
-import '../terminal_composer/terminal_mode.dart';
 import '../terminal_composer/terminal_mode_indicator.dart';
 import '../visual/local_terminal_diagnostics_exporter.dart';
 import '../visual/local_terminal_scrollback_exporter.dart';
 import '../visual/local_terminal_visual_models.dart';
 import 'defaults_appearance_dialog.dart';
+import 'instant_replay_driver.dart';
 import 'instant_replay_store.dart';
 import 'ios_terminal_input_bar.dart';
 import 'local_terminal_shell_ui_wiring_exports.dart';
+import 'mobile_shell_menu_actions.dart';
 import 'osc72_drag_drop_controller.dart';
 import 'paste_history_repository.dart';
 import 'reference_demo.dart';
-import 'session_sidebar_model.dart';
 import 'shell_acceptance.dart';
 import 'shell_action_registry.dart';
 import 'shell_action_runtime_bindings.dart';
 import 'shell_shortcut_bridge.dart';
 import 'terminal_file_actions.dart';
+import 'terminal_search_scope.dart';
 import 'widgets/desktop_session_status.dart';
+import 'widgets/instant_replay_controls.dart';
 import 'widgets/mobile_disconnected_session_notice.dart';
 import 'widgets/mobile_session_list.dart';
+import 'widgets/mobile_shell_navigation.dart';
+import 'widgets/pane_divider_handle.dart';
+import 'widgets/replay_timeline.dart';
+import 'widgets/session_sidebar.dart';
+import 'widgets/shell_action_buttons.dart';
+import 'widgets/shell_approval.dart';
+import 'widgets/shell_command_menu.dart';
+import 'widgets/shell_empty_states.dart';
+import 'widgets/shell_status_banners.dart';
+import 'widgets/shell_window_title_bar.dart';
+import 'widgets/ssh_shell_empty_state.dart';
+import 'widgets/terminal_overlay_indicators.dart';
+import 'widgets/terminal_search_bar.dart';
 import 'window_bridge.dart';
 
 part 'shell_screen_chrome.dart';
 part 'shell_screen_close_protection.dart';
 part 'shell_screen_chrome_bar.dart';
-part 'shell_screen_chrome_approval.dart';
 part 'shell_screen_ai.dart';
 part 'shell_screen_ai_observer.dart';
-part 'shell_screen_chrome_empty_states.dart';
-part 'shell_screen_command_menu.dart';
 part 'shell_screen_instant_replay.dart';
 part 'shell_screen_mobile_input.dart';
-part 'shell_screen_mobile_navigation.dart';
 part 'shell_screen_models.dart';
 part 'shell_screen_preview_adapter.dart';
-part 'shell_screen_recording_library.dart';
-part 'shell_screen_replay_timeline.dart';
-part 'shell_screen_search.dart';
 part 'shell_screen_sftp.dart';
-part 'shell_screen_shared_buttons.dart';
-part 'shell_screen_sheets.dart';
-part 'shell_screen_sidebar.dart';
-part 'shell_screen_ssh_empty_state.dart';
 part 'shell_screen_state_clipboard.dart';
 part 'shell_screen_state_command_actions.dart';
 part 'shell_screen_state_events.dart';
@@ -130,7 +136,6 @@ part 'shell_screen_state_sessions.dart';
 part 'shell_screen_state_shortcuts_status.dart';
 part 'shell_screen_state_terminal_layout.dart';
 part 'shell_screen_state_triggers.dart';
-part 'shell_screen_window_title_bar.dart';
 
 typedef ShellFileDownloadWriter =
     Future<void> Function(String path, List<int> bytes);
@@ -387,7 +392,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   int _searchFocusRequestSerial = 0;
   terminal.TerminalSearchMode _searchMode =
       terminal.TerminalSearchMode.smartCaseSubstring;
-  _TerminalSearchScope _searchScope = _TerminalSearchScope.activePane;
+  TerminalSearchScope _searchScope = TerminalSearchScope.activePane;
   String? _lastSearchScopeSessionSignature;
   terminal.TerminalLinkTarget? _hoveredTerminalLink;
   String? _hoveredTerminalLinkSessionId;
@@ -396,10 +401,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
 
   _InstantReplayLayoutSession? _instantReplayLayoutSession;
   List<_TerminalAnnotation> _annotations = const [];
-  bool _recordingLibraryLoading = false;
+  late final RecordingLibraryController _recordingLibraryController;
   bool _recordingSelectionLoading = false;
-  String? _recordingLibraryError;
-  List<SampledRecordingEntry> _recordingEntries = const [];
+  String? _recordingActionError;
   final Set<String> _recordingMutationPaths = {};
   bool _recordingShelfOpen = false;
   bool _mobileConnectionsOpen = false;
@@ -409,7 +413,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   int _recordingOpenGeneration = 0;
   int _recordingPlaybackGeneration = 0;
   FocusNode? _recordingReturnFocus;
-  bool _recordingLibraryReloadRequested = false;
   SampledRecordingEntry? _selectedRecordingEntry;
   terminal.SampledRecordingFile? _selectedRecording;
   Duration _selectedRecordingInitialPosition = Duration.zero;
@@ -436,6 +439,9 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     super.initState();
     _modeAiSettings = ref.read(aiSettingsProvider);
     _modeAiSettings.addListener(_handleLlmConfigurationChanged);
+    _recordingLibraryController = RecordingLibraryController(
+      library: () => ref.read(sampledRecordingLibraryProvider),
+    );
     final runtime = ref.read(referenceDemoModeProvider)
         ? null
         : ref.read(terminalRuntimeControllerProvider);
@@ -506,6 +512,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     }
     _modeAiSettings.removeListener(_handleLlmConfigurationChanged);
     _recordingOpenCancellation?.cancel();
+    _recordingLibraryController.dispose();
     _releaseSelectedRecording();
     WindowBridge.setNativeMenuHandlers();
     _appLifecycleListener.dispose();
@@ -1290,7 +1297,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
             instantReplaySession == null && _selectedRecording == null,
         body: ColoredBox(
           color: palette.canvas,
-          child: _SessionSidebarLayout(
+          child: SessionSidebarLayout(
             visible: _sessionSidebarOpen && !mobileNavigation,
             builder: (context, sidebarWidth) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1358,7 +1365,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                         _openCommandMenu(sessionController, _sessionState),
                   )
                 else if (!mobileDetail)
-                  _MobileShellHeader(
+                  MobileShellHeader(
                     aiAction: mobileHome || activeSessionId == null
                         ? null
                         : _aiChromeAction(activeSessionId),
@@ -1397,7 +1404,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                           )?.terminalMode,
                   ),
                 if (_sessionState.configurationWarnings.isNotEmpty)
-                  _ShellConfigurationWarningsBanner(
+                  ShellConfigurationWarningsBanner(
                     palette: palette,
                     warnings: _sessionState.configurationWarnings,
                     onReviewProfiles: () => _openProfilesSheet(
@@ -1408,7 +1415,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                   ),
                 if (dataApiStartupWarning != null &&
                     !_dataApiStartupWarningDismissed)
-                  _DataApiStartupWarningBanner(
+                  DataApiStartupWarningBanner(
                     message:
                         dataApiStartupWarning.kind ==
                             DataApiStartupWarningKind.remoteCleanupPending
@@ -1424,7 +1431,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                 if (_sessionState.isReady &&
                     _sessionState.lastError != null &&
                     !hideSessionErrorForReplay)
-                  _ShellRuntimeErrorBanner(
+                  ShellRuntimeErrorBanner(
                     palette: palette,
                     message: _sessionState.lastError!,
                     summary:
@@ -1446,7 +1453,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                     _sessionState.lastError == null &&
                     _runtimeErrorNotice != null &&
                     !showingLocalReplay)
-                  _ShellRuntimeErrorBanner(
+                  ShellRuntimeErrorBanner(
                     palette: palette,
                     message: _runtimeErrorNoticeMessage(
                       _runtimeErrorNotice!.error,
@@ -1457,9 +1464,19 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                     onDismiss: _dismissRuntimeErrorNotice,
                   ),
                 if (zmodemTransfer != null)
-                  _ShellZmodemTransferBanner(
+                  ShellZmodemTransferBanner(
                     palette: palette,
-                    transfer: zmodemTransfer,
+                    transferId: zmodemTransfer.transferId,
+                    title: zmodemTransfer.title,
+                    detail: zmodemTransfer.detail,
+                    progress: zmodemTransfer.progress,
+                    receiving:
+                        zmodemTransfer.direction ==
+                        terminal.TerminalZmodemDirection.receive,
+                    cancelling: zmodemTransfer.cancelling,
+                    announcePhase:
+                        zmodemTransfer.event.kind !=
+                        terminal.TerminalZmodemEventKind.progress,
                     onCancel: zmodemTransfer.cancelling
                         ? null
                         : () => _cancelZmodemTransfer(zmodemTransfer),
@@ -1468,7 +1485,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                         : null,
                   ),
                 if (zmodemRecovery != null)
-                  _ShellZmodemRecoveryBanner(
+                  ShellZmodemRecoveryBanner(
                     palette: palette,
                     filename:
                         zmodemRecovery.recoverablePartialName ??
@@ -1488,7 +1505,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                           offstage: !_sessionSidebarOpen || mobileNavigation,
                           child: SizedBox(
                             width: sidebarWidth,
-                            child: _SessionSidebar(
+                            child: SessionSidebar(
                               visible: _sessionSidebarOpen && !mobileNavigation,
                               activeSessionId: activeSessionId,
                               onActivate: (id) =>
@@ -1520,7 +1537,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                           ),
                         ),
                         Expanded(
-                          child: _RecordingLibraryLayout(
+                          child: RecordingLibraryLayout(
                             palette: palette,
                             shelfOpen: _recordingShelfOpen,
                             onClose: _closeRecordingLibrary,
@@ -1570,7 +1587,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                                       onExit: _closeInstantReplayLayout,
                                     )
                                   : !_sessionState.isReady
-                                  ? _ShellStartupSurface(
+                                  ? ShellStartupSurface(
                                       key: const Key('shell-startup-state'),
                                       palette: palette,
                                       errorMessage: _sessionState.lastError,
@@ -1604,7 +1621,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                                     )
                                   : activeSessionId != null &&
                                         displayedSessionId == null
-                                  ? _ShellSessionLoadingSurface(
+                                  ? ShellSessionLoadingSurface(
                                       key: Key(
                                         'shell-session-loading-$activeSessionId',
                                       ),
@@ -1623,7 +1640,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
                                             palette,
                                             mobileNavigation: mobileNavigation,
                                           )
-                                        : _ShellEmptyState(
+                                        : ShellEmptyState(
                                             key: const Key('shell-empty-state'),
                                             palette: palette,
                                             title: _emptyStateTitle,

@@ -136,7 +136,7 @@ extension _ShellScreenStateSearchCompletion on _ShellScreenState {
     }
     final activeTab = _tabForSession(sessionState, activeSessionId);
     return switch (_searchScope) {
-      _TerminalSearchScope.activePane => [
+      TerminalSearchScope.activePane => [
         _SearchableSession(
           sessionId: activeSessionId,
           title:
@@ -145,12 +145,12 @@ extension _ShellScreenStateSearchCompletion on _ShellScreenState {
               context.l10n.activePane,
         ),
       ],
-      _TerminalSearchScope.currentTab => [
+      TerminalSearchScope.currentTab => [
         if (activeTab != null)
           for (final pane in activeTab.effectivePanes)
             _SearchableSession(sessionId: pane.sessionId, title: pane.title),
       ],
-      _TerminalSearchScope.allTabs => _searchableSessions(sessionState),
+      TerminalSearchScope.allTabs => _searchableSessions(sessionState),
     };
   }
 
@@ -399,7 +399,7 @@ extension _ShellScreenStateSearchCompletion on _ShellScreenState {
     }
   }
 
-  void _setSearchScope(_TerminalSearchScope value) {
+  void _setSearchScope(TerminalSearchScope value) {
     if (_searchScope == value) {
       return;
     }
@@ -689,6 +689,27 @@ extension _ShellScreenStateSearchCompletion on _ShellScreenState {
       }
     }
     return offsets.first;
+  }
+
+  Widget _buildTerminalSearchBar(AppThemeTokens palette) {
+    return TerminalSearchBar(
+      query: _searchQuery,
+      matches: _searchHits.length,
+      activeIndex: _activeSearchIndex,
+      searchScope: _searchScope,
+      searchMode: _searchMode,
+      errorText: _searchErrorText,
+      palette: palette,
+      focusNode: _searchFocusNode,
+      focusRequestSerial: _searchFocusRequestSerial,
+      onChanged: _searchScrollback,
+      onClear: _clearSearch,
+      onScopeChanged: _setSearchScope,
+      onModeChanged: _setSearchMode,
+      onPrevious: () => _moveSearchMatch(1),
+      onNext: () => _moveSearchMatch(-1),
+      onClose: _closeSearch,
+    );
   }
 }
 

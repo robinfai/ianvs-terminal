@@ -12,10 +12,33 @@ import '../support/sampled_recording_shell.dart';
 class _FailingLibrary extends SampledRecordingLibrary {
   _FailingLibrary({required super.files, required super.directoryResolver});
   bool fail = true;
+  bool failDelete = false;
+  Completer<void>? listBarrier;
+  Completer<void>? listFinished;
   @override
-  Future<List<SampledRecordingEntry>> listRecordings() => fail
-      ? Future.error(const FileSystemException('library unavailable'))
-      : super.listRecordings();
+  Future<List<SampledRecordingEntry>> listRecordings() async {
+    final barrier = listBarrier;
+    if (barrier != null) {
+      await barrier.future;
+    }
+    try {
+      return fail
+          ? await Future<List<SampledRecordingEntry>>.error(
+              const FileSystemException('library unavailable'),
+            )
+          : await super.listRecordings();
+    } finally {
+      final finished = listFinished;
+      if (finished != null && !finished.isCompleted) {
+        finished.complete();
+      }
+    }
+  }
+
+  @override
+  Future<void> deleteRecording(String path) => failDelete
+      ? Future.error(const FileSystemException('delete denied'))
+      : super.deleteRecording(path);
 }
 
 void main() {
@@ -173,6 +196,136 @@ void main() {
             .isNotEmpty,
       );
       expect(find.byKey(const Key('recording-library-error')), findsNothing);
+    },
+  );
+
+  sampledShellTest(
+    'action errors clear when starting a refresh that succeeds',
+    (tester) async {
+      late _FailingLibrary library;
+      final harness = await pumpSampledShell(
+        tester,
+        libraryBuilder: (files, directory) => library = _FailingLibrary(
+          files: files,
+          directoryResolver: () async => directory,
+        )..fail = false,
+      );
+      await openSampledShelf(tester);
+      final entry = find.byKey(
+        ValueKey('recording-entry-${harness.entry.path}'),
+      );
+      await pumpSampledUntil(tester, () => entry.evaluate().isNotEmpty);
+
+      library.failDelete = true;
+      final actions = find.byKey(
+        ValueKey('recording-actions-${harness.entry.path}'),
+      );
+      await tester.ensureVisible(actions);
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('recording-delete-confirm')));
+      await pumpSampledUntil(
+        tester,
+        () => find
+            .byKey(const Key('recording-library-error'))
+            .evaluate()
+            .isNotEmpty,
+      );
+
+      library.failDelete = false;
+      final refreshDone = Completer<void>();
+      library.listFinished = refreshDone;
+      await tester.tap(find.byKey(const Key('recording-library-refresh')));
+      await pumpSampledUntil(tester, () => refreshDone.isCompleted);
+      await pumpSampledUntil(
+        tester,
+        () => find
+            .descendant(
+              of: find.byKey(const Key('saved-recordings-shelf')),
+              matching: find.byType(LinearProgressIndicator),
+            )
+            .evaluate()
+            .isEmpty,
+      );
+      expect(find.byKey(const Key('recording-library-error')), findsNothing);
+      expect(entry, findsOneWidget);
+    },
+  );
+
+  sampledShellTest(
+    'an action error raised during an in-flight load survives load completion',
+    (tester) async {
+      late _FailingLibrary library;
+      final barrier = Completer<void>();
+      final harness = await pumpSampledShell(
+        tester,
+        libraryBuilder: (files, directory) => library = _FailingLibrary(
+          files: files,
+          directoryResolver: () async => directory,
+        )..fail = false,
+      );
+      await openSampledShelf(tester);
+      final entry = find.byKey(
+        ValueKey('recording-entry-${harness.entry.path}'),
+      );
+      await pumpSampledUntil(tester, () => entry.evaluate().isNotEmpty);
+
+      final refreshDone = Completer<void>();
+      library
+        ..listBarrier = barrier
+        ..listFinished = refreshDone
+        ..failDelete = true;
+      await tester.tap(find.byKey(const Key('recording-library-refresh')));
+      await tester.pump();
+
+      final actions = find.byKey(
+        ValueKey('recording-actions-${harness.entry.path}'),
+      );
+      await tester.ensureVisible(actions);
+      await tester.tap(actions);
+      await pumpSampledUntil(
+        tester,
+        () => find.text('Delete').evaluate().isNotEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.tap(find.text('Delete'));
+      await pumpSampledUntil(
+        tester,
+        () => find
+            .byKey(const Key('recording-delete-confirm'))
+            .evaluate()
+            .isNotEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.tap(find.byKey(const Key('recording-delete-confirm')));
+      await pumpSampledUntil(
+        tester,
+        () => find
+            .byKey(const Key('recording-library-error'))
+            .evaluate()
+            .isNotEmpty,
+      );
+
+      barrier.complete();
+      library.listBarrier = null;
+      await pumpSampledUntil(tester, () => refreshDone.isCompleted);
+      await pumpSampledUntil(
+        tester,
+        () => find
+            .descendant(
+              of: find.byKey(const Key('saved-recordings-shelf')),
+              matching: find.byType(LinearProgressIndicator),
+            )
+            .evaluate()
+            .isEmpty,
+      );
+
+      final errorText = tester
+          .widget<Text>(find.byKey(const Key('recording-library-error')))
+          .data;
+      expect(errorText, contains('delete denied'));
     },
   );
 

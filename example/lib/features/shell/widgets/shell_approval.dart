@@ -1,25 +1,13 @@
-part of 'shell_screen.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
-extension _ShellScreenApprovalNavigation on _ShellScreenState {
-  void _revealApproval(String sessionId) {
-    final ai = _aiSessions[sessionId];
-    if (!mounted ||
-        !_sessionExists(sessionId) ||
-        ai?.pending == null ||
-        ai?.phase != AiPhase.awaitingApproval) {
-      return;
-    }
-    _activateSession(
-      ref.read(sessionControllerProvider.notifier),
-      sessionId,
-      requestFocus: false,
-    );
-    _openAi(sessionId);
-  }
-}
+import '../../../ui/app_ui.dart';
+import '../../ai/terminal_ai_controller.dart';
+import '../../sessions/session_state.dart';
 
-class _ShellApprovalScope extends InheritedWidget {
-  const _ShellApprovalScope({
+class ShellApprovalScope extends InheritedWidget {
+  const ShellApprovalScope({
+    super.key,
     required this.controllers,
     required this.onReveal,
     required super.child,
@@ -28,8 +16,8 @@ class _ShellApprovalScope extends InheritedWidget {
   final Map<String, TerminalAiController> controllers;
   final ValueChanged<String> onReveal;
 
-  static _ShellApprovalScope? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_ShellApprovalScope>();
+  static ShellApprovalScope? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellApprovalScope>();
 
   List<TerminalPane> pending(Iterable<TerminalTab> tabs) => [
     if (defaultTargetPlatform != TargetPlatform.iOS &&
@@ -42,20 +30,20 @@ class _ShellApprovalScope extends InheritedWidget {
   ];
 
   @override
-  bool updateShouldNotify(_ShellApprovalScope oldWidget) => true;
+  bool updateShouldNotify(ShellApprovalScope oldWidget) => true;
 }
 
-String _approvalLabel(BuildContext context, int count) =>
+String shellApprovalLabel(BuildContext context, int count) =>
     Localizations.localeOf(context).languageCode == 'zh'
     ? '$count 个 AI 操作待确认'
     : '$count AI ${count == 1 ? 'action needs' : 'actions need'} review';
 
-class _ShellApprovalBadge extends StatelessWidget {
-  _ShellApprovalBadge({required TerminalTab tab})
+class ShellApprovalBadge extends StatelessWidget {
+  ShellApprovalBadge({super.key, required TerminalTab tab})
     : tabs = [tab],
       badgeKey = 'shell-tab-approval-${tab.sessionId}';
 
-  const _ShellApprovalBadge.sidebar({required this.tabs})
+  const ShellApprovalBadge.sidebar({super.key, required this.tabs})
     : badgeKey = 'shell-sidebar-approval';
 
   final Iterable<TerminalTab> tabs;
@@ -63,11 +51,11 @@ class _ShellApprovalBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = _ShellApprovalScope.of(context);
+    final scope = ShellApprovalScope.of(context);
     final pending = scope?.pending(tabs) ?? const <TerminalPane>[];
     if (pending.isEmpty) return const SizedBox.shrink();
     final label =
-        '${_approvalLabel(context, pending.length)}\n'
+        '${shellApprovalLabel(context, pending.length)}\n'
         '${pending.map((p) => '${p.title} · ${p.sessionId}').join('\n')}';
     return Tooltip(
       message: label,
