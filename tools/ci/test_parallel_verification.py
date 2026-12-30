@@ -43,10 +43,10 @@ class ParallelVerificationTests(unittest.TestCase):
                      "packages/ianvs_pty", "packages/ianvs_terminal",
                      "packages/ianvs_terminal_core/native/core", "backend",
                      "example/test/design", "example/test/new", "example/test/benchmarks",
-                     "example/lib/features/shell"):
+                     "example/lib/features/shell/widgets"):
             (root / path).mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "tools/verify_flutter_terminal.sh", root / "tools/verify_flutter_terminal.sh")
-        (root / "example/lib/features/shell/shell_screen_command_menu.dart").write_text(
+        (root / "example/lib/features/shell/widgets/shell_command_menu.dart").write_text(
             "title: context.l10n.defaultsAppearance\n")
         for path in ("design/view_test.dart", "new/new_test.dart", "designated_test.dart",
                      "benchmarks/cat_log_benchmark_test.dart", "benchmarks/other_test.dart"):

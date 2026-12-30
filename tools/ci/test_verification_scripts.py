@@ -19,7 +19,7 @@ class ScriptTests(unittest.TestCase):
                           "native/vendor/par-term-emu-core-rust", "native/vendor/zmodem2",
                           "packages/ianvs_pty", "packages/ianvs_terminal",
                           "packages/ianvs_terminal_core/native/core", "backend", "example/test",
-                          "example/lib/features/shell",
+                          "example/lib/features/shell/widgets",
                           "example/build/macos/Build/Products/Debug/Trail Development.app/Contents/Frameworks/Sparkle.framework"):
             (root / directory).mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "tools" / script, root / "tools" / script)
@@ -27,7 +27,7 @@ class ScriptTests(unittest.TestCase):
             path = root / "tools" / helper
             path.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
             path.chmod(0o755)
-        (root / "example/lib/features/shell/shell_screen_command_menu.dart").write_text(
+        (root / "example/lib/features/shell/widgets/shell_command_menu.dart").write_text(
             "title: context.l10n.defaultsAppearance\n", encoding="utf-8"
         )
         (root / "tools/ci").mkdir(exist_ok=True)
