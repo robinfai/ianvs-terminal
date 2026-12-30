@@ -10718,6 +10718,89 @@ void main() {
     },
   );
 
+  test(
+    'pausing trace collection preserves frame visibility and signatures',
+    () async {
+      final backend = _FakePtyBackend();
+      var collecting = true;
+      final events = <Map<String, Object?>>[];
+      final runtime = TerminalRuntimeController(
+        backend: backend,
+        copyToClipboard: (_) async {},
+        readClipboard: () async => '',
+        enableSessionPolling: false,
+        benchmarkEventSink: (event) {
+          if (collecting &&
+              event['layer'] == 'runtime' &&
+              event['schema_version'] ==
+                  'ianvs-terminal-graphics-diagnostic-v1') {
+            events.add(event);
+          }
+        },
+      );
+      addTearDown(runtime.dispose);
+      final id = runtime.createSession(
+        const TerminalSessionConfig(
+          launch: TerminalLaunchConfig(program: '/bin/sh'),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      events.clear();
+      final viewport = runtime.viewportFor(id);
+      Future<void> show(String text, {bool hidden = false}) async {
+        backend.setFrame(id, {
+          ..._singleRowSnapshot(text),
+          'modes': {'synchronized_output': hidden},
+          'graphics': [
+            if (!hidden)
+              {
+                'render_id': 101,
+                'placement_id': 101,
+                'asset_id': 7,
+                'asset_version': 3,
+                'protocol': 'kitty',
+                'row': 0,
+                'col': 2,
+                'width_px': 8,
+                'height_px': 4,
+                'width_cells': 4,
+                'height_cells': 2,
+              },
+          ],
+        });
+        runtime.refreshSession(id);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      await show('first');
+      expect(events.single['event'], 'frame_applied');
+      expect(events.single['pending_frames_before'], 1);
+      expect(events.single['pending_frames_after'], 0);
+      final signature = events.single['applied_graphics_signature'];
+      expect(signature, isNotEmpty);
+      expect(events.single['incoming_graphics_signature'], signature);
+      collecting = false;
+      await show('second');
+      expect(viewport.frame.rows.first.text, 'second');
+      expect(events, hasLength(1));
+      collecting = true;
+      await show('hidden', hidden: true);
+      expect(viewport.frame.rows.first.text, 'second');
+      expect(events.last['event'], 'frame_skipped_synchronized');
+      expect(events.last.containsKey('pending_frames_before'), isFalse);
+      expect(events.last.containsKey('pending_frames_after'), isFalse);
+      expect(events.last['incoming_graphics_signature'], '');
+      expect(events.last['applied_graphics_signature'], signature);
+      await show('last');
+      expect(viewport.frame.rows.first.text, 'last');
+      expect(events.map((e) => e['event']), [
+        'frame_applied',
+        'frame_skipped_synchronized',
+        'frame_applied',
+      ]);
+    },
+  );
+
   test('terminal runtime emits Frame Packet benchmark decode stats', () async {
     final runtimeBackend = _ProtobufFramePtyBackend();
     final benchmarkEvents = <Map<String, Object?>>[];
